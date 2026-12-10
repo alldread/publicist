@@ -17,9 +17,9 @@ approve every piece on a review page in your browser. Only what you approved goe
 
 ## Where it came from
 
-I built it to run Roland Frasier's content: 94,405 Instagram followers, 43.4K YouTube subscribers on his main
-channel, and 89 post slots a week to fill. Then I took his name, his looks and his accounts out of it so anyone can
-run it for their own brand, or for a client's.
+I built it to run a real creator's content: 89 post slots a week across the big platforms.
+Then I took the brand, the looks and the accounts out of it so anyone can run it for their own brand, or for a
+client's. I run my own accounts on it now.
 
 ## What it does
 
