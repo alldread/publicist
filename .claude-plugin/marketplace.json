@@ -1,14 +1,15 @@
 {
   "name": "publicist",
   "owner": {
-    "name": "Publicist maintainers"
+    "name": "alldread",
+    "url": "https://github.com/alldread"
   },
-  "description": "The Publicist plugin: a weekly content run for Claude Code, one project file per client.",
+  "description": "Publicist: a whole social media team inside Claude Code, with a human approval gate.",
   "plugins": [
     {
       "name": "publicist",
       "source": "./",
-      "description": "Research, two review gates, clips, designed posts, captions and Buffer scheduling."
+      "description": "Research, editing, design, voice, search, funnels and scheduling for one or many brands. Nothing posts until you approve it."
     }
   ]
 }

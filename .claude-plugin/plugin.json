@@ -1,18 +1,27 @@
 {
   "name": "publicist",
   "displayName": "Publicist",
-  "version": "1.1.0",
-  "description": "A weekly content run with two browser review gates: research, approved directions, short vertical clips from podcast and call recordings, designed Instagram posts, captions, and Buffer scheduling. One project file per client.",
+  "version": "1.0.0",
+  "description": "Your whole social media team inside Claude Code: research, short and long form editing, cutouts, thumbnails, designed and text posts, a writing model in your voice, SEO and AEO, funnels and scheduling. Nothing posts until a human approves it on a signed review page.",
   "author": {
-    "name": "Publicist maintainers"
+    "name": "alldread",
+    "url": "https://github.com/alldread"
   },
-  "license": "UNLICENSED",
+  "license": "MIT",
   "keywords": [
+    "social-media",
     "content",
-    "social",
-    "clips",
-    "instagram",
+    "video-editing",
+    "shorts",
+    "reels",
+    "thumbnails",
+    "scheduling",
     "buffer",
-    "podcast"
-  ]
+    "seo",
+    "aeo",
+    "newsletter",
+    "manychat"
+  ],
+  "homepage": "https://github.com/alldread/publicist",
+  "repository": "https://github.com/alldread/publicist"
 }

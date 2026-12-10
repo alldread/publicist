@@ -121,7 +121,7 @@ export async function liveAutomations({ apiKey, pubId }, ids) {
 export const isReadTool = (name) => /^(get|list|search|read|describe)_/i.test(String(name || ''));
 
 async function mcpSession(fn) {
-  const child = spawn('npx', ['-y', 'mcp-remote@latest', 'https://mcp.beehiiv.com/mcp'], { stdio: ['pipe', 'pipe', 'inherit'] });
+  const child = spawn('npx', ['-y', 'mcp-remote@0.18.1', 'https://mcp.beehiiv.com/mcp'], { stdio: ['pipe', 'pipe', 'inherit'] });
   const rl = readline.createInterface({ input: child.stdout });
   const pending = new Map(); let id = 0;
   const send = (method, params) => new Promise((res, rej) => { const i = ++id; pending.set(i, { res, rej }); child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: i, method, params }) + '\n'); });

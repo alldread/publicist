@@ -1,281 +1,274 @@
 # Publicist
 
-A plugin for Claude Code that runs one client's whole week of social content in a single
-pass. You type one command. Claude does the research, shows you the ideas in your browser,
-makes the clips and the designed posts, writes the captions, shows you the finished
-creatives in your browser, and schedules only the ones you approved to Buffer.
+**Your whole social media team, inside Claude Code. Nothing posts until you say yes.**
 
-It is built for someone who does this work for several clients. Each client is one folder
-with one settings file. The method is the same for all of them.
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-d97757.svg)](https://code.claude.com/docs/en/plugins)
+[![Tests](https://img.shields.io/badge/tests-594%20passing-brightgreen.svg)](tests)
+
+Built by Ryan Frasier ([@alldread](https://github.com/alldread))
+
+<!-- Hero: a 45 second demo GIF from the media branch goes here.
+![Publicist demo](https://raw.githubusercontent.com/alldread/publicist/media/hero.gif) -->
+
+Publicist is a Claude Code plugin that runs a person's social media from their own footage and their own words:
+research, short and long form editing, thumbnails, designed posts, text posts, SEO, funnels and scheduling. You
+approve every piece on a review page in your browser. Only what you approved goes out.
+
+## Where it came from
+
+I built it to run Roland Frasier's content: 94,405 Instagram followers, 43.4K YouTube subscribers on his main
+channel, and 89 post slots a week to fill. Then I took his name, his looks and his accounts out of it so anyone can
+run it for their own brand, or for a client's.
 
 ## What it does
 
-1. **Research.** It looks at what your client's real competitors posted this week and what
-   worked for them, at trends in the client's field and outside it, and at this week's
-   news. It reads the client's newsletter. It searches the client's whole backlog of
-   podcast episodes and recorded calls for moments that fit this week.
-2. **Gate 1, in your browser.** A page opens with the research and a slate of 12 to 16
-   directions. You approve the ones worth making and submit.
-3. **Clips.** For each approved direction it cuts short vertical clips of your client
-   talking: every um and dead pause removed, the strongest line first, a hook on screen
-   from the first frame, word by word captions, clean sound. Clips render on your own
-   computer.
-4. **Designed posts.** Single images, carousels and animated text reels in the client's
-   colors and fonts.
-5. **Captions.** Written by Claude from the client's voice notes, in a mix of short,
-   medium and one paragraph captions.
-6. **Gate 2, in your browser.** A page opens with every finished creative. You approve,
-   reject, or send one back with a note. You can fix a caption right on the card.
-7. **Scheduling.** Only what you approved goes to Buffer, one post a day in the order you
-   chose for that client, booked around anything already scheduled so no day is ever
-   double booked. Finished files are archived to Google Drive and everything is
-   written down in the client's ledger so nothing is ever posted twice.
+**Research**
+- Competitor and outlier research: what worked for real competitors this week, and short videos that beat their
+  creator's usual views, matched to something the host actually said.
+- A daily trend radar with hard gates, a podcast topic radar, and a weekly research brief.
+- Long form video ideas tested against a plain AI, and full teleprompter scripts.
 
-Three things are built in and switched off until you turn them on for a client (see
-"Extras you can turn on"): trial reels, the week that starts by itself, and starting
-clips from posts that are already winning.
+**Short form**
+- Any talking video into a finished vertical clip: the um and dead pause cut, a hook from the first frame, word by
+  word captions, callouts and proof cards beside the speaker, even loudness.
+- Cutouts without a green screen, and parallax stage looks with the speaker over a set.
 
-Nothing reaches Buffer without your choices at Gate 2. Saying "approved" in the chat is
-not enough: the page stamps your choices when you press Submit, and the scheduling tool
-refuses anything without that stamp. If you did not submit the page, Claude asks you
-which ones.
+**Long form and thumbnails**
+- A recording into a finished YouTube video with punch ins, graphics, chapters, title, description and vertical shorts.
+- Six thumbnails per video from a real frame of the speaker, never a generated person, plus a launch hour title and
+  thumbnail swap.
 
-## What you need before you start
+**Designed posts and text posts**
+- Single images, carousels and text reels where the words land one at a time, checked at phone size and inside the
+  Reels safe zone.
+- LinkedIn, X and Threads posts, each checked against what that platform rewards.
 
-- **Claude Code**, signed in.
-- **A Mac** (it should also run on Linux; it has only been run on a Mac).
-- **Node.js** version 20 or newer.
-- **ffmpeg**, the free video tool. On a Mac: install Homebrew, then `brew install ffmpeg`.
-- **Python** 3.11 or newer. It is used by the tool that finds the ums and the tool that
-  finds a face to frame the shot.
-- About **3 GB of free disk space**.
+**Voice**
+- A writing model trained on the person's own words, with a fact lock that blocks any new number or name and a
+  checker that reads every paragraph against their real words. With no trained model, Claude writes from `voice.md`
+  under the same checks.
+- Optional spoken voice through ElevenLabs for mock videos.
 
-You do not need to know how any of these work. If one is missing, ask Claude Code to
-install it for you.
+**Library**
+- Every recording you already have, transcribed, checked for whose voice it is, and tagged with clip ready moments.
+
+**Search**
+- SEO articles for the brand's own site, written from its talks and podcast, plus YouTube description and show notes
+  links.
+- AEO checks: the brand's buyer questions asked of ChatGPT, Claude, Perplexity and Gemini, graded, and tracked over
+  time.
+
+**Funnels**
+- ManyChat keyword DMs to tracked links to a Beehiiv newsletter, counted end to end, with visitor follow up.
+
+**Growth loops**
+- Instagram trial reels, format tests, and the TikTok retention loop that recuts a clip where viewers leave.
+
+**Scheduling**
+- A calendar built around what is already booked, posted through Buffer or your own tool, recorded so nothing goes
+  out twice.
+
+## The human gate
+
+Every week has two review pages that open in your browser. Gate 1 is the directions. Gate 2 is every finished clip,
+post and caption. You approve, reject, or send one back with a note.
+
+When you press Submit, the page signs your choices with a key that lives only on your computer. The signature covers
+what you approved, a fingerprint of the page, and a fingerprint of every approved file. Every poster, plug and hook
+checks it before anything leaves, and refuses when:
+
+- the page was never submitted,
+- the choices were written or edited by hand, by a person or an AI,
+- an approved file or caption changed after you approved it,
+- the item was rejected or held for a fix.
+
+Typing "approved" in the chat is not approval. Check any gate with
+`node modules/publish/approval.mjs check <gate folder>`. The method is in [docs/publish.md](docs/publish.md).
+
+## Your own look
+
+Nothing is locked to the designs it was built with. `/look <brand>` interviews you, writes the brand's look folder
+(type, corners, caption and hook styles, clip frames, stage sets, thumbnail templates), renders samples and revises
+until you approve. Two starter looks ship (`house`, bold and high contrast, and `bright`, clean and minimal), plus
+built in post looks, stage sets, clip frames and thumbnail styles you can mix. Colours and fonts live in one place,
+`brand.yaml`. See [docs/looks.md](docs/looks.md).
+
+## Plugs into what you already use
+
+| Part | Built in | Or bring your own |
+|---|---|---|
+| Posting | Buffer | Any tool through a small plug file or shell command (Postiz, n8n, Make, Zapier, your own server) |
+| Newsletter | Beehiiv | Kit or any tool with `subscribe` and `enroll` |
+| Storage for media links | Supabase | A local folder with a public address, or your own uploader |
+| Transcription | OpenAI or Groq Whisper | whisper.cpp on your machine, transcripts beside the files, or your own |
+| Hooks | | `approved`, `scheduled`, `published` and `week_done` events to a URL (signed with your secret) or a command |
+| Export | | `scripts/export-week.mjs` writes a manifest of every approved item, with files, captions per channel and its stamp id |
+| Alerts | Pushover, ntfy, or a Mac notification | `PUBLICIST_NOTIFY_CMD` |
+
+Every plug and hook runs only after the approval stamp check. The installing AI starts at [AGENTS.md](AGENTS.md);
+the full contracts are in [docs/integrate.md](docs/integrate.md).
 
 ## Install
 
-In Claude Code, type these two lines, one at a time:
+**As a Claude Code plugin.** In a terminal:
 
-```
-/plugin marketplace add alldread/publicist
-/plugin install publicist@publicist
-```
-
-Replace `OWNER` with the GitHub account this repository lives under. If the repository is
-private, you need to be given access to it first, and your computer needs to be signed in
-to GitHub.
-
-Then type:
-
-```
-/social-setup
+```bash
+claude plugin marketplace add alldread/publicist
+claude plugin install publicist@publicist
 ```
 
-If Claude Code lists the commands with the plugin's name in front
-(`/social-week:social-setup` and `/social-week:social-week`), those are the same
-two commands.
+Or inside Claude Code: `/plugin marketplace add alldread/publicist`, then `/plugin install publicist@publicist`.
 
-The first time, Claude sets up the tools the plugin needs. This downloads about 1 GB once
-and takes a few minutes. Then it interviews you about your first client and writes their
-folder.
-
-## Keys you need
-
-A key is a password that lets the plugin use a service on your behalf. All keys go in ONE
-file on your computer:
+**Or let your own AI do it.** Paste this into Claude Code:
 
 ```
-~/.config/publicist/.env
+Install the Claude Code plugin at https://github.com/alldread/publicist, read its AGENTS.md, run its doctor, then help me set up my first brand with /social-setup.
 ```
 
-Setup creates that file for you with every name already in it and the values empty. You
-paste each value after its `=` sign. **Never put a key in a client's folder, in a chat, or
-anywhere in this repository.**
+**You need:** Claude Code signed in, Node.js 20 or newer, a full build of ffmpeg, Python 3.11 or newer, yt-dlp, and
+about 3 GB of free disk. It is built and run on a Mac; Linux should work and is less tested. The first setup
+downloads about 1 GB of packages (Remotion, Playwright's Chromium, the Python tools) and checks everything with
+`scripts/doctor.mjs`.
 
-| Name in the file | What it is for | Where to get it |
-|---|---|---|
-| `BUFFER_API_KEY` | Scheduling posts | In Buffer, open your account settings and find the API section. Create a key. |
-| `BUFFER_ORG_ID` | Reading what is already queued | Ask Claude: "look up my Buffer organization id". Optional. |
-| `OPENAI_API_KEY` | Timing each spoken word for captions | platform.openai.com, under API keys. This costs a few cents per clip. |
-| `SUPABASE_URL` and `SUPABASE_SERVICE_KEY` | A place to hold each video or image until Buffer has posted it | Create a free project on the Supabase website. In the project's settings, under API, copy the project URL and the service role key. |
-| `SUPABASE_BUCKET` | The name of the storage bucket | In your Supabase project, open Storage and create a PUBLIC bucket named `publicist`. |
-| `RIVERSIDE_API_KEY` | Podcast recordings | In Riverside, under your account settings. Riverside offers this on its business plans. Only needed if a client records on Riverside. |
-| `VIMEO_ACCESS_TOKEN` | Recorded calls | developer.vimeo.com: create an app, then a personal access token that can read private videos and video files. Only needed if a client keeps calls on Vimeo. |
-| `GROQ_API_KEY` | A backup for word timing | console.groq.com. Optional. |
+To update: `/plugin marketplace update publicist`, then update the plugin from `/plugin`. Brand folders, keys and
+caches live outside the plugin, so an update never touches them.
 
-Then there is a small set of ids **per client**. Setup tells you their exact names. They
-go in the same file:
+## Your first 10 minutes
 
-| Per client | What it is | Where to find it |
-|---|---|---|
-| Buffer channel ids (one per social account) | Which Buffer channel is this client's Instagram, Facebook, YouTube | Ask Claude: "look up the Buffer channel ids for this client". It lists them and tells you which line each goes on. |
-| Riverside studio id | Which studio holds this client's podcast | In Riverside, open the studio. The id is in the web address. |
-| Vimeo folder id | Which folder holds this client's calls | In Vimeo, open the folder. The id is the number in the web address. |
-| Drive folder id | Where finished files are archived | In Google Drive, open the folder. The id is the last part of the web address. |
+1. Run `/social-setup`. It checks your machine, interviews you about one brand, and writes its folder in
+   `~/Publicist/projects/<brand>/` (`brand.yaml`, `voice.md`, a ledger). Commands may also show as
+   `/publicist:social-setup`.
+2. Put an OpenAI key in `~/.config/publicist/.env` as `OPENAI_API_KEY`. Setup creates that file with every name
+   empty. Keys never go in a brand folder, the repo or a chat.
+3. Paste ten real sentences the person said into `voice.md`. Everything written in their voice is only as good as
+   this file.
+4. Run `/clip <brand> <a video of them talking>`. A finished vertical clip comes back in the session. Nothing is
+   posted.
+5. When you like it, run `/social-week <brand> test`: a full week with both review pages that schedules, sends and
+   records nothing.
 
-**Google Drive archive (optional).** Archiving uses Google's command line tool for
-Workspace, called `gws`. If it is not installed and signed in, the plugin simply keeps the
-finished files on your computer and tells you where.
+## Commands
 
-To see what is set and what is missing at any time, ask Claude: "run the content week
-doctor". It lists every key by name and says set or not set. It never shows a value.
-
-## Add a client
-
-Type `/social-setup`. Claude asks about the client in a few rounds (who they are,
-their audience, how they talk, their colors and fonts, where their podcast and calls live,
-their competitors, which channels, what time to post) and then writes a folder for them:
-
-```
-~/Publicist/projects/<client>/
-  brand.yaml    everything about the client: names, handles, colors, sources, channels, calendar
-  voice.md        how this person talks, with real sentences of theirs
-  ledger.md       everything already watched, covered, clipped and posted
-  research/       the running research memory
-  catalogs/       the searchable index of their podcast episodes and calls
-  weeks/          one folder per run
-```
-
-These are plain text files. You can open and edit them yourself. The sample client in
-`projects/example/` in this repository shows every field filled in for an invented
-business.
-
-The single most useful thing you can do for quality is to fill `voice.md` with real
-sentences the client actually said. Captions are only as good as that file.
-
-## Run a week
-
-```
-/social-week <client>
-```
-
-For example `/social-week harbor-dental`. Then:
-
-1. Wait while it researches. This is the long part.
-2. A page opens in your browser: **Gate 1**. Read the research, approve the directions
-   you like, press Submit.
-3. Wait while it makes the clips and the posts.
-4. A second page opens: **Gate 2**. Watch each clip, look at each post, fix captions on
-   the card, then Approve, Fix or Reject each one and press Submit.
-5. Claude builds the calendar, schedules the approved posts and tells you what will
-   publish by itself, what is waiting for you, and what is in drafts.
-
-Two variations:
-
-- `/social-week <client> test` does everything except touch Buffer, Drive or the ledger.
-  Use it for your first run with a new client.
-- `/social-week <client> straight` skips Gate 1. Claude picks the directions itself and
-  you only see Gate 2. Gate 2 can never be skipped.
-
-**Silent reels and carousels wait for you.** They go to Buffer as reminders, because the
-music has to be added by hand on Instagram. Clips and single images publish by themselves
-at their time. You can change this per client in `brand.yaml`, including making
-everything wait as a draft.
-
-## Extras you can turn on
-
-All three are off for a new client. Ask Claude to turn one on ("turn on trial reels for
-harbor-dental") or change the client's `brand.yaml` yourself.
-
-**Trial reels** (`modules.trials: true`). Instagram can show a reel to people who do not
-follow the account before followers see it. With this on, every scheduled clip goes out
-up to three more times that way: the day before its main post, zoomed in a little a week
-later, and with a different hook a week after that. One thing changes each time, so you
-learn what the change did. Followers never see the trials, and they do not take a day on
-your calendar. It roughly triples the reels Buffer publishes on Instagram for that
-client, so start with one client.
-
-**The week that starts by itself** (`modules.auto: true`, then ask Claude to "install auto
-start for harbor-dental"). A small job on your computer checks the client's Buffer
-calendar. Four days before the last scheduled post it runs the whole week with nobody at
-the keyboard, skips Gate 1, and notifies you when Gate 2 is ready. You approve on the
-page; only then is anything scheduled, starting the day after the last post already
-there. Posts you send back with Fix are listed for you to fix in a normal session.
-Things to know:
-- Your computer has to be on and awake for it to run.
-- By default the notification appears on that computer and the review opens at
-  `http://localhost:7850/` on it. To be told on your phone, set `PUBLICIST_NOTIFY_CMD`
-  in the env file to a command of your own. To review from your phone, set up your own
-  private address for that port and put it in `auto.review_url`. Never put the review
-  page on the open internet: it has no sign in.
-- It uses your Claude plan like any other run. Run one normal week by hand for a client
-  before you turn this on, so you know the result is what you want unattended.
-- To stop it: "remove auto start for harbor-dental".
-
-**Starting from what is already winning.** This one is always on, because it only changes
-research: each week Claude looks for short videos in your client's field that got five
-times their creator's usual views, works out what made each one travel, and matches it
-to something your client has actually said on camera. It borrows the shape, never the
-words. It needs real view counts, so it does more when a research tool for Instagram or
-TikTok is connected to Claude Code, and says so in the brief when it could not get them.
-The method is in `rules.md` (Outlier Remix).
-
-## How updates arrive
-
-When the plugin is improved, the change is published to the same GitHub repository. To
-get it, type:
-
-```
-/plugin marketplace update publicist
-```
-
-and then update the plugin from the `/plugin` screen (or turn on automatic updates there).
-Your clients' folders, your keys and your cache live outside the plugin, so an update
-never touches them. After an update the next run reinstalls the plugin's small helper
-packages by itself, which takes under a minute.
-
-## What is in the box
-
-| Folder | What it holds |
+| Command | What it does |
 |---|---|
-| `commands/` | The two commands: `/social-week` and `/social-setup`. |
-| `rules.md` | The method, in plain language: how clips are cut, how captions are written, how designed posts are made, how the week is framed, how clips start from posts that are already winning, how posts go out. Read it to understand why it does what it does. Change it to change the method for every client. |
-| `scripts/` | The tools the commands call. Each one explains itself with `--help`. |
-| `templates/` | The starting page for designed posts. |
-| `projects/example/` | A fully filled in sample client (invented). |
+| `/social-setup` | Set up a brand from a short interview |
+| `/look` | Give a brand its own look across every output |
+| `/social-week` | The whole week: research, Gate 1, making, Gate 2, scheduling |
+| `/fix` | Redo the items sent back at Gate 2, then review them again |
+| `/research` | Competitors, outliers, trends, news and the back catalog, as one brief |
+| `/radar` | Daily short video trends with takes ready to shoot |
+| `/podradar` | What the audience is arguing about on other shows, as talk cards |
+| `/ideas` | Four long form video ideas a week, each tested and scored |
+| `/scripts` | Teleprompter scripts from picked ideas |
+| `/clip` | One finished vertical clip from any video |
+| `/long-video` | A finished YouTube video, its shorts, chapters and thumbnails |
+| `/thumbs` | Six thumbnails from the speaker's real cutout |
+| `/cliploop` | Check and queue the TikTok retention loop's new cuts |
+| `/podcast` | Publish an episode to the podcast host and YouTube on release day |
+| `/posts` | Designed posts, carousels, text reels, LinkedIn, X and Threads |
+| `/voice` | Write or check in the person's voice; train and serve the writing model |
+| `/library` | Build and search the tagged media library |
+| `/articles` | SEO articles, episode articles, YouTube descriptions and show notes links |
+| `/aeo` | Check whether AI apps name the brand, and turn gaps into content |
+| `/funnel` | Run and count the comment to DM to email funnel |
+| `/visitors` | Review the visitor types and their follow up emails |
 
-## What is not included
+Every module can be switched off in `brand.yaml`. An off module never runs, books or asks for a key. Each one has a
+page in [docs/](docs).
 
-This is the weekly run by itself. These pieces of the system it came from are not part of
-it:
+## What it will not do
 
-- **The trained writing model and the cloned voice.** Captions here are written by Claude
-  from `voice.md`.
-- **Rendering on a separate studio computer.** Everything here renders on the computer you
-  run it on.
-- **Pictures placed beside the speaker inside a clip** (article screenshots, logos, proof
-  cards) and the renderer that draws them. Clips here carry the hook and captions only.
-- **The two host podcast layout** that switches between speakers by who is talking. Use
-  the composed track of a recording, which already shows both.
-- **The clip loop**: the job that reads how long viewers watched each clip and cuts a new
-  version of the weak spot.
-- **Reading trial reel results.** Trial reels are booked for you; how each one did is read
-  in Instagram, by hand.
-- **The results job**: the nightly check of reach, comments and keyword replies per post,
-  and the tracked links behind it. Add what worked to the ledger by hand, under "What
-  worked"; the next run reads it.
-- **The live status page** the client could open to watch the week come together.
-- **The checker for how AI answer engines mention the client.**
-- **The articles engine**, the **trend radar**, the **podcast topic radar** and the
-  **video idea job**.
-- **Third party clip services.**
-- **Phone alerts** before a reminder post is due. (Auto start can notify a phone if you
-  give it a command of your own, see "Extras you can turn on".)
+- No email campaigns, ads, Instagram stories or dubbed versions. Your own tools do those; connect them with a plug or
+  a hook.
+- No generated people. Thumbnails, clips and cutouts use real footage of the real person.
+- Nothing posts, sends or publishes without the signed approval from the review page.
+- The review page has no sign in. Keep it on your own machine or a private network, never the open internet.
 
-## If something goes wrong
+## What it sends where
 
-Ask Claude: "run the content week doctor for <client>". It checks the tools, the keys (by
-name) and the client's file, and says what to fix in one line each.
+Each service is used only when its module is on and you added its key. Nothing reports back to me: no telemetry, no
+analytics.
 
-Common ones:
+| Destination | What it receives | When |
+|---|---|---|
+| Anthropic, through Claude Code | What Claude reads in a session: brand files, transcripts, drafts, frames it inspects | Every command |
+| OpenAI | Audio for word timing and transcripts; AEO questions; voice passages for training pairs; script text for mock video speech | Clips, library, long form, AEO, voice |
+| Groq | Audio for transcription | When chosen or OpenAI is down |
+| Google Gemini API | The clip video and transcript, for callouts and proof cards (the upload is deleted after); AEO questions | Clips with callouts, AEO |
+| Perplexity | AEO questions | AEO |
+| ElevenLabs | Script text to read aloud | Voice, mock videos |
+| Buffer | Approved captions, times and media links | Scheduling |
+| Supabase | Approved media files in a public bucket until posted (`SUPABASE_TTL_DAYS`); optional funnel and loop tables | Scheduling, funnel, loops |
+| Meta Instagram Graph API | Approved trial reels; reads post numbers and comments | Trials, funnel |
+| YouTube Data API, and YouTube Studio in your browser | Approved videos, titles, thumbnails, descriptions; reads | YouTube, podcast, search |
+| TikTok Studio in your browser | Nothing; reads your own retention numbers | Clip loop, format tests |
+| ManyChat | Tags, fields and approved messages | Funnel |
+| Beehiiv | Approved subscriber emails, tags and automation enrollments | Funnel |
+| Captivate | Approved episode audio and show notes | Podcast |
+| Riverside, Vimeo | Nothing; downloads your recordings | Sources |
+| Google Drive and Docs (`gws`) | Finished files to archive; scripts as Docs | Archive, scripts (off by default) |
+| Apify, vidIQ | Search terms, hashtags and channel names | Research |
+| OpenSEO, PostHog | Read queries for rank, AI visibility and visit numbers | Search, AEO, funnel |
+| Pushover, ntfy, your notify command | Alert title, text and link | Alerts |
+| Your hooks and plugs | The approved item or manifest you configured | Only after the stamp check |
+| Your GPU box (optional) | Footage and frames for cutouts, renders and training, over your own ssh | Long form, thumbnails, voice |
+| Public pages, no account | Requests to Reddit, YouTube, Apple Podcasts charts, TikTok Creative Center, Bing, DuckDuckGo, competitor and news sites | Research |
+| Downloads | npm, PyPI, Google Fonts, Google storage (MediaPipe models), Hugging Face and PyTorch (speech models), GitHub (an RNNoise model) | Install and first use |
 
-- **"missing key"**: the name it prints needs a value in `~/.config/publicist/.env`.
-- **The gate page does not open**: go to `http://localhost:7842/` in your browser.
-- **A clip still has an um in it**: the render now stops when it finds one, so this should
-  be rare. If one slips through, send it back with Fix at Gate 2 and say where.
-- **"selections.json was not submitted from the review page"**: press Submit on the Gate 2
-  page. Scheduling only trusts choices that came from the page.
-- **Auto start is stuck**: ask Claude "what is the auto start status for <client>".
-- **Posts did not publish**: Buffer fetches each video when it posts, so the hosted file
-  must still exist. Keep `SUPABASE_TTL_DAYS` longer than your longest posting window.
+## What it costs to run
+
+The minimum is **Claude Code on your plan plus an OpenAI key**. Word timing for clips costs a few cents a clip;
+transcription is about $0.36 an hour of audio. Everything else is optional. Rough figures from each module's docs;
+prices change, so check each provider.
+
+| Add on | Rough cost |
+|---|---|
+| Groq for transcription | about $0.04 an hour of audio |
+| whisper.cpp or a GPU box of your own | free beyond electricity |
+| Buffer, Supabase | Buffer's plan for your channel count; Supabase's free tier usually covers it |
+| AEO | about a dollar a week for 30 questions |
+| Gemini for callouts | cents a clip; its free tier often covers a weekly AEO check |
+| ElevenLabs | your plan, billed by character (a 10 minute script is about 9,000) |
+| ManyChat Pro and Beehiiv | from about $15 and $40 a month |
+| Captivate | from about $19 a month |
+| Apify, vidIQ, OpenSEO | usually under $5 a month; vidIQ credits from your plan; OpenSEO well under a dollar a month |
+
+**Remotion's license:** every video renders through [Remotion](https://www.remotion.dev). It is free for
+individuals, nonprofits and companies of up to 3 people; larger companies that run for profit need a Remotion Company
+License. SAM 3 and CorridorKey, used only on an optional GPU box, carry their own terms. Details in
+[CREDITS.md](CREDITS.md).
+
+## FAQ
+
+**Does it post on its own?** Only items you approved on the review page, at the times on the calendar. Silent reels
+and carousels go to Buffer as reminders, because the music is added by hand. `posting.matrix` can make any kind of
+post a reminder, and text posts can go in as drafts.
+
+**Do I need a GPU?** No. Everything runs on your computer. A GPU box (Windows or Linux, over ssh) adds SAM 3 cutouts,
+painted backgrounds, faster renders and training the writing model.
+
+**Can I run it for clients?** Yes. Each brand is one folder with one `brand.yaml`. The method is shared; the look,
+voice, channels and keys are per brand.
+
+**I use another scheduler.** Write a posting plug (about 15 lines, example in [AGENTS.md](AGENTS.md)) or take the
+export manifest. Buffer is only the default.
+
+**Will it make things up?** The writing checks lock every number and name to the source, and the article checks
+reject invented stories and quotes. Anything the checker could not judge is reported as not checked, never as passed.
+
+**How do I try it without risk?** `/social-week <brand> test` runs both gates and builds the calendar but schedules
+nothing. Every posting script has `--dry-run`, which needs no keys and sends nothing.
+
+## Work with me
+
+I build systems like this for creators and businesses, and I am open to podcasts and sponsorships. Reach me on
+GitHub at [@alldread](https://github.com/alldread).
+
+## Credits and license
+
+Publicist stands on Remotion, Playwright, FFmpeg, MediaPipe, rembg, Whisper, SAM 3 and many more. Every library,
+model, font and service is listed with its license in [CREDITS.md](CREDITS.md). Changes are in
+[CHANGELOG.md](CHANGELOG.md).
+
+MIT, copyright 2026 Ryan Frasier. See [LICENSE](LICENSE).
