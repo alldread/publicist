@@ -12,6 +12,7 @@ const verbose = process.argv.includes('--list');
 
 function walk(dir, out = []) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (e.name === '.git') continue;
     if (e.isDirectory()) { if (!SKIP_DIRS.has(e.name)) walk(path.join(dir, e.name), out); }
     else out.push(path.join(dir, e.name));
   }
