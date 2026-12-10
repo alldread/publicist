@@ -2,9 +2,7 @@
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { getKey, loadProject, projectGet, projectKey, clientSlug, bufferCmd, wantsHelp } from '../../lib/env.mjs';
-import { makeClock, defaultZone } from '../../lib/clock.mjs';
-import { jsonStore } from '../../lib/store.mjs';
+import { getKey, loadProject, projectGet, projectKey, clientSlug, bufferCmd, wantsHelp, makeClock, defaultZone, jsonStore } from '../../lib/env.mjs';
 import { notify } from '../../lib/notify.mjs';
 
 const USAGE = 'usage: reminders.mjs --client <slug> [--dry-run | --test]';

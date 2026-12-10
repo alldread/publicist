@@ -29,7 +29,7 @@ Arguments: `$ARGUMENTS`
   `PROJECT/podcast/ledger.md` (or `paths.podcast_ledger`).
 - `WORK` = `~/.cache/publicist/<slug>/podcast/<episode id>/` for downloads, transcripts and trims.
 - `GATE` = `~/.cache/publicist/<slug>/gates/podcast-<today>/`.
-- The method, read first: `$PLUGIN/modules/publish/rules/podcast.md`.
+- The method, read first: `$PLUGIN/modules/publish/rules.md`.
 - Keys live in `~/.config/publicist/.env`. Never print a key or an id.
 
 | Script | What it does |

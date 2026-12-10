@@ -6,7 +6,7 @@ description: "/cliploop: the clip loop's round maker. Render any edit plan round
 
 You may run headless (the clip loop's `tick` starts you with `claude -p`, nobody watching) or by hand. The top of your input names the brand slug and the plugin folder; below, `$PLUGIN` is the plugin folder and `$CLIENT` the brand slug. When run by hand, ask for the brand if it is not given.
 
-The engine `$PLUGIN/modules/loops/clip-loop.mjs` has already judged every lineage, written one file per round in `<cache>/$CLIENT/cliploop/rounds/<round>.json`, and made every round it could by itself (`make`). Your job is the part that needs eyes. **You never post anything.** Approved rounds are booked by the engine after a person approves them on the review page. Method: `$PLUGIN/modules/loops/rules/clip-loop.md`.
+The engine `$PLUGIN/modules/loops/clip-loop.mjs` has already judged every lineage, written one file per round in `<cache>/$CLIENT/cliploop/rounds/<round>.json`, and made every round it could by itself (`make`). Your job is the part that needs eyes. **You never post anything.** Approved rounds are booked by the engine after a person approves them on the review page. Method: `$PLUGIN/modules/loops/rules.md`.
 
 Rules that never bend: one change per round and nothing else; a round is never longer than the cut it came from and never over 60 seconds; a round you cannot make cleanly is skipped, never shipped. Plain text, no dashes in anything you write. Never print or read a key, token or `.env` file.
 

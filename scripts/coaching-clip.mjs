@@ -88,8 +88,9 @@ const mockArg = flag('mock');
 const mockOut = flag('mock-out', path.join(os.tmpdir(), 'clip-mock'));
 const debugFlag = flag('debug') === true;
 const GRADE_ARG = flag('grade');
+const EVENT_GRADE = "curves=all='0/0 0.06/0.03 0.3/0.36 0.55/0.63 0.8/0.86 1/1',eq=saturation=1.22,unsharp=5:5:0.45";
 const GRADE = !GRADE_ARG || GRADE_ARG === 'none' ? null
-  : fs.readFileSync(GRADE_ARG === 'event' ? path.join(SELF, 'grades', 'event-grade.txt') : String(GRADE_ARG), 'utf8').trim();
+  : GRADE_ARG === 'event' ? EVENT_GRADE : fs.readFileSync(String(GRADE_ARG), 'utf8').trim();
 const faceZoom = flag('face-zoom');
 const faceFollow = flag('face-follow') != null ? !['0', 'false', 'no'].includes(String(flag('face-follow'))) : !!faceZoom;
 const FOLLOW_FPS = 4, FOLLOW_SMOOTH = 3;

@@ -3,9 +3,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { PLUGIN_ROOT, loadProject, projectGet, projectKey, moduleOn, getKey, bufferCmd, tool, wantsHelp } from '../../lib/env.mjs';
+import { PLUGIN_ROOT, loadProject, projectGet, projectKey, moduleOn, getKey, bufferCmd, tool, wantsHelp, readJson } from '../../lib/env.mjs';
 import { offsetAt, todayIn, addDays } from '../../scripts/schedule.mjs';
-import { trialDir, loadTrialState, saveTrialState } from './trial-ids.mjs';
+import { trialDir, loadTrialState, saveTrialState } from './lib.mjs';
 
 export const USAGE = 'usage: trial-ladder.mjs <status|plan|tick|register <file>|skip <clip> <step> "<why>"|measure|record <clip> <step> --views N|variables|refeed|offered <clip>...|make <clip> zoom> --client <slug> [--dry-run]';
 export const STEPS = ['first', 'zoom', 'hook'];
@@ -168,8 +168,6 @@ export function approvalFor(c, step, file) {
   if (step === 'hook') return { gateDir: c.gateDir, id: c.id, file: c.hookAltFile };
   return { gateDir: c.gateDir, id: c.id, file: c.file };
 }
-
-const readJson = (p, d = null) => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return d; } };
 const run = (cmd, a, o = {}) => { const r = spawnSync(cmd, a, { encoding: 'utf8', maxBuffer: 1 << 26, ...o }); return { code: r.status, out: (r.stdout || '').trim(), err: (r.stderr || '').trim() }; };
 const isUrl = s => /^https?:\/\//i.test(String(s || ''));
 

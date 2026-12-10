@@ -1,12 +1,11 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { cacheDir } from '../../../lib/env.mjs';
+import { cacheDir, sleep } from '../../../lib/env.mjs';
 import { hasGpuHost, gpuFreeFor, comfyQueue, comfy } from '../../../lib/gpu.mjs';
-import { progress, note } from './progress.mjs';
+import { progress, note } from './core.mjs';
 
 const LOCK = () => path.join(cacheDir(null), 'gpu.lock');
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function owner() {
   try { const o = JSON.parse(fs.readFileSync(path.join(LOCK(), 'owner.json'), 'utf8')); if (o.pid) return o; } catch { }

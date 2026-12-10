@@ -4,9 +4,8 @@ import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
-import { cacheDir, getKey, projectGet, wantsHelp } from '../../lib/env.mjs';
-import { openState, arg, has, positionals, readJson, writeJsonAtomic, nowMs } from './lib/state.mjs';
-import { askClaude } from './lib/claude.mjs';
+import { cacheDir, getKey, projectGet, wantsHelp, sleep } from '../../lib/env.mjs';
+import { openState, arg, has, positionals, readJson, writeJsonAtomic, nowMs, askClaude } from './lib.mjs';
 import { ENGINES as WHISPER_ENGINES } from '../library/transcribe.mjs';
 import { publicFeed, publicThread, stats as redditStats } from './reddit-read.mjs';
 
@@ -83,8 +82,6 @@ export const DEFAULTS = Object.freeze({
   maxSubs: 6,
 });
 export const DEFAULT_APPLE_GENRES = Object.freeze({ business: 1321, investing: 1412, entrepreneurship: 1493, management: 1491 });
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const today = () => new Date(nowMs()).toISOString().slice(0, 10);
 export const round = (n, p = 2) => (n == null || !isFinite(n) ? null : Math.round(n * 10 ** p) / 10 ** p);
 export const showKey = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();

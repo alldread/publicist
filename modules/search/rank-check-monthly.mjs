@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { loadProject, projectGet, wantsHelp } from '../../lib/env.mjs';
-import { openseoCall, openseoProject, openseoTracker } from './openseo.mjs';
+import { openseoCall, openseoProject, openseoTracker } from './articles-lib.mjs';
 
 if (wantsHelp()) { console.log('usage: rank-check-monthly.mjs --client <slug> [--dry-run]\nStarts the OpenSEO rank tracker after a free cost estimate. Costs credits unless --dry-run.'); process.exit(0); }
 const project = await loadProject().catch((e) => { console.error(`[rank-check] ${e.message}`); process.exit(1); });

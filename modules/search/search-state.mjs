@@ -3,10 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
-import { getKey, cacheDir, loadProject, projectGet, wantsHelp, PLUGIN_ROOT } from '../../lib/env.mjs';
-import { jsonStore, hasSupabase, sbSelect } from '../../lib/store.mjs';
-import { defaultZone } from '../../lib/clock.mjs';
-import { openseoCall, openseoProject, openseoTracker } from './openseo.mjs';
+import { getKey, cacheDir, loadProject, projectGet, wantsHelp, PLUGIN_ROOT, jsonStore, hasSupabase, sbSelect, defaultZone, readJson } from '../../lib/env.mjs';
+import { openseoCall, openseoProject, openseoTracker } from './articles-lib.mjs';
 
 const DAY = 86_400_000;
 const MONTH_DAYS = 30.44;
@@ -397,7 +395,6 @@ const dirOf = () => path.join(cacheDir(P.slug), 'search');
 const SLICE = () => path.join(dirOf(), DRY ? 'slice-test.json' : 'slice.json');
 const LIVE_SLICE = () => path.join(dirOf(), 'slice.json');
 const BRIEF = () => path.join(dirOf(), 'brief.md');
-const readJson = (file, fallback) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return fallback; } };
 function writeAtomic(file, text) { fs.mkdirSync(path.dirname(file), { recursive: true }); const tmp = `${file}.${process.pid}.tmp`; fs.writeFileSync(tmp, text); fs.renameSync(tmp, file); }
 const brandPath = (v) => { if (!v) return null; const s = String(v).replace(/^~(?=\/|$)/, process.env.HOME); return path.isAbsolute(s) ? s : path.join(P.dir, s); };
 const unreachable = (e) => /fetch failed|ECONNREFUSED|abort|timeout|ENOTFOUND/i.test(String(e && (e.cause?.code || e.message || e)));
@@ -567,10 +564,10 @@ async function cmdBrief() {
   });
   parts.alwaysOn = (projectGet(P, 'search.brief_links', []) || []).filter((x) => x && x.url).map((x) => ({ label: x.label || x.url, url: x.url }));
   await attempt('real AI answers', async () => {
-    const { openseoSection } = await import('../aeo/openseo.mjs');
+    const { openseoSection } = await import('../aeo/lib.mjs');
     parts.ai = await openseoSection(P, { log: warn });
     try {
-      const share = await import('../aeo/ai-share.mjs');
+      const share = await import('../aeo/lib.mjs');
       parts.shareText = share.shareLine(share.fourWeekShare(share.readShareHistory(jsonStore(share.AI_SHARE_STORE, { slug: P.slug }).file), { now: parts.now }), { name: parts.name });
     } catch { }
     if (!parts.ai && !parts.shareText) throw new Error('no finished AI check yet');

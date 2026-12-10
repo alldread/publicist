@@ -30,13 +30,11 @@ Arguments: `$ARGUMENTS`
 - `OUT` = `~/.cache/publicist/<slug>/clips/<today>/` (the default). Keep the path free
   of spaces.
 - The method, read before the first clip of a session:
-  - `$PLUGIN/rules/clips.md` (the tight cut, the scorecard, the three layers of checking)
-  - `$PLUGIN/modules/short-form/rules/clip-recipe.md` (the look per footage, the knobs,
-    proof cards, the checks)
-  - `$PLUGIN/modules/short-form/rules/reel-studio.md` (how the renderer places things,
-    credible sources)
-  - `$PLUGIN/modules/short-form/rules/short-form-method.md` (hooks, picking the moment)
-  - `$PLUGIN/modules/short-form/rules/captions.md` (only if a caption is asked for)
+  - `$PLUGIN/rules.md`, The clip recipe (the tight cut, the scorecard, the three layers of checking)
+  - `$PLUGIN/modules/short-form/rules.md`: "The clip recipe" (the look per footage, the knobs,
+    proof cards, the checks), "How Reel Studio thinks" (how the renderer places things,
+    credible sources), "Short form method" (hooks, picking the moment) and "Captions for
+    clips" (only if a caption is asked for)
 - Keys live in `~/.config/publicist/.env`. Never print a key or an id.
 
 ## What you are given
@@ -89,7 +87,7 @@ windows: one sharp beat and a landing line, inside the length aim in `clips.*`.
 **2. The brief (only when proof cards would help).** From the transcript, write
 `OUT/<slug>.brief.json` yourself: the point in one line, the claims with their clip
 seconds, and for each the visuals that would prove it. Format and rules:
-`clip-recipe.md` section 4. Show the owner the brief in one glance. Then gather the pack:
+"The clip recipe" in `modules/short-form/rules.md`, section 4. Show the owner the brief in one glance. Then gather the pack:
 
 ```zsh
 node "$PLUGIN/modules/short-form/proof-pack.mjs" OUT/<slug>.brief.json --out OUT/<slug>-pack --client <slug>
@@ -128,7 +126,7 @@ plan. Takes mode also prints which take won each line.
 
    ```zsh
    PY="${PUBLICIST_PYTHON:-$HOME/.config/publicist/venv/bin/python}"
-   "$PY" "$PLUGIN/modules/short-form/card-mock.py" OUT/<slug>.edit.json --out-dir OUT
+   "$PY" "$PLUGIN/modules/short-form/tools.py" card-mock OUT/<slug>.edit.json --out-dir OUT
    ```
 
    A `SLIDE ONLY` line means a stretch with no face on screen: recut around it.

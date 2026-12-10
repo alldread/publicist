@@ -3,11 +3,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { jobDir, outDir, readJSON, writeJSON } from './lib/job.mjs';
-import { progress, note, main, projectId } from './lib/progress.mjs';
-import { overlaysFor } from './lib/overlays.mjs';
-import { LIMITS } from './lib/overlay-rules.mjs';
-import { studioRender } from './lib/studio.mjs';
+import { jobDir, outDir, readJSON, writeJSON, progress, note, main, projectId, studioRender } from './lib/core.mjs';
+import { overlaysFor, LIMITS } from './lib/edit.mjs';
 import { tool } from '../../lib/env.mjs';
 
 const id = await projectId();

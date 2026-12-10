@@ -4,15 +4,16 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cacheDir, projectGet, wantsHelp } from '../../lib/env.mjs';
 import { notify } from '../../lib/notify.mjs';
-import { openState, arg, has, positionals, readJson, todayYmd, daysBetween, addDays } from './lib/state.mjs';
-import { houseRules, houseProblems, cleanExternal, topicWords, sameTopic, kebab, ID_RE, properNouns } from './lib/text.mjs';
-import { brandTheme, esc, pill, card as cardHtml, copyButton, renderPage } from './lib/page.mjs';
+import {
+  openState, arg, has, positionals, readJson, todayYmd, daysBetween, addDays, houseRules, houseProblems, cleanExternal, topicWords,
+  sameTopic, kebab, ID_RE, properNouns, brandTheme, esc, pill, card as cardHtml, copyButton, renderPage,
+} from './lib.mjs';
 import { bankFrom, showKey } from './podradar-sources.mjs';
 
 const HELP = `
 podradar-state.mjs: the state engine for the podcast topic radar (/podradar). The judgment
 (what is a conversation, what the host would say about it) lives in commands/podradar.md and
-rules/podcast-radar.md. This script owns everything a model should not be trusted to decide
+rules.md. This script owns everything a model should not be trusted to decide
 for itself: status, caps, aging, the kill list, the dedup safety net, and whether a card is
 allowed on the board at all. It is the only writer of the board.
 

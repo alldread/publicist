@@ -4,9 +4,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { PLUGIN_ROOT, wantsHelp } from '../../lib/env.mjs';
-import { openState, tryProject, todayYmd, readJson, writeJsonAtomic } from '../research/lib/state.mjs';
-import { askClaude, parseModelJson as parseJson } from '../research/lib/claude.mjs';
-import { jaccard } from '../research/lib/text.mjs';
+import { openState, tryProject, todayYmd, readJson, writeJsonAtomic, askClaude, parseModelJson as parseJson, jaccard } from '../research/lib.mjs';
 import { scriptConfig, spokenWords, readText, NOTE_LINE, DASHES as DASH_CHARS, at } from './script-rules.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -186,16 +184,18 @@ export function descriptionTemplate(cfg, slug = '<slug>') {
 
 export function doctrine(cfg, { project } = {}) {
   const c = cfgOf(cfg);
-  const lane = stripFront(readText(path.join(PLUGIN_ROOT, 'modules', 'ideas', 'rules', 'youtube-lane.md')));
-  const format = stripFront(readText(path.join(HERE, 'rules', 'script-format.md')));
-  const qcFile = project?.data?.scripts?.qc_file ? path.resolve(project.dir, project.data.scripts.qc_file) : path.join(HERE, 'rules', 'script-qc.md');
+  const lane = stripFront(readText(path.join(PLUGIN_ROOT, 'modules', 'ideas', 'rules.md')));
+  const rules = readText(path.join(HERE, 'rules.md'));
+  const qcAt = rules.indexOf('\n# Script QC');
+  const format = stripFront(rules.slice(0, qcAt));
+  const qcFile = project?.data?.scripts?.qc_file ? path.resolve(project.dir, project.data.scripts.qc_file) : '';
   const descFile = project?.data?.scripts?.description_template ? path.resolve(project.dir, project.data.scripts.description_template) : '';
   return {
     lane: lane ? [noteSection(lane, '## The lane', '\n## '), noteSection(lane, '## Off limits', '\n## ')].filter(Boolean).join('\n\n') || lane.slice(0, 6000) : '',
     format: noteSection(format, '## The file', '\n## Checks') || format,
     voice: c.voiceText,
     frameworks: c.frameworks || '',
-    qc: stripFront(readText(qcFile)),
+    qc: stripFront(qcFile ? readText(qcFile) : rules.slice(qcAt)),
     description: (descFile && stripFront(readText(descFile))) || descriptionTemplate(c),
   };
 }

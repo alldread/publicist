@@ -5,8 +5,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { PLUGIN_ROOT, cacheDir, tool, wantsHelp, clientSlug, loadProject, projectGet, getKey } from '../../lib/env.mjs';
-import { publicRoot } from './paths.mjs';
+import { PLUGIN_ROOT, cacheDir, tool, wantsHelp, clientSlug, loadProject, projectGet, getKey, publicRoot } from '../../lib/env.mjs';
 
 const STUDIO = path.dirname(fileURLToPath(import.meta.url));
 const FFMPEG = tool('ffmpeg');

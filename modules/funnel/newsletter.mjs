@@ -4,9 +4,8 @@ import readline from 'node:readline';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { getKey, projectGet, wantsHelp } from '../../lib/env.mjs';
-import { maskEmail, num } from './lib.mjs';
+import { maskEmail, num, funnelContext, parseFlags, proposeRound, sendApproved, newReviewDir, log as mkLog, warn as mkWarn } from './lib.mjs';
 import { openDb, eq } from './db.mjs';
-import { funnelContext, parseFlags, proposeRound, sendApproved, newReviewDir, log as mkLog, warn as mkWarn } from './common.mjs';
 
 const log = mkLog('newsletter'), warn = mkWarn('newsletter');
 const API = 'https://api.beehiiv.com/v2';

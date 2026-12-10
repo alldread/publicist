@@ -44,9 +44,8 @@ sent, each one once, and only if nothing about it changed after you approved it.
 script also has `--dry-run`, which needs no keys and sends nothing.
 
 The method (how to pick keywords, which form a call to action takes on each channel, how
-often a caption may ask) is in `modules/funnel/rules/funnel-method.md`. The ManyChat build
-recipe is `rules/manychat-flows.md`; the newsletter and visitor types are in
-`rules/newsletter-and-followup.md`.
+often a caption may ask) is in `modules/funnel/rules.md`. The ManyChat build
+recipe and the newsletter and visitor types are in the same file.
 
 ## What it needs
 

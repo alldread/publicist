@@ -2,12 +2,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { jobDir, outDir as jobOut, readJob, readJSON, writeJSON, logosDir } from './lib/job.mjs';
-import { progress, note, main, projectId } from './lib/progress.mjs';
-import { buildPickPrompt, checkPicks, buildGraphicsPrompt, checkGraphics, problemsOf, finalize, boardEvents, styleFor, STYLES, GATE, LEN, GRAPHICS } from './lib/vert-plan-rules.mjs';
-import { claude as ask } from '../research/lib/claude.mjs';
-import { pngLooksLikeLogo } from './lib/logo-check.mjs';
-import { loadSettings } from './lib/settings.mjs';
+import { jobDir, outDir as jobOut, readJob, readJSON, writeJSON, logosDir, progress, note, main, projectId, loadSettings } from './lib/core.mjs';
+import { buildPickPrompt, checkPicks, buildGraphicsPrompt, checkGraphics, problemsOf, finalize, boardEvents, styleFor, STYLES, GATE, LEN, GRAPHICS, pngLooksLikeLogo } from './lib/vert.mjs';
+import { claude as ask } from '../research/lib.mjs';
 import { clientSlug } from '../../lib/env.mjs';
 
 const id = await projectId();

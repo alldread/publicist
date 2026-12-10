@@ -3,13 +3,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { getKey, loadProject, projectGet, clientSlug, cacheDir, wantsHelp } from '../../../lib/env.mjs';
-import { jsonStore } from '../../../lib/store.mjs';
+import { getKey, loadProject, projectGet, clientSlug, cacheDir, wantsHelp, jsonStore } from '../../../lib/env.mjs';
 
 const SELF = path.dirname(fileURLToPath(import.meta.url));
 const USAGE = 'usage: latest.mjs <run|show> --client <slug> [--dry-run] [--force] [--from <episodes.json>]';
 export const PUBLISHED_STATUS = 'Published';
-export const FULL_TYPE = 'full';
+const FULL_TYPE = 'full';
 const YT_ID_RE = /^[A-Za-z0-9_-]{11}$/;
 
 export function parseDate(v) {

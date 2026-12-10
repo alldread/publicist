@@ -9,8 +9,8 @@ The funnel is what happens after a post goes out: a viewer comments a keyword, M
 sends a DM with a tracked link, the link lands on a page on the brand's site, the person
 leaves an email, the newsletter follows up. This command sets that up, mints the links,
 and reports what each post brought in. The method is in
-`$PLUGIN/modules/funnel/rules/funnel-method.md` (read it once per session before you
-advise on captions or magnets); the ManyChat recipe is in `rules/manychat-flows.md`.
+`$PLUGIN/modules/funnel/rules.md` (read it once per session before you
+advise on captions or magnets); the ManyChat recipe is its "ManyChat flow recipe" section.
 
 Arguments: `$ARGUMENTS`
 
@@ -80,7 +80,7 @@ Go in this order and stop at the first thing missing; say what it unlocks and ho
    project's SQL editor and add the two Supabase keys to the env file.
 4. **ManyChat** (Pro). `node "$PLUGIN/modules/funnel/manychat.mjs" whoami --client <slug>`, then
    `setup` (creates the tags and fields), then build one flow per keyword magnet from
-   `rules/manychat-flows.md` with `links.mjs --all-dm` for the links, then `flows` so the
+   the "ManyChat flow recipe" in `rules.md` with `links.mjs --all-dm` for the links, then `flows` so the
    scripts learn the flow ids. It reports any keyword that has no flow yet.
 5. **Beehiiv.** `node "$PLUGIN/modules/funnel/newsletter.mjs" check --client <slug>`, then
    `automations` to see which automation ids exist and are live.
@@ -97,7 +97,7 @@ node "$PLUGIN/modules/funnel/links.mjs" <id> --src <ig|fb|tt|yt|li|x|th|dm|bio|b
 node "$PLUGIN/modules/funnel/links.mjs" --all-dm --client <slug>
 ```
 
-Use the form each channel takes (`rules/funnel-method.md`, section 3): an Instagram caption
+Use the form each channel takes (`rules.md`, "The funnel method", section 3): an Instagram caption
 gets the keyword sentence only, never a URL. Every link handed out comes from this script.
 
 ## After a week is scheduled

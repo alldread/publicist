@@ -3,8 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { tool, wantsHelp } from '../../lib/env.mjs';
-import { publicRoot } from './paths.mjs';
+import { tool, wantsHelp, publicRoot } from '../../lib/env.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const OUT = path.join(publicRoot(), 'sfx');

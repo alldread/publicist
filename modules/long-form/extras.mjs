@@ -2,9 +2,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { jobDir, readJSON, writeJSON, MODULES } from './lib/job.mjs';
-import { progress, phase, note, main, projectId } from './lib/progress.mjs';
-import { chapterLines } from './lib/extras-rules.mjs';
+import { jobDir, readJSON, writeJSON, MODULES, progress, phase, note, main, projectId } from './lib/core.mjs';
+import { chapterLines } from './lib/edit.mjs';
 import { clientSlug } from '../../lib/env.mjs';
 
 const id = await projectId();

@@ -3,10 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { PLUGIN_ROOT, loadProject, projectGet, projectKey, moduleOn, getKey, cacheDir, tool, wantsHelp } from '../../lib/env.mjs';
-import { jsonStore } from '../../lib/store.mjs';
-import { makeClock, defaultZone } from '../../lib/clock.mjs';
-import { loadTrialState } from './trial-ids.mjs';
+import { PLUGIN_ROOT, loadProject, projectGet, projectKey, moduleOn, getKey, cacheDir, tool, wantsHelp, jsonStore, makeClock, defaultZone, readJson } from '../../lib/env.mjs';
+import { loadTrialState } from './lib.mjs';
 
 const SELF = path.dirname(fileURLToPath(import.meta.url));
 export const USAGE = 'usage: format-lab.mjs <status|plan|tick|register <file>|enable <format|test|group>|made <post> <mp4>|gate|record <post> --views N ...|judge> --client <slug> [--dry-run]';
@@ -164,8 +162,6 @@ export function variantStage(p, fmt) {
   if (!p.review) return 'review';
   return 'post';
 }
-
-const readJson = (p, d = null) => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return d; } };
 const run = (cmd, a, o = {}) => { const r = spawnSync(cmd, a, { encoding: 'utf8', maxBuffer: 1 << 26, ...o }); return { code: r.status, out: (r.stdout || '').trim(), err: (r.stderr || '').trim() }; };
 const isUrl = s => /^https?:\/\//i.test(String(s || ''));
 

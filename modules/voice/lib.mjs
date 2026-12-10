@@ -1,3 +1,9 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { getKey, projectGet } from '../../lib/env.mjs';
+
 const SMALL = Object.assign(Object.create(null), {
   zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
   eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19,
@@ -363,4 +369,156 @@ export function relocateCues(block, newText, lost) {
     return l;
   });
   return { ...block, lines, moved: [...moved].map(([a, b]) => `${a} -> ${b}`) };
+}
+
+export const wc = (s) => String(s).split(/\s+/).filter(Boolean).length;
+
+export function settings(project) {
+  const wm = projectGet(project, 'voice.writing_model', {}) || {};
+  const urlEnv = wm.url_env || 'VOICE_MODEL_URL';
+  return {
+    persona: wm.persona || projectGet(project, 'name', 'the speaker'),
+    urlEnv,
+    url: (getKey(urlEnv) || '').replace(/\/$/, ''),
+    api: (getKey('VOICE_MODEL_API') || wm.api || 'completion').toLowerCase(),
+    chatModel: getKey('VOICE_MODEL_NAME') || wm.served_name || 'voice',
+    templateName: wm.template || 'chatml-nothink',
+    baseModel: wm.base_model || 'unsloth/Qwen3-14B-unsloth-bnb-4bit',
+    voiceFile: project ? project.path('voice_file', projectGet(project, 'voice.file', 'voice.md')) : null,
+    claudeModel: getKey('PUBLICIST_MODEL', 'opus'),
+    temperatures: wm.temperatures || [0.7, 0.6, 0.5],
+  };
+}
+
+export async function health(cfg) {
+  if (!cfg.url) return false;
+  const route = cfg.api === 'chat' ? '/v1/models' : '/health';
+  try {
+    const r = await fetch(cfg.url + route, { signal: AbortSignal.timeout(4000) });
+    return r.status === 200;
+  } catch { return false; }
+}
+
+export async function generateRemote(cfg, { text, mode = 'draft', keep = [], attempt = 1 }) {
+  const temperature = cfg.temperatures[Math.min(cfg.temperatures.length - 1, attempt - 1)];
+  const nPredict = Math.min(2048, Math.round(wc(text) * 3.2) + 120);
+  const user = userPrompt({ text, mode, keep });
+  let body, route;
+  if (cfg.api === 'chat') {
+    route = '/v1/chat/completions';
+    body = { model: cfg.chatModel, messages: [{ role: 'system', content: systemPrompt(cfg.persona) }, { role: 'user', content: user }], temperature, top_p: 0.9, max_tokens: nPredict };
+  } else {
+    route = '/completion';
+    body = { prompt: chatPrompt(user, { persona: cfg.persona, templateName: cfg.templateName }), n_predict: nPredict, temperature, top_p: 0.9, min_p: 0.05, repeat_penalty: 1.05, stop: template(cfg.templateName).stop, cache_prompt: true };
+  }
+  const res = await fetch(cfg.url + route, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(20 * 60000) });
+  const raw = await res.text();
+  if (res.status !== 200) throw new Error(`model server ${res.status}: ${raw.slice(0, 200)}`);
+  const j = JSON.parse(raw);
+  const out = cfg.api === 'chat' ? j.choices?.[0]?.message?.content : j.content;
+  return String(out || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim();
+}
+
+export function claudeText(prompt, { model = getKey('PUBLICIST_MODEL', 'opus'), timeoutMs = 300000 } = {}) {
+  return new Promise((resolve, reject) => {
+    const p = spawn('claude', ['-p', '--model', model, '--output-format', 'text'], { cwd: os.tmpdir(), stdio: ['pipe', 'pipe', 'pipe'] });
+    let out = '', err = '';
+    const timer = setTimeout(() => { p.kill(); reject(new Error('Claude took too long')); }, timeoutMs);
+    p.stdout.on('data', (d) => (out += d)); p.stderr.on('data', (d) => (err += d));
+    p.on('error', (e) => { clearTimeout(timer); reject(new Error(`could not start claude (${e.message}). Is Claude Code installed?`)); });
+    p.on('close', (code) => { clearTimeout(timer); code === 0 ? resolve(out.trim()) : reject(new Error(`claude exited ${code}: ${(err || out).slice(0, 200)}`)); });
+    p.stdin.end(prompt);
+  });
+}
+
+export function claudePrompt(cfg, voiceNotes, { text, mode = 'draft', keep = [] }) {
+  return `You are rewriting one paragraph so it sounds exactly like ${cfg.persona} talking on camera.
+
+HOW ${cfg.persona.toUpperCase()} TALKS (the brand's voice notes, with real sentences of theirs):
+<<<
+${voiceNotes || '(no voice notes were found; keep the wording plain and spoken)'}
+>>>
+
+Rules:
+- ${mode === 'skeleton' ? 'The input is a list of notes. Say it the way they would, in one or two spoken paragraphs.' : 'The input is a script draft. Say the same thing the way they would.'}
+- Keep every fact, number, amount, percentage and name exactly as given. Write numbers and money exactly as the input writes them.
+- Never add a fact, a number, a name, a quote, a story detail or a promise that is not in the input.
+- Use their real moves from the notes above (their openers, their turns of phrase, their rhythm). No generic expert voice, no hype.
+- Similar length to the input. No headings, no lists, no quotation marks around the answer.${keep.length ? `\n- Keep these exact phrases: ${keep.map((k) => `"${k}"`).join(' | ')}` : ''}
+
+INPUT:
+${text}
+
+Answer with the rewritten paragraph only.`;
+}
+
+export function readVoiceNotes(cfg) {
+  try { return cfg.voiceFile && fs.existsSync(cfg.voiceFile) ? fs.readFileSync(cfg.voiceFile, 'utf8').replace(/^---[\s\S]*?\n---\n/, '').slice(0, 24000) : ''; } catch { return ''; }
+}
+
+export async function writer(project, { force = null, ask = claudeText, log = () => {} } = {}) {
+  const cfg = settings(project);
+  const up = force === 'claude' ? false : await health(cfg);
+  if (force === 'model' && !up) throw new Error(cfg.url ? `no writing model answering at ${cfg.url}` : `${cfg.urlEnv} is not set, so there is no trained writing model to use`);
+  if (up) {
+    log(`writer: the trained writing model at ${cfg.url}`);
+    return { kind: 'model', cfg, generate: (a) => generateRemote(cfg, a) };
+  }
+  log(cfg.url
+    ? `writer: nothing answers at ${cfg.url}, so Claude writes from ${path.basename(cfg.voiceFile || 'voice.md')} (the checker still runs)`
+    : `writer: no trained writing model is served (${cfg.urlEnv} is not set), so Claude writes from ${path.basename(cfg.voiceFile || 'voice.md')} (the checker still runs)`);
+  const notes = readVoiceNotes(cfg);
+  return { kind: 'claude', cfg, generate: async (a) => String(await ask(claudePrompt(cfg, notes, a), { model: cfg.claudeModel })).trim().replace(/^["“]|["”]$/g, '') };
+}
+
+const ONE_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+const TEN_WORDS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+const SCALES = [[1e12, 'trillion'], [1e9, 'billion'], [1e6, 'million'], [1e3, 'thousand']];
+
+function under1000(n) {
+  const out = [];
+  if (n >= 100) { out.push(ONE_WORDS[Math.floor(n / 100)], 'hundred'); n %= 100; }
+  if (n >= 20) { out.push(TEN_WORDS[Math.floor(n / 10)]); n %= 10; if (n) out.push(ONE_WORDS[n]); }
+  else if (n || !out.length) out.push(ONE_WORDS[n]);
+  return out.join(' ');
+}
+
+export function intWords(n) {
+  n = Math.round(Number(n));
+  if (n === 0) return 'zero';
+  if (n < 0) return `minus ${intWords(-n)}`;
+  const out = [];
+  for (const [v, name] of SCALES) if (n >= v) { out.push(`${under1000(Math.floor(n / v))} ${name}`); n %= v; }
+  if (n) out.push(under1000(n));
+  return out.join(' ');
+}
+
+export function numWords(s) {
+  const [i, d] = String(s).replace(/,/g, '').split('.');
+  const head = intWords(Number(i || 0));
+  return d ? `${head} point ${d.split('').map((c) => ONE_WORDS[Number(c)]).join(' ')}` : head;
+}
+
+const NOT_NOUN = new Set('is was are were in of to for and or out a an the at on by with instead that back down up from per each plus times then i we you he she they it into over under as if but so than'.split(' '));
+const MAG = { k: 'thousand', thousand: 'thousand', m: 'million', mm: 'million', million: 'million', b: 'billion', bn: 'billion', billion: 'billion', t: 'trillion', trillion: 'trillion' };
+
+export function speakable(text) {
+  let s = String(text);
+  s = s.replace(/\$(\d[\d,]*(?:\.\d+)?)(?:\s?(k|mm|m|bn|b|t|thousand|million|billion|trillion)\b)?(\+)?/gi, (all, num, mag, plus, at, whole) => {
+    const n = num.replace(/,/g, '');
+    const before = whole.slice(Math.max(0, at - 6), at), next = (whole.slice(at + all.length).match(/^\s([a-z]+)/i) || [])[1];
+    const unit = /\b(a|an|this|that|the|my|your|our)\s$/i.test(before) && next && !NOT_NOUN.has(next.toLowerCase()) ? 'dollar' : 'dollars';
+    let words;
+    if (mag) words = `${numWords(n)} ${MAG[mag.toLowerCase()]} ${unit}`;
+    else if (/\.\d{2}$/.test(n) && !/\.\d{3}/.test(n)) {
+      const [d, c] = n.split('.');
+      words = `${intWords(d)} ${Number(d) === 1 ? 'dollar' : 'dollars'}${Number(c) ? ` and ${intWords(c)} cents` : ''}`;
+    } else words = `${numWords(n)} ${n === '1' ? 'dollar' : 'dollars'}`;
+    return plus ? `more than ${words}` : words;
+  });
+  s = s.replace(/\b(\d+(?:\.\d+)?)x\b/gi, (_, n) => `${numWords(n)} times`);
+  s = s.replace(/(\d[\d,]*(?:\.\d+)?)\s?%/g, (_, n) => `${numWords(n)} percent`);
+  s = s.replace(/\b(\d[\d,]*)\+/g, (_, n) => `more than ${intWords(n.replace(/,/g, ''))}`);
+  s = s.replace(/\b\d{1,3}(?:,\d{3})+(?:\.\d+)?\b/g, (n) => numWords(n));
+  return s;
 }

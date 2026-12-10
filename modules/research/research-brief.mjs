@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { projectGet, wantsHelp } from '../../lib/env.mjs';
-import { arg, positionals, tryProject, todayYmd, daysBetween, openState, readJson } from './lib/state.mjs';
+import { arg, positionals, tryProject, todayYmd, daysBetween, openState, readJson } from './lib.mjs';
 
 const HELP = `
 research-brief.mjs: the hand off between /research (the standalone research pass) and

@@ -31,7 +31,7 @@ The clips are drawn by Reel Studio, the video renderer in `modules/studio/` (see
 
 - **Node.js** 20 or newer.
 - **ffmpeg** (on a Mac: `brew install ffmpeg`).
-- **Python** 3.11 or newer, with the packages in `modules/short-form/requirements.txt`.
+- **Python** 3.11 or newer, with the packages in `scripts/requirements.txt`.
   They find the ums, the face, the pointing finger and how the camera moved. Setup
   installs them into the plugin's own Python.
 - **Playwright's Chromium**, the headless browser used to capture web pages for proof
@@ -109,6 +109,6 @@ re render.
 
 - Clips land in `~/.cache/publicist/<client>/clips/<today>/`, with every working file
   beside them (the cut footage, the edit plan, the word timings, the cues).
-- The method Claude follows is in `modules/short-form/rules/` (`clip-recipe.md`,
-  `reel-studio.md`, `short-form-method.md`, `captions.md`) and the repo's own
-  `rules/clips.md`.
+- The method Claude follows is in `modules/short-form/rules.md` (the clip recipe, how
+  Reel Studio thinks, the short form method, captions) and the repo's own
+  `rules.md` (The clip recipe).

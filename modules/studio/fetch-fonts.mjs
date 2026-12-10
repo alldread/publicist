@@ -3,8 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { wantsHelp, clientSlug, loadProject, projectGet } from '../../lib/env.mjs';
-import { publicRoot } from './paths.mjs';
+import { wantsHelp, clientSlug, loadProject, projectGet, publicRoot } from '../../lib/env.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const OUT = path.join(publicRoot(), 'fonts');

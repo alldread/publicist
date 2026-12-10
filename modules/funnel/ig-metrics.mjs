@@ -1,14 +1,12 @@
 #!/usr/bin/env node
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { getKey, projectGet, bufferCmd, wantsHelp } from '../../lib/env.mjs';
-import { jsonStore } from '../../lib/store.mjs';
+import { getKey, projectGet, bufferCmd, wantsHelp, jsonStore, sleep } from '../../lib/env.mjs';
 import { notify } from '../../lib/notify.mjs';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { matchKeyword, attribute, duplicateClicks, ms } from './lib.mjs';
+import { matchKeyword, attribute, duplicateClicks, ms, funnelContext, parseFlags, testUsers, log as mkLog, warn as mkWarn } from './lib.mjs';
 import { openDb, eq, and, inValues } from './db.mjs';
-import { funnelContext, parseFlags, testUsers, log as mkLog, warn as mkWarn } from './common.mjs';
 
 const execFileP = promisify(execFile);
 const log = mkLog('ig-metrics'), warn = mkWarn('ig-metrics');
@@ -65,7 +63,6 @@ export const shortcodeFrom = (s) => {
 export const normCaption = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9\s]/g, '').replace(/\s+/g, ' ').trim().slice(0, 60);
 
 const redact = (s) => String(s).replace(/(access|input)_token=[^&\s]+/g, '$1_token=...');
-const sleep = (t) => new Promise((r) => setTimeout(r, t));
 
 async function main() {
   const { flags, pos } = parseFlags(process.argv.slice(2), ['recompute']);

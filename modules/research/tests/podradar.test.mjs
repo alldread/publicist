@@ -19,9 +19,92 @@ const SOURCES = path.join(HERE, '..', 'podradar-sources.mjs');
 const STATE = path.join(HERE, '..', 'podradar-state.mjs');
 const src = await import(SOURCES);
 const sm = await import(STATE);
-const { sameTopic, DEFAULT_RULES } = await import('../lib/text.mjs');
-const { resetFake } = await import('../lib/claude.mjs');
-const fx = await import('./fixtures/podradar.mjs');
+const { sameTopic, DEFAULT_RULES, resetFake } = await import('../lib.mjs');
+
+const day = (base, n) => new Date(Date.parse(`${base}T12:00:00Z`) - n * 86400_000).toISOString();
+
+function feedXml(show, rows, today = '2026-03-10') {
+  const entries = rows.map(([title, views, age], i) => `<entry>
+  <id>yt:video:vid${String(i).padStart(8, '0')}</id>
+  <yt:videoId>vid${String(i).padStart(8, '0')}</yt:videoId>
+  <title>${title.replace(/&/g, '&amp;')}</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=vid${String(i).padStart(8, '0')}"/>
+  <published>${day(today, age)}</published>
+  <media:group><media:description>About ${title}</media:description>
+  <media:community><media:starRating count="${Math.round(views / 50)}" average="5.00"/><media:statistics views="${views}"/></media:community></media:group>
+</entry>`).join('\n');
+  return `<?xml version="1.0" encoding="UTF-8"?><feed><title>${show}</title><author><name>${show}</name></author>
+${entries}
+<entry><yt:videoId>short000001</yt:videoId><title>A short</title><link rel="alternate" href="https://www.youtube.com/shorts/short000001"/><published>${day(today, 1)}</published><media:statistics views="900000"/></entry>
+</feed>`;
+}
+
+const BANK_MD = `# Source bank
+
+| Show | Ring | YouTube | Apple | Notes |
+|---|---|---|---|---|
+| The Potting Bench | 1 | UCaaaaaaaaaaaaaaaaaaaaaa | 1111 | weekly |
+| Soil Talk Radio | 2 | none | 2222 | audio only |
+| Greenhouse Hour |  | @greenhousehour | n/a | |
+
+| Subreddit | Why |
+|---|---|
+| r/gardening | owners argue here |
+| \`smallfarms\` | |
+
+| Probe | Use | Words |
+|---|---|---|
+| p01 | outliers | raised bed |
+| p02 | comments | garden center |
+| p03 | sideways | ignored |
+`;
+
+function manifest() {
+  return {
+    episodes: [
+      { recording_id: 'rec0000000001', date: '2026-01-05', title: 'Pricing seedlings for profit', duration_min: 48,
+        tag: { topic: 'How a nursery prices seedlings', keywords: ['seedling pricing', 'margins', 'nursery'], moments: [{ start: '10:00', end: '12:30', title: 'The two dollar rule' }] } },
+      { recording_id: 'rec0000000002', date: '2026-03-12', title: 'Should a garden shop open on Sundays', duration_min: 40,
+        tag: { topic: 'Sunday opening hours', keywords: ['sunday hours', 'staff burnout', 'weekend sales', 'garden shop'] } },
+    ],
+  };
+}
+
+function aiFile(dir, question, verdict = 'pass') {
+  const f = path.join(dir, `aitest-${verdict}-${Math.random().toString(36).slice(2, 8)}.json`);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(f, JSON.stringify({ question, verdict, beats: [] }));
+  return f;
+}
+
+function goodCard(dir, over = {}) {
+  const topic = over.topic || 'Should a small garden shop stop discounting in spring?';
+  const q = 'Should a small shop stop discounting when demand peaks?';
+  const base = {
+    id: over.id, topic, lane: 'now', heat: 4, basis: 'two-sources',
+    whyNow: 'Two shows argued about spring discounts this week and a forum thread blew up over it.',
+    whoIsTalking: [
+      { who: 'The Potting Bench', kind: 'youtube', title: 'Stop the spring sale', url: 'https://www.youtube.com/watch?v=abcdefghijk', date: '2026-03-08', startAt: '12:05', views: 40000, multiple: 2.4, stance: 'A' },
+      { who: 'Soil Talk Radio', kind: 'podcast', title: 'Discounts keep the lights on', url: 'https://example.com/soil/ep9', date: '2026-03-06', stance: 'B' },
+    ],
+    tension: { sideA: 'Discounting at peak demand trains buyers to wait.', sideB: 'Spring is when new buyers find you, so a deal earns a customer.', whatBothSkip: 'Neither side counts the cost of dead stock in June.' },
+    hostAngle: { take: 'Price the plants that sell themselves at full price and discount the slow ones.', receipt: 'Alex priced seedlings this way in the January episode.', sources: [{ label: 'January episode', url: '' }] },
+    receiptRef: { kind: 'episode', id: 'rec0000000001', at: '11:00' },
+    questions: ['What do you never discount?', 'When did a sale cost you a regular?', 'Who taught you to price?'],
+    coldOpen: 'The spring sale might be the most expensive habit in the shop.',
+    connects: 'Builds on the January episode about pricing seedlings.',
+    fit: { receipt: 'January episode at 11:00', against: 'The audience may already run spring sales and hear this as a scold from someone with bigger margins.', why: 'Alex has the numbers from the shop and a story about it.', score: 4 },
+    keywords: ['spring discount', 'peak demand', 'dead stock', 'pricing'],
+    evidence: { note: 'The lead episode is at 2.4 times its show median.', obs: [{ metric: 'views', value: 40000 }] },
+    aeo: null,
+    gates: { p1: 'episode receipt found', p2: q, p3: 'two linked sides', p4: 'owners of small shops', p5: { question: q, verdict: 'pass', answerFile: aiFile(dir, q) }, p6: 'not on the board or in the catalog' },
+  };
+  const out = { ...base, ...over };
+  if (!out.id) delete out.id;
+  return out;
+}
+
+const rejections = (n) => Array.from({ length: n }, (_, i) => ({ candidate: `candidate ${i}`, source: 'sweep', gate: 'P2', note: 'A headline with no question under it.' }));
 
 const D = '2026-03-10';
 const AI_DIR = path.join(TMP, 'ai');
@@ -36,15 +119,15 @@ const TOPICS = [
   'Is selling online worth it for tiny greenhouses?',
   'Do price tags with stories outsell plain labels?',
 ];
-const cardN = (i, over = {}) => fx.goodCard(AI_DIR, { topic: TOPICS[i], keywords: [`alpha${i} one`, `beta${i} two`, `gamma${i} three`, `delta${i} four`], ...over });
+const cardN = (i, over = {}) => goodCard(AI_DIR, { topic: TOPICS[i], keywords: [`alpha${i} one`, `beta${i} two`, `gamma${i} three`, `delta${i} four`], ...over });
 const emptyState = () => ({ topics: { topics: [] }, archive: { archived: [] }, killed: { killed: [] }, exported: { exports: [] } });
-const extras = { catalog: fx.manifest().episodes, coaching: [{ video_id: 'vimeo00012345', date: '2026-02-01', title: 'Call', duration_min: 30 }], frameworks: ['The Three Bed Rule'], newsletterUrl: 'https://example.com/newsletter' };
+const extras = { catalog: manifest().episodes, coaching: [{ video_id: 'vimeo00012345', date: '2026-02-01', title: 'Call', duration_min: 30 }], frameworks: ['The Three Bed Rule'], newsletterUrl: 'https://example.com/newsletter' };
 const ctxOf = (state = emptyState(), d = D, more = {}) => ({ ...sm.buildContext(null, state, d, extras), ...more });
 const has = (list, re) => assert.ok((list || []).some((x) => re.test(x)), JSON.stringify(list, null, 1));
 const problemsOf = (c, ctx = ctxOf()) => sm.validateCard(sm.normalizeCard(c, D, DEFAULT_RULES), ctx).problems;
 
 test('parseBank reads shows, subreddits and probes from markdown tables', () => {
-  const b = src.parseBank(fx.BANK_MD);
+  const b = src.parseBank(BANK_MD);
   assert.equal(b.shows.length, 3);
   assert.deepEqual(b.shows[0], { show: 'The Potting Bench', ring: 1, youtube: 'UCaaaaaaaaaaaaaaaaaaaaaa', apple: '1111', notes: 'weekly' });
   assert.equal(b.shows[1].youtube, '');
@@ -63,7 +146,7 @@ test('bankFrom reads the yaml form', () => {
 
 test('parseFeed and measure: a breakout is measured against the show\'s own median', () => {
   const rows = [['Raised beds that pay', 30000, 3], ...Array.from({ length: 8 }, (_, i) => [`Older episode ${i}`, 9000 + i * 500, 10 + i * 4])];
-  const f = src.parseFeed(fx.feedXml('The Potting Bench', rows));
+  const f = src.parseFeed(feedXml('The Potting Bench', rows));
   assert.equal(f.title, 'The Potting Bench');
   assert.equal(f.entries.filter((e) => e.short).length, 1);
   const m = src.measure(f.entries.filter((e) => !e.short), 7);
@@ -72,7 +155,7 @@ test('parseFeed and measure: a breakout is measured against the show\'s own medi
   assert.equal(m.window.length, 1);
   assert.equal(m.window[0].breakout, true);
   assert.equal(m.window[0].multiple, 2.79);
-  const tiny = src.measure(src.parseFeed(fx.feedXml('Tiny', [['Hit', 900, 2], ['a', 30, 10], ['b', 40, 12], ['c', 35, 20], ['d', 33, 30]])).entries.filter((e) => !e.short), 7);
+  const tiny = src.measure(src.parseFeed(feedXml('Tiny', [['Hit', 900, 2], ['a', 30, 10], ['b', 40, 12], ['c', 35, 20], ['d', 33, 30]])).entries.filter((e) => !e.short), 7);
   assert.equal(tiny.window[0].breakout, false);
 });
 
@@ -153,7 +236,7 @@ test('sweep, arguments and probe run end to end on a brand (fetch stubbed)', asy
     '    shows:', '      - { name: The Potting Bench, ring: 1, youtube: UCaaaaaaaaaaaaaaaaaaaaaa, apple: "1111" }', '      - { name: Soil Talk Radio, ring: 2, apple: "2222" }',
     '    probes:', '      - { kind: outliers, words: raised bed }', '      - { kind: comments, words: garden center }', '',
   ].join('\n'));
-  const feed = fx.feedXml('The Potting Bench', [['Raised beds that pay', 30000, 3], ...Array.from({ length: 6 }, (_, i) => [`Older ${i}`, 10000, 10 + i * 3])]);
+  const feed = feedXml('The Potting Bench', [['Raised beds that pay', 30000, 3], ...Array.from({ length: 6 }, (_, i) => [`Older ${i}`, 10000, 10 + i * 3])]);
   const seen = [];
   const real = globalThis.fetch;
   globalThis.fetch = async (url) => {
@@ -201,7 +284,7 @@ test('validateCard: each gate fails on its own', () => {
   const noStart = cardN(0); delete noStart.whoIsTalking[0].startAt;
   has(problemsOf(noStart), /startAt/);
   const q = 'Should a shop discount?';
-  has(problemsOf(cardN(0, { gates: { ...cardN(0).gates, p5: { question: q, verdict: 'pass', answerFile: fx.aiFile(AI_DIR, q, 'fail') } } })), /^P5: the AI test verdict on file is "fail"/);
+  has(problemsOf(cardN(0, { gates: { ...cardN(0).gates, p5: { question: q, verdict: 'pass', answerFile: aiFile(AI_DIR, q, 'fail') } } })), /^P5: the AI test verdict on file is "fail"/);
   has(problemsOf(cardN(0, { gates: { ...cardN(0).gates, p5: { question: q, verdict: 'pass', answerFile: path.join(TMP, 'nope.json') } } })), /cannot read/);
   has(problemsOf(cardN(0, { gates: { ...cardN(0).gates, p2: 'Should Example Mart stop discounting?' } })), /^gates.p2: still names Example/);
   has(problemsOf(cardN(0, { fit: { ...cardN(0).fit, against: 'Too short.' } })), /^fit.against/);
@@ -241,7 +324,7 @@ test('dedup: kills, the board, the archive, prep cards and recorded episodes blo
 });
 
 test('mergeRun: a run must turn things away before it adds anything', () => {
-  const r = sm.mergeRun({ newTopics: [cardN(0)], rejected: fx.rejections(2) }, ctxOf());
+  const r = sm.mergeRun({ newTopics: [cardN(0)], rejected: rejections(2) }, ctxOf());
   assert.equal(r.topics.topics.length, 0);
   assert.equal(r.result, 'partial');
   has(r.log.blocked.map((b) => b.why), /rejection log has 2 of 3/);
@@ -249,7 +332,7 @@ test('mergeRun: a run must turn things away before it adds anything', () => {
 
 test('mergeRun: seed allowance, lane caps and the fit 5 cap', () => {
   const cards = TOPICS.slice(0, 8).map((t, i) => cardN(i, { fit: { ...cardN(i).fit, score: i < 3 ? 5 : 3 } }));
-  const r = sm.mergeRun({ newTopics: cards, rejected: fx.rejections(3) }, ctxOf());
+  const r = sm.mergeRun({ newTopics: cards, rejected: rejections(3) }, ctxOf());
   assert.equal(r.seed, true);
   assert.equal(r.log.added.length, 7, JSON.stringify(r.log, null, 1));
   assert.equal(r.topics.topics.length, 7);
@@ -259,7 +342,7 @@ test('mergeRun: seed allowance, lane caps and the fit 5 cap', () => {
   assert.ok(r.topics.topics.every((t) => t.status === 'new'));
   const state = { topics: r.topics, archive: r.archive, killed: r.killed, exported: { exports: [] } };
   const four = [8, 0, 1, 2].map((i) => cardN(i, { lane: 'standing', topic: [TOPICS[8], 'Is a seed library good for a shop?', 'Should a nursery sell tools?', 'Do workshops for kids pay off?'][[8, 0, 1, 2].indexOf(i)] }));
-  const r2 = sm.mergeRun({ newTopics: four, rejected: fx.rejections(3) }, ctxOf(state, '2026-03-11'));
+  const r2 = sm.mergeRun({ newTopics: four, rejected: rejections(3) }, ctxOf(state, '2026-03-11'));
   assert.equal(r2.seed, false);
   assert.equal(r2.log.added.length + r2.log.held.length, 4, JSON.stringify(r2.log, null, 1));
   assert.equal(r2.log.held.length, 1, 'a normal run adds at most three');
@@ -283,9 +366,9 @@ const board = () => JSON.parse(fs.readFileSync(path.join(BOARD, 'topics.json'), 
 
 test('CLI: check, commit, age, record, kill, export and render', () => {
   fs.mkdirSync(path.join(TMP, 'cache', 'podcast'), { recursive: true });
-  fs.writeFileSync(path.join(TMP, 'cache', 'podcast', 'manifest.json'), JSON.stringify(fx.manifest()));
+  fs.writeFileSync(path.join(TMP, 'cache', 'podcast', 'manifest.json'), JSON.stringify(manifest()));
   const sunday = cardN(3, { topic: 'Should a garden shop open on Sunday afternoons?', keywords: ['sunday hours', 'staff burnout', 'weekend sales', 'garden shop'] });
-  const day1 = runFile('day1', { newTopics: [cardN(0), cardN(1), sunday], rejected: fx.rejections(3) });
+  const day1 = runFile('day1', { newTopics: [cardN(0), cardN(1), sunday], rejected: rejections(3) });
 
   assert.equal(cli(['check', day1]).status, 0);
   assert.equal(cli(['check', runFile('bad', { newTopics: [cardN(0, { topic: 'no question' })], rejected: [] })]).status, 2);
@@ -319,7 +402,7 @@ test('CLI: check, commit, age, record, kill, export and render', () => {
   const killed = JSON.parse(fs.readFileSync(path.join(BOARD, 'killed.json'), 'utf8')).killed;
   assert.deepEqual(killed[0].shows, ['The Potting Bench', 'Soil Talk Radio']);
   assert.equal(cli(['kill', id1, '--reason', 'meh']).status, 1);
-  const again = runFile('again', { newTopics: [cardN(1, { topic: 'Is hiring your family worth the drama at a nursery?' })], rejected: fx.rejections(3) });
+  const again = runFile('again', { newTopics: [cardN(1, { topic: 'Is hiring your family worth the drama at a nursery?' })], rejected: rejections(3) });
   const chk = JSON.parse(cli(['check', again], '2026-03-13').stdout);
   has(chk.newTopics[0].problems, /^P6: killed/);
   assert.equal(cli(['unkill', id1], '2026-03-13').status, 0);

@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { spokenParagraphs } from './yt-animatic.mjs';
-import { speakable } from '../../voice/spoken.mjs';
+import { speakable } from '../../voice/lib.mjs';
 import { requireKey, getKey, tool, wantsHelp, clientSlug, loadProject, projectKey } from '../../../lib/env.mjs';
 
 const argv = process.argv.slice(2);

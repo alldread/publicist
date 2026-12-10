@@ -3,15 +3,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { getKey, loadProject, projectKey, clientSlug, cacheDir, wantsHelp } from '../../lib/env.mjs';
-import { jsonStore } from '../../lib/store.mjs';
+import { getKey, loadProject, projectKey, clientSlug, cacheDir, wantsHelp, jsonStore, sleep } from '../../lib/env.mjs';
 import { notify } from '../../lib/notify.mjs';
 import { requireApproval, approvalArgs } from './approval.mjs';
 
 const SELF = path.dirname(fileURLToPath(import.meta.url));
 const STUDIO = 'https://studio.youtube.com';
 const USAGE = 'usage: youtube-studio.mjs login|status [live]|publish <videoId> --client <slug> [--gate <dir> --id <id>] [--dry-run] [--headed]';
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 const log = (...a) => console.log('[youtube-studio]', ...a);
 class Stopped extends Error { constructor(reason) { super(reason); this.reason = reason; } }
 class NoLogin extends Error {}

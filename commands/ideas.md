@@ -19,9 +19,9 @@ If it is missing, list the folders in the projects home and ask which one. Never
   `<brand folder>/research/ideas/`). Written only by `ideas-state.mjs`; never edit its files by hand.
 - `RUN` = `IDEAS/runs/<today>/` for this run's own files.
 
-**Read first, every run:** `$PLUGIN/modules/ideas/rules/youtube-lane.md` (the whole method), the
+**Read first, every run:** `$PLUGIN/modules/ideas/rules.md` (the whole method), the
 brand's `brand.yaml` (`audience`, `content.pillars`, `content.avoid`, `voice`, `ideas`), the voice
-file it names (`voice.file`), and `$PLUGIN/rules/content-direction.md`.
+file it names (`voice.file`), and `$PLUGIN/rules.md` (Content direction).
 
 ## 1. Preflight
 

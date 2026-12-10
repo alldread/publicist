@@ -1,9 +1,0 @@
-# Python packages for the cutout module, in the publicist python (~/.config/publicist/venv):
-#   ~/.config/publicist/venv/bin/python -m pip install -r modules/cutout/requirements.txt
-# The GPU box scripts in gpu/ run on the box with its own python (numpy, opencv; ck_* need CorridorKey's own runtime).
-mediapipe>=0.10.14        # local_matte.py: the no GPU video matte (selfie segmenter, fetched once)
-opencv-python-headless>=4.9
-numpy>=1.26
-rembg>=2.0.50             # the no GPU still cutout (its u2net model, about 170 MB, downloads once on first use)
-onnxruntime>=1.17         # rembg's runtime
-pillow>=10.0

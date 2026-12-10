@@ -4,8 +4,7 @@ import path from 'node:path';
 import http from 'node:http';
 import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { getKey, loadProject, projectGet, projectKey, clientSlug, CONFIG_DIR, cacheDir, wantsHelp } from '../../lib/env.mjs';
-import { makeClock, defaultZone } from '../../lib/clock.mjs';
+import { getKey, loadProject, projectGet, projectKey, clientSlug, CONFIG_DIR, cacheDir, wantsHelp, makeClock, defaultZone, readJson } from '../../lib/env.mjs';
 import { notify } from '../../lib/notify.mjs';
 import { requireApproval, approvalArgs, verifyStamp } from './approval.mjs';
 
@@ -92,8 +91,6 @@ export function launchPair(item) {
 export function swapsDue(ledger, now = Date.now()) {
   return ledger.filter(r => r.swap && !r.swap.doneAt && !r.swap.gaveUp && Date.parse(r.swap.at) <= now);
 }
-
-const readJson = (p, d = null) => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return d; } };
 const writeJson = (p, v, mode) => { fs.mkdirSync(path.dirname(p), { recursive: true }); const t = `${p}.${process.pid}.tmp`; fs.writeFileSync(t, JSON.stringify(v, null, 2), mode ? { mode } : undefined); fs.renameSync(t, p); };
 
 function clientSecret() {
@@ -103,7 +100,7 @@ function clientSecret() {
   if (!c.client_id || !c.client_secret) throw new Error(`the OAuth client file at ${file} is not in Google's format`);
   return c;
 }
-export function tokenFile(project) {
+function tokenFile(project) {
   const named = project ? projectKey(project, 'publish.youtube.token_file_env') : '';
   return (named || path.join(CONFIG_DIR, `youtube-token-${project ? project.slug : 'default'}.json`)).replace(/^~(?=\/|$)/, process.env.HOME);
 }

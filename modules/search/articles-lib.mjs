@@ -1,4 +1,123 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { getKey, projectKey, readJson } from '../../lib/env.mjs';
 import { extractNumbers, houseRules } from '../voice/lib.mjs';
+import { openReview, readApproval, requireApproved, markUsed } from '../publish/approval.mjs';
+
+export const FREE_TOOLS = Object.freeze(['list_saved_keywords', 'get_search_console_performance', 'get_rank_tracker',
+  'get_rank_history', 'submit_indexnow_urls', 'estimate_rank_tracker_cost', 'whoami', 'list_projects',
+  'get_ai_visibility_results', 'get_ai_visibility_answer', 'get_ai_visibility_sources', 'get_ai_visibility_trend']);
+export const PAID_TOOLS = Object.freeze(['get_serp_results', 'run_rank_tracker']);
+
+export const mcpUrl = () => getKey('OPENSEO_MCP_URL', 'http://localhost:3001/mcp');
+
+export function openseoProject(project) {
+  try { return projectKey(project, 'search.openseo.project_env'); } catch { return ''; }
+}
+export function openseoTracker(project) {
+  try { return projectKey(project, 'search.openseo.tracker_env'); } catch { return ''; }
+}
+
+export function parseMcpBody(text) {
+  try { return JSON.parse(text); } catch { }
+  for (const d of String(text).split('\n').filter((l) => l.startsWith('data:')).map((l) => l.slice(5).trim()).reverse()) {
+    try { return JSON.parse(d); } catch { }
+  }
+  return null;
+}
+
+export async function openseoCall(name, args = {}, { paid = false, timeoutMs = 120000, url = mcpUrl() } = {}) {
+  if (PAID_TOOLS.includes(name) && !paid) throw new Error(`${name} spends OpenSEO credits; the caller must ask for it with { paid: true }`);
+  if (!PAID_TOOLS.includes(name) && !FREE_TOOLS.includes(name)) throw new Error(`${name} is not on this module's list of OpenSEO tools`);
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream',
+      ...(getKey('OPENSEO_MCP_TOKEN') ? { Authorization: `Bearer ${getKey('OPENSEO_MCP_TOKEN')}` } : {}) },
+    body: JSON.stringify({ jsonrpc: '2.0', id: Date.now(), method: 'tools/call', params: { name, arguments: args } }),
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+  const raw = await res.text();
+  if (/gsc_oauth_not_configured/.test(raw)) return { notConnected: true };
+  const body = parseMcpBody(raw), r = (body && body.result) || {};
+  if (!body || body.error || r.isError) throw new Error(`${name}: ${JSON.stringify((body && body.error) || r.content || `HTTP ${res.status}`).slice(0, 300)}`);
+  if (r.structuredContent) return r.structuredContent;
+  const text = (r.content || []).filter((c) => c.type === 'text').map((c) => c.text).join('\n');
+  try { return JSON.parse(text); } catch { return { text }; }
+}
+
+const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const inboundFile = (dir, slug) => path.join(dir, 'inbound', `${slug}.json`);
+
+export function payloadFor(dir, slug, markdown) {
+  return { slug, markdown: String(markdown), inbound: readJson(inboundFile(dir, slug), []) };
+}
+
+export function stageReview(dir, { client, dateline, note, articles }) {
+  if (!articles?.length) throw new Error('stageReview needs at least one article');
+  fs.mkdirSync(path.join(dir, 'articles'), { recursive: true });
+  fs.mkdirSync(path.join(dir, 'inbound'), { recursive: true });
+  const items = articles.map((a) => {
+    if (!SLUG_RE.test(a.slug || '')) throw new Error(`bad slug ${JSON.stringify(a.slug)}`);
+    fs.writeFileSync(path.join(dir, 'articles', `${a.slug}.md`), a.markdown);
+    if (a.html) fs.writeFileSync(path.join(dir, 'articles', `${a.slug}.html`), a.html);
+    fs.writeFileSync(inboundFile(dir, a.slug), JSON.stringify(a.inbound || [], null, 2));
+    return {
+      id: a.slug, title: a.title, format: a.format || 'Article for the site', lane: 'core', pillar: a.pillar,
+      link: a.html ? { label: 'Read the article', url: `articles/${a.slug}.html` } : undefined,
+      summary: a.summary, detail: a.detail, payload: payloadFor(dir, a.slug, a.markdown),
+    };
+  });
+  return openReview(dir, { client, dateline, note, items });
+}
+
+export function publishApproved({ dir, contentDir, draftOf, only = [], dry = false, log = () => {} }) {
+  if (!contentDir) throw new Error('no content folder: set search.content_dir in brand.yaml');
+  const decision = readApproval(dir);
+  const wanted = only.length ? only : decision.picked;
+  const out = { published: [], refused: [], linked: [], skippedLinks: [] };
+  if (!decision.submitted) { for (const slug of wanted) out.refused.push({ slug, reason: 'nothing was submitted on the review page yet' }); return out; }
+  if (!decision.stamped) { for (const slug of wanted) out.refused.push({ slug, reason: decision.why }); return out; }
+  for (const slug of wanted) {
+    try {
+      if (!SLUG_RE.test(slug)) throw new Error('bad slug');
+      const markdown = draftOf(slug);
+      if (typeof markdown !== 'string') throw new Error('its draft is missing');
+      const payload = payloadFor(dir, slug, markdown);
+      requireApproved(dir, slug, payload);
+      const target = path.join(contentDir, `${slug}.md`);
+      if (fs.existsSync(target) && fs.readFileSync(target, 'utf8') !== markdown) throw new Error(`${target} already exists with other content`);
+      const edits = [];
+      for (const e of payload.inbound) {
+        const file = path.join(contentDir, path.basename(String(e.file || '')));
+        if (!e.file || path.basename(e.file) !== e.file) { out.skippedLinks.push({ slug, file: e.file, reason: 'not a plain file name' }); continue; }
+        if (!isLinkOnlyEdit(e.before, e.after, [slug])) throw new Error(`the planned edit to ${e.file} is more than a link`);
+        let current = null; try { current = fs.readFileSync(file, 'utf8'); } catch { }
+        if (current !== e.before) { out.skippedLinks.push({ slug, file: e.file, reason: 'that post changed since the review opened' }); continue; }
+        edits.push({ file, after: e.after, name: e.file });
+      }
+      if (!dry) {
+        fs.mkdirSync(contentDir, { recursive: true });
+        fs.writeFileSync(target, markdown);
+        for (const e of edits) fs.writeFileSync(e.file, e.after);
+        markUsed(dir, slug);
+      }
+      out.published.push(slug);
+      for (const e of edits) out.linked.push({ slug, file: e.name });
+      log(`${dry ? 'Would publish' : 'Published'} ${slug} -> ${target}${edits.length ? ` (+ a link from ${edits.map((e) => e.name).join(', ')})` : ''}`);
+    } catch (e) {
+      out.refused.push({ slug, reason: e.message });
+      log(`Refused ${slug}: ${e.message}`);
+    }
+  }
+  return out;
+}
+
+export function latestReviewDir(root) {
+  try {
+    const dirs = fs.readdirSync(root, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort();
+    return dirs.length ? path.join(root, dirs.at(-1)) : null;
+  } catch { return null; }
+}
 
 const DEFAULT_SITE = Object.freeze({
   author: 'the author',

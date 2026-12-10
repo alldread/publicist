@@ -1,7 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawnSync, spawn } from 'node:child_process';
-
+import { spawnSync } from 'node:child_process';
 import { tool, getKey, CONFIG_DIR } from '../../../lib/env.mjs';
 
 const FF = tool('ffmpeg');
@@ -88,8 +87,8 @@ const cmds = {
     const d = `${out}.d`;
     fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(`${d}/raw`, { recursive: true });
     ff(['-i', sam, '-vf', 'format=gray', '-start_number', '1', `${d}/raw/%04d.png`]);
-    const clean = path.join(path.dirname(new URL(import.meta.url).pathname), '..', '..', 'cutout', 'gpu', 'mask_clean.py');
-    const r = spawnSync(py, [clean, `${d}/raw`, `${d}/clean`], { encoding: 'utf8' });
+    const clean = path.join(path.dirname(new URL(import.meta.url).pathname), '..', '..', 'cutout', 'cutout.py');
+    const r = spawnSync(py, [clean, 'mask-clean', `${d}/raw`, `${d}/clean`], { encoding: 'utf8' });
     if (r.status !== 0) die(`mask clean failed: ${(r.stderr || r.stdout || '').trim().split('\n').pop()}`);
     ff(['-framerate', '30', '-start_number', '1', '-i', `${d}/clean/%04d.png`, '-vf', `scale=${W}:${H},format=gray,gblur=sigma=1.5,tmix=frames=3:weights='1 2 1',format=yuv420p`, '-an', '-c:v', 'libx264', '-crf', '8', `${out}.tmp.mp4`]);
     fs.renameSync(`${out}.tmp.mp4`, out);

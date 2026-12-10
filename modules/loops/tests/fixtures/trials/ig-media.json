@@ -1,9 +1,0 @@
-{
- "note": "An invented Instagram media list, the shape the Graph API returns for /<account>/media?fields=id,permalink.",
- "data": [
-  { "id": "m-main-a", "permalink": "https://www.instagram.com/reel/AAAmain/" },
-  { "id": "m-first-a", "permalink": "https://www.instagram.com/reel/AAAfirst/" },
-  { "id": "m-zoom-a", "permalink": "https://www.instagram.com/reels/AAAzoom/?utm_source=x" },
-  { "id": "m-other", "permalink": "https://www.instagram.com/p/OTHER/" }
- ]
-}

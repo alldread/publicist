@@ -3,19 +3,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync, execFileSync } from 'node:child_process';
-import { jobDir, workDir, readJob, readJSON, writeJSON, SCRIPTS, MODULES, CUTOUT_LOOKS } from './lib/job.mjs';
-import { progress, phase, note, main, projectId } from './lib/progress.mjs';
-import { media, mkdirs, rmPaths } from './lib/media.mjs';
+import { jobDir, workDir, readJob, readJSON, writeJSON, SCRIPTS, MODULES, CUTOUT_LOOKS, progress, phase, note, main, projectId, media, mkdirs, rmPaths, baseSize, cropFor, faceInFrame, loadSettings } from './lib/core.mjs';
 import { withGpu, comfyFree } from './lib/gpu-lock.mjs';
-import { assignCameras, chunkFrames } from './lib/segments.mjs';
-import { baseSize, cropFor, faceInFrame } from './lib/frame.mjs';
-import { loadSettings } from './lib/settings.mjs';
+import { assignCameras, chunkFrames } from './lib/edit.mjs';
 import { getKey, pythonBin, tool } from '../../lib/env.mjs';
 import { hasGpuHost, gpuSsh, gpuOs, gpuWorkdir, gpuCopyTo, gpuCopyFrom } from '../../lib/gpu.mjs';
 
-const { matteVideo } = await import(path.join(MODULES, 'cutout', 'lib', 'matte.mjs'));
-const { roomPlate } = await import(path.join(MODULES, 'cutout', 'lib', 'plate.mjs'));
-const { comfyProblem } = await import(path.join(MODULES, 'cutout', 'lib', 'comfy.mjs'));
+const { matteVideo, roomPlate, comfyProblem } = await import(path.join(MODULES, 'cutout', 'lib.mjs'));
 
 const id = await projectId();
 const CHUNK = 900;
@@ -217,10 +211,8 @@ async function ckSetup() {
   const D = boxDir();
   const r0 = await gpuSsh(gpuOs() === 'windows' ? `New-Item -ItemType Directory -Force -Path ${q(D)} | Out-Null` : `mkdir -p ${q(D)}`);
   if (r0.code !== 0) throw new Error(`could not reach the GPU box for CorridorKey: ${r0.stderr.split('\n').pop()}`);
-  for (const f of ['ck_chunk.py', 'ck_render.py', 'ck_cutout_any.py']) {
-    const r = await gpuCopyTo(path.join(MODULES, 'cutout', 'gpu', f), `${D}/${f}`);
-    if (r.code !== 0) throw new Error(`could not copy ${f} to the GPU box: ${r.stderr.split('\n').pop()}`);
-  }
+  const r = await gpuCopyTo(path.join(MODULES, 'cutout', 'cutout.py'), `${D}/cutout.py`);
+  if (r.code !== 0) throw new Error(`could not copy cutout.py to the GPU box: ${r.stderr.split('\n').pop()}`);
 }
 
 async function ckChunk(clip, alpha, out, log) {
@@ -230,7 +222,7 @@ async function ckChunk(clip, alpha, out, log) {
     if (r.code !== 0) throw new Error(`could not copy a chunk to the GPU box: ${r.stderr.split('\n').pop()}`);
   }
   const py = getKey('CORRIDORKEY_PYTHON'), models = getKey('CORRIDORKEY_MODELS');
-  const args = `${q(`${D}/ck_chunk.py`)} ${q(`${D}/${stem}.mp4`)} ${q(`${D}/${stem}.alpha.mp4`)} ${q(`${D}/${stem}.webm`)}`;
+  const args = `${q(`${D}/cutout.py`)} ck-chunk ${q(`${D}/${stem}.mp4`)} ${q(`${D}/${stem}.alpha.mp4`)} ${q(`${D}/${stem}.webm`)}`;
   const cmd = gpuOs() === 'windows'
     ? `${models ? `$env:CORRIDORKEY_MODELS=${q(models)}; ` : ''}& ${q(py)} ${args} 2>&1 | ForEach-Object { "$_" }`
     : `${models ? `CORRIDORKEY_MODELS=${q(models)} ` : ''}${q(py)} ${args} 2>&1`;

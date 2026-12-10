@@ -3,9 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { wantsHelp, loadProject, projectGet, clientSlug } from '../../../lib/env.mjs';
-import { upload, runToFile, editImage, comfyProblem } from '../../cutout/lib/comfy.mjs';
-import { cutoutStill } from '../../cutout/lib/still.mjs';
-import { restyle, fit, gradient } from '../../cutout/lib/plate.mjs';
+import { upload, runToFile, editImage, comfyProblem, cutoutStill, restyle, gradient } from '../../cutout/lib.mjs';
 
 export const SKETCH_STYLE = 'Redraw this photo as a loose hand drawn storyboard sketch: confident black ink outlines with soft gray pencil shading on warm off white paper, simple cartoon style, a few quick hatching strokes. Keep this exact person: the same face shape, eyes, nose, mouth, smile and hair, so anyone who knows them recognizes them instantly. The same clothes, upper body, on plain white paper with nothing behind them and no desk, the drawing fading out softly at the bottom. Keep the expression and gesture. No color except a little warm gray. No text, letters, numbers or logos anywhere.';
 export const ROOM_STYLES = {

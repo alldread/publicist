@@ -5,8 +5,7 @@ import crypto from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { pathToFileURL } from 'node:url';
-import { getKey, loadProject, clientSlug, projectGet, projectKey, bufferCmd, wantsHelp } from '../../lib/env.mjs';
-import { makeClock, defaultZone, ymdShift } from '../../lib/clock.mjs';
+import { getKey, loadProject, clientSlug, projectGet, projectKey, bufferCmd, wantsHelp, makeClock, defaultZone, ymdShift, readJson } from '../../lib/env.mjs';
 import { verifyStamp, requireApproval } from '../publish/approval.mjs';
 
 const execFileP = promisify(execFile);
@@ -216,7 +215,6 @@ const argv = process.argv.slice(2);
 const has = (n) => argv.includes(`--${n}`);
 const flag = (n) => { const i = argv.indexOf(`--${n}`); return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : null; };
 const log = (...a) => console.log('[text-posts]', ...a);
-const readJson = (p, d = null) => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return d; } };
 const writeJson = (p, v) => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, JSON.stringify(v, null, 1)); };
 const MIME = { '.mp4': 'video/mp4', '.mov': 'video/quicktime', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.pdf': 'application/pdf' };
 

@@ -6,10 +6,10 @@ import { fileURLToPath } from 'node:url';
 import { getKey, loadProject, projectGet, wantsHelp } from '../../lib/env.mjs';
 import { hasGpuHost, gpuOs, gpuWorkdir, gpuSsh, gpuCopyTo, gpuCopyFrom, gpuFreeFor, gpuHost, run } from '../../lib/gpu.mjs';
 import { dirs } from './corpus.mjs';
-import { settings } from './model.mjs';
+import { settings } from './lib.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const GPU_FILES = ['train.py', 'ppl.py', 'serve-hf.py', 'lora2gguf.py', 'setup.ps1', 'setup.sh', 'run-train.ps1', 'run-train.sh', 'serve.ps1', 'serve.sh', 'requirements-gpu.txt'];
+const GPU_FILES = ['train.py', 'setup.ps1', 'setup.sh', 'run-train.ps1', 'run-train.sh', 'serve.ps1', 'serve.sh'];
 export const NEED_MIB = { train: 20000, serve: 13000 };
 
 export function settingsEnv(project) {
@@ -178,8 +178,8 @@ async function main() {
       log('tunnel stopped');
     }
     const r = L.os === 'windows'
-      ? await sh(L, `Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'serve-hf.py|voice-lora.gguf' -and $_.CommandLine -match '${project.slug}' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }; 'stopped'`)
-      : await sh(L, `pkill -f '${L.root}/(serve-hf.py|out/voice-lora.gguf)' ; echo stopped`);
+      ? await sh(L, `Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'train.py.{0,2}serve|voice-lora.gguf' -and $_.CommandLine -match '${project.slug}' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }; 'stopped'`)
+      : await sh(L, `pkill -f '${L.root}/(train.py serve|out/voice-lora.gguf)' ; echo stopped`);
     console.log((r.stdout || '').trim() || 'stopped');
     return;
   }

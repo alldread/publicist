@@ -31,7 +31,7 @@ vidIQ (an MCP connection; the radar spends about 35 to 40 credits a run and neve
 under a floor of 200) and an Apify token (`APIFY_TOKEN`, pay per use, usually well under
 5 dollars a month). Without them the run says "degraded" and works on the free sources.
 
-**The method** is in `modules/research/rules/trend-radar.md`. Brand settings live under
+**The method** is in `modules/research/rules.md` (its trend radar part). Brand settings live under
 `research.radar` in brand.yaml (see `projects/example/brand.yaml`): the query bank,
 the host's native moves, the banned moves, the caps.
 
@@ -64,7 +64,7 @@ topic lines, and three kills from one show mute it for a month. The page is
 **What it needs and costs.** Free: Node and web access. Optional: `yt-dlp` (captions and
 comments), vidIQ credits (capped per run), and `OPENAI_API_KEY` or `GROQ_API_KEY` only when
 you ask it to transcribe a window that has no captions. The AI test runs Claude Code itself,
-a few cents of model time a card. The method is in `modules/research/rules/podcast-radar.md`.
+a few cents of model time a card. The method is in `modules/research/rules.md` (its podcast topic radar part).
 
 ## The research pass (`/research`)
 
@@ -82,7 +82,7 @@ it, the pass reads profiles directly and says which outliers it could not measur
 video watching skill (such as `/watch`) the standouts are watched; without one, their
 transcripts are read with `yt-dlp` and the brief says so.
 
-The method is in `modules/research/rules/research-method.md`.
+The method is in `modules/research/rules.md` (its research part).
 
 ## Running them by themselves
 

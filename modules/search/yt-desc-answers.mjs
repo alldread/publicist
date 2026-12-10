@@ -5,11 +5,13 @@ import os from 'node:os';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { getKey, cacheDir, loadProject, wantsHelp } from '../../lib/env.mjs';
-import { makeClock, defaultZone } from '../../lib/clock.mjs';
-import { serveHint } from '../funnel/approval.mjs';
+import { getKey, cacheDir, loadProject, wantsHelp, makeClock, defaultZone, readJson, sleep } from '../../lib/env.mjs';
+import { serveHint } from '../publish/approval.mjs';
 import { ANSWER_MARK, cleanDescription, learnBoilerplate, linkLines, loadBoilerplate, useBrandRules, families } from './yt-desc-clean.mjs';
-import { channelsFor, ytFor, checkChannel, listUploads, getVideos, seconds, isShort, readJsonl, snippetFor, planChanges, applyApproved, latestDir, opt, parseLimit } from './youtube.mjs';
+import {
+  channelsFor, ytFor, checkChannel, listUploads, getVideos, seconds, isShort, readJsonl, snippetFor, planChanges, applyApproved, latestDir,
+  opt, parseLimit,
+} from './youtube.mjs';
 
 export const MARK = ANSWER_MARK;
 export const CHAPTERS_HEAD = 'Chapters:';
@@ -20,7 +22,6 @@ const PROMPT_VERSION = 3;
 const ANSWER_MAX_CHARS = 480;
 const NO_TX_RETRY_DAYS = 30;
 const log = (...a) => console.log(...a);
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const STYLE = { author: 'the speaker', nameRe: null, noDashes: true, noHyphens: false, noSearchTalk: true, never: [] };
 export function useStyle({ author, noDashes = true, noHyphens = false, noSearchTalk = true, never = [] } = {}) {
@@ -304,7 +305,6 @@ async function captionsTranscript(videoId) {
 }
 
 let OUT_DIR = '';
-const readJson = (p, def) => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return def; } };
 const noTxPath = () => path.join(OUT_DIR, 'no-transcript.json');
 async function getTranscript(videoId, duration) {
   const cachePath = path.join(OUT_DIR, 'transcripts', `${videoId}.json`);
@@ -376,7 +376,7 @@ ${feedback ? `\nYour last attempt was rejected by the checker for these reasons.
 TRANSCRIPT
 ${lines}`;
 }
-import { parseModelJson } from '../research/lib/claude.mjs';
+import { parseModelJson } from '../research/lib.mjs';
 
 const HELP = `yt-desc-answers.mjs: cleans the stale footer out of a brand's long YouTube descriptions and, in the
 SAME single update, adds a short plain answer (top), a chapters block and the brand's current link lines

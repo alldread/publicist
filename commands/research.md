@@ -21,8 +21,8 @@ Setup:
 
 - `PLUGIN` = `${CLAUDE_PLUGIN_ROOT}`. `PROJECT` = the brand folder.
 - `WEEK`: `node "$PLUGIN/modules/research/research-brief.mjs" where --client <slug>` prints it.
-- Read first: `$PLUGIN/modules/research/rules/research-method.md` (the method; follow it),
-  `$PLUGIN/rules/outlier-remix.md`, `$PLUGIN/rules/content-direction.md`, the brand's
+- Read first: `$PLUGIN/modules/research/rules.md` (its research part) (the method; follow it),
+  `$PLUGIN/rules.md` (Outlier Remix), `$PLUGIN/rules.md` (Content direction), the brand's
   brand.yaml (`audience`, `content`, `sources`, `voice`), the voice file, and the ledger
   (`paths.ledger`): never research what the brand has already covered.
 
@@ -43,7 +43,7 @@ rather than watched.
 
 - **2a. Competitors** (method section 1): each `sources.competitors` entry on its own
   channels. Captions word for word into `paths.caption_swipe`.
-- **2b. Outliers** (method section 2 and `rules/outlier-remix.md`). With vidIQ:
+- **2b. Outliers** (method section 2 and `rules.md`, Outlier Remix). With vidIQ:
   `vidiq_instagram_tiktok_outlier_search` with `outlierScoreMin: 5`, the last 30 days,
   `viewsMin: 50000`, one probe each with `embeddingType` concept, hook and format; queries
   from `content.search_seeds` and the pillars. Then `vidiq_watch_shortform_content` on the

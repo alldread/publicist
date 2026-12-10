@@ -3,13 +3,12 @@
 Six YouTube thumbnails per video, each built from a real frame of the speaker, cut out. Never a generated person.
 Three scene looks (huge words, a dramatic background, the speaker large on the right) and three research looks (the
 lesson on a whiteboard, one sum on a card, a list with one line readable), plus two title and thumbnail pairs: the
-launch pair for the first hour and the pair the video keeps. The method: `modules/thumbnails/rules/thumbnails.md`.
+launch pair for the first hour and the pair the video keeps. The method: `modules/thumbnails/rules.md`.
 
 ## Setup
 
 ```bash
-~/.config/publicist/venv/bin/python -m pip install -r "$PLUGIN/modules/thumbnails/requirements.txt" \
-  -r "$PLUGIN/modules/cutout/requirements.txt"
+node "$PLUGIN/scripts/doctor.mjs" --install
 ```
 
 Fonts are Google Fonts (SIL Open Font License), fetched once into `~/.cache/publicist/fonts` on first use. The face

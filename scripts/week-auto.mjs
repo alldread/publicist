@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { getKey, loadProject, projectGet, projectKey, moduleOn, cacheDir, PLUGIN_ROOT, ENV_PATH, wantsHelp } from '../lib/env.mjs';
+import { getKey, loadProject, projectGet, projectKey, moduleOn, cacheDir, PLUGIN_ROOT, ENV_PATH, wantsHelp, readJson } from '../lib/env.mjs';
 import { todayIn, addDays } from './schedule.mjs';
 import { verifyStamp } from '../modules/publish/approval.mjs';
 
@@ -81,8 +81,6 @@ export function launchdPlist({ label, node, script, slug, logFile, envPath, minu
 </dict></plist>
 `;
 }
-
-const readJson = (p, d = null) => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return d; } };
 const writeJson = (p, v) => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, JSON.stringify(v, null, 1)); };
 const sh = (cmd, a, o = {}) => { const r = spawnSync(cmd, a, { encoding: 'utf8', maxBuffer: 1 << 26, ...o }); return { code: r.status, out: (r.stdout || '').trim(), err: (r.stderr || '').trim() }; };
 const pidAlive = pid => { if (!pid) return false; try { process.kill(pid, 0); return true; } catch { return false; } };

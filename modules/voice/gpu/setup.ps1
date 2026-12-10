@@ -1,6 +1,3 @@
-# setup.ps1: the training and serving environment on a Windows GPU box (one NVIDIA card, 24 GB). Run once.
-# Everything lands inside VOICE_ROOT (this folder): venv\, cache\. Needs uv (https://docs.astral.sh/uv/) or Python 3.11.
-# Undo: delete the folder.
 $ErrorActionPreference = 'Continue'
 $root = if ($env:VOICE_ROOT) { $env:VOICE_ROOT } else { $PSScriptRoot }
 $env:HF_HOME = "$root\cache\huggingface"; $env:PIP_CACHE_DIR = "$root\cache\pip"; $env:UV_CACHE_DIR = "$root\cache\uv"

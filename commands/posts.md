@@ -32,11 +32,9 @@ Arguments: `$ARGUMENTS`
   `voice.md` before writing a word.
 - `BATCH` = `~/.cache/publicist/<slug>/posts/<today>/` (keep the path free of spaces).
 - The method, read before the first post of a session:
-  - `$PLUGIN/modules/design/rules/designed-posts-method.md` (the words, the checks)
-  - `$PLUGIN/modules/design/rules/reels-method.md` (only for reels)
-  - `$PLUGIN/modules/design/rules/looks.md` (which look fits)
-  - `$PLUGIN/rules/captions.md` (the caption shapes)
-  - `$PLUGIN/modules/text-posts/rules/text-posts.md` (only for text posts)
+  - `$PLUGIN/modules/design/rules.md` (the words, the checks; the reels section only for reels; which look fits)
+  - `$PLUGIN/rules.md`, Captions (the caption shapes)
+  - `$PLUGIN/modules/text-posts/rules.md` (only for text posts)
 - Keys live in `~/.config/publicist/.env`. Never print a key or an id.
 
 ## Designed posts
@@ -50,7 +48,7 @@ Arguments: `$ARGUMENTS`
    `design.looks` and a visual for every cover and every reel scene: a real picture of the
    subject (a cut out PNG the client provided, in BATCH or the project folder), a number band, a
    list or a motion graphic. Never a generated person or a stock photo standing in for a real one.
-   Write the `caption` and its `captionShape` by `rules/captions.md`.
+   Write the `caption` and its `captionShape` by `rules.md` (Captions).
 3. **Fonts once:** `node "$PLUGIN/modules/design/fonts.mjs" fetch --client <slug>`.
 4. **Build and check:**
    `node "$PLUGIN/modules/design/build.mjs" BATCH --client <slug>`, then

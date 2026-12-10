@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { wantsHelp } from '../../lib/env.mjs';
-import { renderPage, card, pill, copyButton, brandTheme, esc } from '../research/lib/page.mjs';
+import { renderPage, card, pill, copyButton, brandTheme, esc } from '../research/lib.mjs';
 
 const fmtDay = (ymd) => {
   if (!ymd) return '';

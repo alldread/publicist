@@ -3,26 +3,19 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { tool, cacheDir, clientSlug, loadProject } from '../../lib/env.mjs';
-import { jsonStore } from '../../lib/store.mjs';
-import { jobDir, footageDir, readJSON, writeJSON, logosDir, checkId } from '../long-form/lib/job.mjs';
-import { progress, note, main, projectId } from '../long-form/lib/progress.mjs';
+import { tool, cacheDir, clientSlug, loadProject, jsonStore } from '../../lib/env.mjs';
+import { jobDir, footageDir, readJSON, writeJSON, logosDir, checkId, progress, note, main, projectId } from '../long-form/lib/core.mjs';
 import { withGpu } from '../long-form/lib/gpu-lock.mjs';
-import { claude } from '../research/lib/claude.mjs';
-import { py } from '../cutout/lib/py.mjs';
-import { ensureModel } from '../cutout/lib/models.mjs';
-import { cutoutStill } from '../cutout/lib/still.mjs';
-import { paintPicture } from '../cutout/lib/plate.mjs';
-import { thumbSettings } from './lib/settings.mjs';
-import { thumbFonts } from './lib/fonts.mjs';
-import { buildPrompt, problemsOf, assignFaces, emotionsOnOffer, paidAt, buildLessonPrompt, lessonProblems, nextKeepStyle, KEEP_THUMB, faceProblem, calmProblem } from './lib/thumb-rules.mjs';
+import { claude } from '../research/lib.mjs';
+import { py, ensureModel, cutoutStill, paintPicture } from '../cutout/lib.mjs';
+import { thumbSettings, thumbFonts, buildPrompt, problemsOf, assignFaces, emotionsOnOffer, paidAt, buildLessonPrompt, lessonProblems, nextKeepStyle, KEEP_THUMB, faceProblem, calmProblem } from './lib.mjs';
 
 const argv = process.argv;
 const arg = (k) => { const i = argv.indexOf(k); return i > 0 ? argv[i + 1] : null; };
 const standalone = Boolean(arg('--video')) && !argv.includes('--help') && !argv.includes('-h');
 const id = standalone ? checkId(arg('--name') || path.basename(arg('--video')).replace(/\.[^.]+$/, '').toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'video') : await projectId();
 const force = argv.includes('--force');
-const TOOLS = path.join(path.dirname(new URL(import.meta.url).pathname), 'tools');
+const THUMB_PY = path.join(path.dirname(new URL(import.meta.url).pathname), 'thumbs.py');
 const SCAN_FPS = 2;
 const TOTAL = 6;
 const RAW_MATCH = 0.12;
@@ -68,7 +61,7 @@ await main(async () => {
   if (!fs.existsSync(facesFile) || readJSON(facesFile, {}).base !== base) {
     const scan = path.join(tdir, 'scan.mp4');
     ff(['-i', base, '-vf', `fps=${SCAN_FPS},scale=960:540`, '-an', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '16', '-g', '1', scan]);
-    py([path.join(TOOLS, 'thumb_faces.py'), scan, String(SCAN_FPS), facesFile, '--sheet', path.join(tdir, 'faces-sheet.jpg')], { what: 'the face finder' });
+    py([THUMB_PY, 'faces', scan, String(SCAN_FPS), facesFile, '--sheet', path.join(tdir, 'faces-sheet.jpg')], { what: 'the face finder' });
     fs.rmSync(scan, { force: true });
     writeJSON(facesFile, { ...readJSON(facesFile), base });
   }
@@ -104,7 +97,7 @@ await main(async () => {
   async function grabFace(tPick, emotion, n) {
     const t0 = Math.max(0, tPick - 0.5), near = path.join(tdir, `near-${n}.mp4`);
     ff(['-ss', String(t0), '-t', '1', '-i', base, '-an', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '12', '-g', '1', near], 5 * 60000);
-    const best = lastJSON(py([path.join(TOOLS, 'thumb_faces.py'), near, '30', path.join(tdir, 'near.json'), '--refine', emotion], { what: 'the face finder' }));
+    const best = lastJSON(py([THUMB_PY, 'faces', near, '30', path.join(tdir, 'near.json'), '--refine', emotion], { what: 'the face finder' }));
     fs.rmSync(near, { force: true }); fs.rmSync(path.join(tdir, 'near.json'), { force: true });
     const t = Math.round((t0 + best.t) * 1000) / 1000;
     const rgb = path.join(tdir, `face-${n}.png`), alpha = path.join(tdir, `face-${n}.a.png`);
@@ -115,7 +108,7 @@ await main(async () => {
       try {
         const s = Math.max(0, raw.t - 1.5).toFixed(3), clip = path.join(tdir, `raw-${n}.mp4`);
         ff(['-ss', s, '-t', '3', '-i', raw.file, '-an', '-vf', 'scale=960:540', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '8', '-g', '1', '-fps_mode', 'passthrough', clip], 5 * 60000);
-        const m = lastJSON(py([path.join(TOOLS, 'thumb_match.py'), rgb, clip, ...best.box.map(String)], { what: 'the frame matcher' })); fs.rmSync(clip, { force: true });
+        const m = lastJSON(py([THUMB_PY, 'match', rgb, clip, ...best.box.map(String)], { what: 'the frame matcher' })); fs.rmSync(clip, { force: true });
         if (!m.edge && m.err <= RAW_MATCH) { ff(['-ss', s, '-t', '3', '-i', raw.file, '-vf', `select=eq(n\\,${m.best})`, '-frames:v', '1', rgb], 5 * 60000); sharp = true; }
         else note(`thumbnail ${n}: the raw recording does not show the same frame (difference ${m.err}), keeping the edit's frame`);
       } catch (e) { note(`thumbnail ${n}: the sharper raw frame was not used (${e.message.slice(0, 80)})`); }
@@ -138,7 +131,7 @@ await main(async () => {
       const f = await grabFace(tPick, emotion, n);
       if (calm && calmProblem(f.best)) { note(`thumbnail ${n}: at ${f.t} s the speaker is ${calmProblem(f.best)}, trying another face`); continue; }
       const spec = path.join(tdir, `spec-${n}.json`); writeJSON(spec, { ...specOf(f), face: f.best.box });
-      const info = lastJSON(py([path.join(TOOLS, toolName), spec, path.join(tdir, `thumb-${n}.jpg`)], { what: 'the thumbnail drawing' }));
+      const info = lastJSON(py([THUMB_PY, toolName, spec, path.join(tdir, `thumb-${n}.jpg`)], { what: 'the thumbnail drawing' }));
       note(`thumbnail ${n}: face at ${f.t} s (${emotion}${f.sharp ? ', raw frame' : ''}), cutout top ${info.hair_top}, reach ${info.reach}, hand ${info.hand}, lips ${f.best.gap}`);
       const why = faceProblem(f.best, info, { calm });
       if (why) { note(`thumbnail ${n}: at ${f.t} s ${why}, trying another face`); continue; }
@@ -162,7 +155,7 @@ await main(async () => {
     }
     const others = concepts.filter((_, j) => j !== k).map((x) => x.face_t);
     const order = [c.face_t, ...(picks[c.emotion] || []).map((f) => f.t), ...Object.values(picks).flat().map((f) => f.t)].filter((t, i, a) => a.indexOf(t) === i).filter((t) => t === c.face_t || others.every((o) => Math.abs(o - t) >= 4));
-    c.face_t = await compose(n, order, c.emotion, 'thumb_click.py', (f) => ({ bg, rgb: f.rgb, alpha: f.alpha, lines: c.lines, glow: c.glow, logo: c.logo ? path.join(LOGOS, `${c.logo}.png`) : null }));
+    c.face_t = await compose(n, order, c.emotion, 'click', (f) => ({ bg, rgb: f.rgb, alpha: f.alpha, lines: c.lines, glow: c.glow, logo: c.logo ? path.join(LOGOS, `${c.logo}.png`) : null }));
     c.style = 'scene';
   }
 
@@ -188,7 +181,7 @@ await main(async () => {
     const order = calmPool.filter((f) => usedT.every((u) => Math.abs(u - f.t) >= 4));
     if (!order.length) throw new Error('not enough calm faces for the board thumbnails');
     const emotion = order[0].emotion;
-    const t = await compose(n, [...order.filter((f) => f.emotion === emotion), ...order.filter((f) => f.emotion !== emotion)].map((f) => f.t), emotion, 'thumb_board.py', (f) => ({ style, rgb: f.rgb, alpha: f.alpha, ...lesson[style] }), { calm: true });
+    const t = await compose(n, [...order.filter((f) => f.emotion === emotion), ...order.filter((f) => f.emotion !== emotion)].map((f) => f.t), emotion, 'board', (f) => ({ style, rgb: f.rgb, alpha: f.alpha, ...lesson[style] }), { calm: true });
     usedT.push(t);
     const said = style === 'list' ? lesson.list.caption.join(' ') : lesson[style].words;
     concepts.push({ style, lines: [[[said, 'white']]], emotion, face_t: t, why: { board: 'the lesson on a whiteboard', proof: 'one surprising sum on a card', list: 'a list with only the first line readable' }[style], ...lesson[style] });

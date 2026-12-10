@@ -5,7 +5,7 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { wantsHelp } from '../../lib/env.mjs';
-import { cutoutStill } from './lib/still.mjs';
+import { cutoutStill } from './lib.mjs';
 
 const HELP = `cutout-still.mjs: cut the person (or a product) out of one picture, to a transparent PNG.
 

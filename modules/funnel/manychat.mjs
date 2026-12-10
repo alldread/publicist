@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { getKey, projectGet, wantsHelp } from '../../lib/env.mjs';
+import { getKey, projectGet, wantsHelp, sleep } from '../../lib/env.mjs';
 import { openDb, and, eq } from './db.mjs';
-import { funnelContext, parseFlags, writeJsonAtomic, readJson, proposeRound, sendApproved, newReviewDir, log as mkLog, warn as mkWarn } from './common.mjs';
+import { funnelContext, parseFlags, writeJsonAtomic, readJson, proposeRound, sendApproved, newReviewDir, log as mkLog, warn as mkWarn } from './lib.mjs';
 
 const log = mkLog('manychat'), warn = mkWarn('manychat');
 const BASE = 'https://api.manychat.com/fb/';
@@ -47,8 +47,6 @@ export function igUsernameFrom(data) {
   }
   return null;
 }
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const subId = (id) => (/^\d+$/.test(String(id)) ? Number(id) : id);
 
 function client(apiKey) {
@@ -121,7 +119,7 @@ async function main() {
     if (flags.json) console.log(JSON.stringify(data, null, 2));
     else for (const f of flows) console.log(`${String(f.name || '').padEnd(28)} ${f.ns ?? f.id}`);
     const { found, missing } = matchFlows(flows, ctx.registry);
-    if (missing.length) console.log(`No flow yet for: ${missing.join(', ')} (build them from rules/manychat-flows.md)`);
+    if (missing.length) console.log(`No flow yet for: ${missing.join(', ')} (build them from rules.md, ManyChat flow recipe)`);
     const before = readJson(ctx.flowsFile, {}) || {};
     const next = { ...before, ...found };
     if (JSON.stringify(next) === JSON.stringify(before)) { console.log('flow ids already recorded.'); return 0; }

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { sleep } from '../../lib/env.mjs';
 
 const HELP = `
 reddit-read.mjs: read Reddit with no account, no token and no key, through its public JSON
@@ -23,8 +24,6 @@ From the command line:
 Settings (environment): REDDIT_PUBLIC_OFF=1 never asks Reddit; REDDIT_PUBLIC_MIN_GAP_MS,
 REDDIT_PUBLIC_MAX_WAIT_MS and REDDIT_PUBLIC_MAX_CALLS tune the pacing.
  `;
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const num = (v, d) => (Number.isFinite(Number(v)) && v !== '' && v != null ? Number(v) : d);
 
 export const PUBLIC_UA = 'publicist-reader/1.0 (public feed reader)';

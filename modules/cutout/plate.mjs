@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { wantsHelp, tool, clientSlug, loadProject, projectGet } from '../../lib/env.mjs';
-import { roomPlate, paintPicture, restyle, gradient } from './lib/plate.mjs';
+import { roomPlate, paintPicture, restyle, gradient } from './lib.mjs';
 
 const HELP = `plate.mjs: background layers for cutout looks, painted sets and the parallax back layer.
 

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { getKey, wantsHelp } from '../../lib/env.mjs';
-import { coldReadPrompt, judgeColdRead } from './words.mjs';
+import { coldReadPrompt, judgeColdRead } from './lib.mjs';
 import { loadBatch } from './build.mjs';
 
 export function parseAnswers(text) {

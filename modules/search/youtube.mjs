@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { getKey, projectGet } from '../../lib/env.mjs';
-import { openReview, readApproval, requireApproved, markUsed } from '../funnel/approval.mjs';
+import { openReview, readApproval, requireApproved, markUsed } from '../publish/approval.mjs';
 import { escapeHtml } from './articles-lib.mjs';
 
 export const MAX_DESC_BYTES = 5000;

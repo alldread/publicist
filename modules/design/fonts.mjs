@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cacheDir, clientSlug, loadProject, wantsHelp } from '../../lib/env.mjs';
-import { designOf, fontRoles } from './brand.mjs';
+import { designOf, fontRoles } from './lib.mjs';
 
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36';
 const OTHER_SUBSETS = /^(latin-ext|cyrillic|cyrillic-ext|greek|greek-ext|vietnamese|math|symbols|hebrew|arabic|devanagari|thai|khmer|korean|japanese|chinese-[a-z]+|tamil|bengali|gujarati|telugu|kannada|malayalam|gurmukhi|sinhala|oriya|lao|tibetan|ethiopic|armenian|georgian|emoji|music)$/;

@@ -32,7 +32,7 @@ ask instead, and copy buttons.
 (or `off-brand`, `done-it`, `too-basic`, `too-hard`, `just-no`). It never comes back, and
 three kills for the same reason raise the bar for every later week.
 
-The method is in `modules/ideas/rules/youtube-lane.md`; the settings are under `ideas:` in
+The method is in `modules/ideas/rules.md`; the settings are under `ideas:` in
 `projects/example/brand.yaml`.
 
 ## Scripts (`/scripts <client>`)
@@ -71,8 +71,8 @@ host's own words; the reviewer throws away anything else. It makes at most three
 fixes, each a cut or a swap for the host's own words. It redrafts once, then marks the idea
 failed with a plain reason.
 
-The method is in `modules/scripts-writer/rules/script-qc.md` (the five review passes, the
-length and pace pass, the voice pass) and `rules/script-format.md`.
+The method is in `modules/scripts-writer/rules.md`: script QC (the five review passes, the
+length and pace pass, the voice pass) and the script format.
 
 ## What to check by eye
 

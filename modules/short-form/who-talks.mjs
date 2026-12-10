@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { PLUGIN_ROOT, tool, pythonBin, wantsHelp, clientSlug, loadProject, projectGet } from '../../lib/env.mjs';
+import { PLUGIN_ROOT, tool, pythonBin, wantsHelp, clientSlug, loadProject, projectGet, sleep } from '../../lib/env.mjs';
 
 const FFMPEG = tool('ffmpeg');
 const argv = process.argv.slice(2);
@@ -18,7 +18,6 @@ const toSec = (t) => String(t).includes(':') ? String(t).split(':').map(Number).
 const from = toSec(flag('from', '0:00')), to = toSec(flag('to', '15:00')), MIN = Number(flag('min', 25));
 const hero = String(flag('hero', projectGet(project, 'sources.podcast.host', '')));
 if (!hero) { console.error('who-talks: name the host with --hero, or pass --client with sources.podcast.host set'); process.exit(1); }
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const rs = (...a) => execFileSync(process.execPath, [path.join(PLUGIN_ROOT, 'scripts', 'riverside.mjs'), ...a, ...(CLIENT ? ['--client', CLIENT] : [])], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 
 let other = flag('other');

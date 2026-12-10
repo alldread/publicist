@@ -2,11 +2,11 @@ import React, { useEffect } from 'react';
 import { AbsoluteFill, Easing, Img, OffthreadVideo, Sequence, continueRender, delayRender, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
 import { Audio } from '@remotion/media';
 import { CameraMotionBlur } from '@remotion/motion-blur';
-import { useBrand } from '../../brand';
+import { useBrand } from '../../shared';
 import { LOOKS, KIT_FONTS, type Look, type LookName } from './looks.js';
-const FF = (L: Look) => ((L as any).fonts || KIT_FONTS) as typeof KIT_FONTS;
 import { NOISE } from '../../theme.js';
 import { ICONS, type IconName } from './icons';
+const FF = (L: Look) => ((L as any).fonts || KIT_FONTS) as typeof KIT_FONTS;
 
 export type KitProps = {
   look: LookName;

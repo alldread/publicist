@@ -24,8 +24,8 @@ Arguments: `$ARGUMENTS`
 - `PROJECT` = the client's folder. Read `brand.yaml` (`long_form.*`, `thumbnails.*`, colours, fonts) and `voice.md`.
 - The jobs: `~/.cache/publicist/<slug>/long-form/<job>/`.
 - The method, read before the first job of a session: `$PLUGIN/docs/long-form.md`, then
-  `$PLUGIN/modules/long-form/rules/tight-cut.md`, `youtube-pace.md`, `overlays.md`, and for the animatic
-  `animatic.md` and `youtube-visuals.md`.
+  `$PLUGIN/modules/long-form/rules.md` (the cut, the pace and the graphics draft, and for the animatic the YouTube
+  visuals and the mock video sections).
 - Keys live in `~/.config/publicist/.env`. Never print a key or an id.
 
 ## Steps
@@ -50,7 +50,7 @@ Arguments: `$ARGUMENTS`
 
 ## The animatic (`animatic <videoDir>`)
 
-Follow `$PLUGIN/modules/long-form/rules/animatic.md`. The art comes from REAL photos of the speaker
+Follow the mock video section of `$PLUGIN/modules/long-form/rules.md`. The art comes from REAL photos of the speaker
 (`animatic/art.mjs sketch`), never a generated person. The voice is a paid API: run `voice-video.mjs ... --dry-run`
 first, say the length and that it will call ElevenLabs, and only call it when the owner asked for the preview.
 

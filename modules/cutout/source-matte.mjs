@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { tool, wantsHelp } from '../../lib/env.mjs';
-import { matteVideo, localMatte } from './lib/matte.mjs';
+import { matteVideo, localMatte } from './lib.mjs';
 
 const HELP = `source-matte.mjs: the speaker's cutout made from the UNCUT footage, then cut with the clip's own edit.
 

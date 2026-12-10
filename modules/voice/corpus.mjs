@@ -5,15 +5,14 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { cacheDir, getKey, loadProject, projectGet, pythonBin, wantsHelp } from '../../lib/env.mjs';
-import { houseRules, houseOptions, userPrompt, trainingText, chatPrompt, template } from './lib.mjs';
-import { claudeText, settings } from './model.mjs';
+import { cacheDir, getKey, loadProject, projectGet, pythonBin, wantsHelp, readJson } from '../../lib/env.mjs';
+import { houseRules, houseOptions, userPrompt, trainingText, chatPrompt, template, claudeText, settings, wc } from './lib.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const MIN_TURN_S = 45;
 export const MIN_TURN_WORDS = 120;
 const md5 = (t) => crypto.createHash('md5').update(String(t)).digest('hex');
-export const wc = (t) => String(t).split(/\s+/).filter(Boolean).length;
+export { wc };
 
 const AD = /grab your seat|brought to you by|today'?s sponsor|this episode is sponsored|leave us a review|rate and review|subscribe to the (?:show|podcast|channel)|thanks for listening|see you next (?:week|time)|for another episode of|link in the description/i;
 const HALLUC = /thank(?:s| you) for watching|subtitles by|please subscribe/i;
@@ -265,7 +264,6 @@ export function dirs(project) {
   const root = path.join(cacheDir(project.slug), 'voice');
   return { root, passages: path.join(root, 'passages.jsonl'), stats: path.join(root, 'stats.json'), whisper: path.join(root, 'whisper'), pairs: path.join(root, 'pairs'), raw: path.join(root, 'pairs', 'raw'), data: path.join(root, 'data'), print: path.join(root, 'voiceprint.json') };
 }
-const readJSON = (f, d = null) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
 const readJSONL = (f) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8').split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l)) : []);
 const writeJSONL = (f, rows) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, rows.map((r) => JSON.stringify(r)).join('\n') + (rows.length ? '\n' : '')); };
 
@@ -288,7 +286,7 @@ export function collectDocs(project, { log = () => {} } = {}) {
     if (cur.length) turns.push(cur.join(' '));
     docs.push({ source: 'corpus', doc: `file:${f}`, date: '', title: f, turns: turns.map((t) => ({ text: t, dur: wc(t) / 2.9 })) });
   }
-  const pod = readJSON(path.join(cacheDir(project.slug), 'podcast', 'manifest.json'));
+  const pod = readJson(path.join(cacheDir(project.slug), 'podcast', 'manifest.json'));
   if (pod && labelWords.length) for (const e of pod.episodes || []) {
     if (!e.txt || !fs.existsSync(e.txt)) continue;
     const turns = labelledTurns(fs.readFileSync(e.txt, 'utf8'), isPerson, fixes);
@@ -297,13 +295,13 @@ export function collectDocs(project, { log = () => {} } = {}) {
   const fdir = path.join(cacheDir(project.slug), 'footage', 'transcripts');
   if (fs.existsSync(fdir)) for (const f of fs.readdirSync(fdir).filter((x) => x.endsWith('.speaker.json'))) {
     const id = f.replace(/\.speaker\.json$/, '');
-    const segs = readJSON(path.join(fdir, `${id}.json`)), sp = readJSON(path.join(fdir, f));
+    const segs = readJson(path.join(fdir, `${id}.json`)), sp = readJson(path.join(fdir, f));
     if (!segs?.segments || !sp?.windows) continue;
     const turns = voiceCheckedTurns(segs.segments, sp.windows, fixes);
     if (turns.length) docs.push({ source: 'footage', doc: id, date: '', title: id, turns });
   }
   if (fs.existsSync(D.whisper)) for (const f of fs.readdirSync(D.whisper).filter((x) => x.endsWith('.json'))) {
-    const d = readJSON(path.join(D.whisper, f));
+    const d = readJson(path.join(D.whisper, f));
     if (d) docs.push({ source: d.source || 'audio', doc: d.id || f, date: d.date || '', title: d.name || f, turns: gatedTurns(d, fixes) });
   }
   log(`sources: ${Object.entries(docs.reduce((a, d) => ((a[d.source] = (a[d.source] || 0) + 1), a), {})).map(([k, v]) => `${k} ${v}`).join(', ') || 'none found'}`);
@@ -360,7 +358,7 @@ async function main() {
       if (fs.existsSync(outFile)) { log(`${path.basename(file)}: already done`); continue; }
       const work = fs.mkdtempSync(path.join(os.tmpdir(), 'sm-gate-'));
       try {
-        const args = cmd === 'audio' ? [path.join(HERE, 'spkgate.py'), work, file, D.print] : [path.join(HERE, 'gate.py'), work, file, ...(val('others') ? val('others').split(',') : [])];
+        const args = cmd === 'audio' ? [path.join(HERE, 'speaker.py'), 'spkgate', work, file, D.print] : [path.join(HERE, 'speaker.py'), 'gate', work, file, ...(val('others') ? val('others').split(',') : [])];
         const g = spawnSync(py, args, { encoding: 'utf8', maxBuffer: 1e8 });
         if (g.status !== 0) throw new Error(`the voice gate stopped: ${(g.stderr || '').trim().split('\n').slice(-2).join(' ')}`);
         const map = JSON.parse(fs.readFileSync(path.join(work, 'map.json'), 'utf8'));
@@ -380,7 +378,7 @@ async function main() {
     const rows = readJSONL(D.passages);
     if (!rows.length) throw new Error('no passages yet: run collect first');
     fs.mkdirSync(D.raw, { recursive: true });
-    const todo = rows.filter((r) => { const p = readJSON(path.join(D.raw, `${r.pid}.json`)); return !p || p.text_md5 !== md5(r.text); }).slice(0, Number(val('limit', 1e9)));
+    const todo = rows.filter((r) => { const p = readJson(path.join(D.raw, `${r.pid}.json`)); return !p || p.text_md5 !== md5(r.text); }).slice(0, Number(val('limit', 1e9)));
     const key = getKey('OPENAI_API_KEY');
     const provider = val('provider', key ? 'openai' : 'claude');
     const words = todo.reduce((n, r) => n + r.words, 0);
@@ -391,7 +389,7 @@ async function main() {
     const cfg = settings(project);
     const system = pairsPrompt(cfg.persona, projectGet(project, 'one_line', ''));
     const spendF = path.join(D.pairs, 'spend.json');
-    const spend = readJSON(spendF, { in: 0, out: 0, usd: 0, calls: 0 });
+    const spend = readJson(spendF, { in: 0, out: 0, usd: 0, calls: 0 });
     const cap = Number(val('cap', 15));
     let idx = 0, fails = 0;
     const worker = async () => {
@@ -417,7 +415,7 @@ async function main() {
   if (cmd === 'dataset') {
     const rows = readJSONL(D.passages);
     const pairs = {};
-    if (fs.existsSync(D.raw)) for (const f of fs.readdirSync(D.raw)) { const p = readJSON(path.join(D.raw, f)); if (p?.pid) pairs[p.pid] = p; }
+    if (fs.existsSync(D.raw)) for (const f of fs.readdirSync(D.raw)) { const p = readJson(path.join(D.raw, f)); if (p?.pid) pairs[p.pid] = p; }
     const weights = Object.fromEntries((val('weights', '') || '').split(',').filter(Boolean).map((x) => { const [k, v] = x.split('='); return [k, Number(v)]; }));
     const cfg = settings(project);
     const templateName = val('template', cfg.templateName);

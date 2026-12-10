@@ -4,15 +4,13 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { randomBytes } from 'node:crypto';
-import { cacheDir, loadProject, projectGet, wantsHelp } from '../../lib/env.mjs';
-import { makeClock, defaultZone } from '../../lib/clock.mjs';
-import { serveHint } from '../funnel/approval.mjs';
+import { cacheDir, loadProject, projectGet, wantsHelp, makeClock, defaultZone, sleep } from '../../lib/env.mjs';
+import { serveHint } from '../publish/approval.mjs';
 import { planChanges, applyApproved, latestDir, opt, parseLimit, readJsonl } from './youtube.mjs';
 
 const MIN_SCORE = 3;
 const PAUSE_MS = 3000;
 const log = (m) => console.log(`[shownotes] ${m}`);
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export const plain = (text) => ` ${String(text ?? '').toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9]+/g, ' ').trim()} `;
 export const stripTags = (html) => String(html ?? '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&#39;|&rsquo;/g, "'");

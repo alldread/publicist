@@ -3,8 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { clientSlug, wantsHelp } from '../../lib/env.mjs';
-import { jobDir, footageDir, readJSON, writeJSON, newJobId, checkId, LOOKS, MODULE } from './lib/job.mjs';
-import { loadSettings } from './lib/settings.mjs';
+import { jobDir, footageDir, readJSON, writeJSON, newJobId, checkId, LOOKS, MODULE, loadSettings } from './lib/core.mjs';
 
 const HELP = `run.mjs <footage> [<footage> ...] --client <slug>: one talking head recording in, a finished YouTube video, its
 vertical shorts, the title, description, chapters and six thumbnails out. Nothing is posted.

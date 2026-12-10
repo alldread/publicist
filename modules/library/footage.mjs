@@ -5,7 +5,7 @@ import os from 'node:os';
 import crypto from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { cacheDir, loadProject, projectGet, pythonBin, tool, wantsHelp } from '../../lib/env.mjs';
+import { cacheDir, loadProject, projectGet, pythonBin, tool, wantsHelp, readJson } from '../../lib/env.mjs';
 import { ENGINES, chunkPlan, transcribeFile, toVtt as vttOf, defaultEngine } from './transcribe.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -62,7 +62,6 @@ export function mmss(sec) { const s = Math.max(0, Math.round(sec)); return `${pa
 export function toSec(stamp) { const m = String(stamp || '').match(/^(\d{1,3}):(\d{2})(?::(\d{2}))?$/); if (!m) return null; return m[3] != null ? +m[1] * 3600 + +m[2] * 60 + +m[3] : +m[1] * 60 + +m[2]; }
 const fmtDur = (sec) => (sec < 60 ? `${Math.round(sec)}s` : `${Math.round(sec / 60)}m`);
 const hours = (sec) => (sec / 3600).toFixed(1);
-const readJson = (p, def) => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return def; } };
 const ensureDir = (p) => fs.mkdirSync(p, { recursive: true });
 function writeAtomic(p, text) { ensureDir(path.dirname(p)); fs.writeFileSync(`${p}.part`, text); fs.renameSync(`${p}.part`, p); }
 const writeJson = (p, obj) => writeAtomic(p, JSON.stringify(obj, null, 2) + '\n');

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { projectGet } from '../../lib/env.mjs';
-import { houseRules, DEFAULT_RULES } from '../research/lib/text.mjs';
+import { houseRules, DEFAULT_RULES } from '../research/lib.mjs';
 
 export const NOTE_LINE = /^\[[A-Z][A-Z ]{1,14}:/;
 export const DASHES = /[‒-―]/;

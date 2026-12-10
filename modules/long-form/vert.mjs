@@ -1,10 +1,8 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
 import path from 'node:path';
-import { jobDir, outDir, readJSON, writeJSON, logosDir } from './lib/job.mjs';
-import { media, exists } from './lib/media.mjs';
-import { studioRender } from './lib/studio.mjs';
-import { norm, normWords, findPhrase, rangeSeg, placeVisuals, BUSY_PER_MIN } from './lib/vert-rules.mjs';
+import { jobDir, outDir, readJSON, writeJSON, logosDir, media, exists, studioRender } from './lib/core.mjs';
+import { norm, normWords, findPhrase, rangeSeg, placeVisuals, BUSY_PER_MIN } from './lib/vert.mjs';
 
 const argv = process.argv.slice(2);
 const flags = new Set(argv.filter((a) => a.startsWith('--')));

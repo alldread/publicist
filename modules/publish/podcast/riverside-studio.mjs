@@ -1,8 +1,7 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
 import path from 'node:path';
-import { requireKey, cacheDir, CONFIG_DIR, getKey, clientSlug, loadProject, projectGet, projectKey, wantsHelp } from '../../../lib/env.mjs';
-import { defaultZone } from '../../../lib/clock.mjs';
+import { requireKey, cacheDir, CONFIG_DIR, getKey, clientSlug, loadProject, projectGet, projectKey, wantsHelp, defaultZone, sleep } from '../../../lib/env.mjs';
 import { notify } from '../../../lib/notify.mjs';
 
 const USAGE = `usage: riverside-studio.mjs <login | status [live] | make <recordingId> | auto | probe <url> [waitSec]> --client <slug>
@@ -45,7 +44,6 @@ const FORCE = argv.includes('--force');
 const nowIso = () => new Date().toISOString();
 const log = (...a) => console.log('[riverside-studio]', ...a);
 const warn = (...a) => console.error('[riverside-studio]', ...a);
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 class Stopped extends Error { constructor(reason) { super(reason); this.reason = reason; } }
 class NoLogin extends Error {}

@@ -5,7 +5,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { getKey, requireKey, loadProject, projectGet, projectKey, tool, wantsHelp } from '../../lib/env.mjs';
-import { speakable } from './spoken.mjs';
+import { speakable } from './lib.mjs';
 
 const API = 'https://api.elevenlabs.io/v1/text-to-speech';
 

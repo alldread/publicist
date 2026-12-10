@@ -6,4 +6,4 @@ if [ -n "${VOICE_LLAMA_SERVER:-}" ] && [ -n "${VOICE_BASE_GGUF:-}" ] && [ -f "$R
   exec "$VOICE_LLAMA_SERVER" -m "$VOICE_BASE_GGUF" --lora "$ROOT/out/voice-lora.gguf" -ngl 99 -c 8192 -np 1 --host 127.0.0.1 --port "$PORT" --flash-attn on --no-webui
 fi
 export VOICE_ROOT="$ROOT" HF_HOME="$ROOT/cache/huggingface"
-exec "$ROOT/venv/bin/python" "$ROOT/serve-hf.py" "$ROOT/out/lora" "$PORT"
+exec "$ROOT/venv/bin/python" "$ROOT/train.py" serve "$ROOT/out/lora" "$PORT"

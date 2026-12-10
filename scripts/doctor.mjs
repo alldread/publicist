@@ -18,11 +18,14 @@ const RNN_MODEL = getKey('RNNOISE_MODEL', path.join(CONFIG_DIR, 'models', 'bd.rn
 const RNN_URL = 'https://raw.githubusercontent.com/GregorR/rnnoise-models/master/beguiling-drafter-2018-08-30/bd.rnnn';
 const VENV_DIR = path.join(CONFIG_DIR, 'venv');
 const STUDIO = path.join(PLUGIN_ROOT, 'modules', 'studio');
-const REQUIREMENTS = [path.join(PLUGIN_ROOT, 'scripts', 'requirements.txt'), ...fs.readdirSync(path.join(PLUGIN_ROOT, 'modules')).sort()
-  .map(m => path.join(PLUGIN_ROOT, 'modules', m, 'requirements.txt')).filter(f => fs.existsSync(f))];
-const IMPORT_NAME = { 'opencv-python-headless': 'cv2', pillow: 'PIL', 'faster-whisper': 'faster_whisper' };
-const pyPackages = file => fs.readFileSync(file, 'utf8').split('\n').map(l => l.replace(/#.*/, '').trim()).filter(Boolean)
-  .map(l => l.split(/[<>=!~\[; ]/)[0].toLowerCase()).filter(Boolean);
+const REQUIREMENTS = path.join(PLUGIN_ROOT, 'scripts', 'requirements.txt');
+const MODULE_IMPORTS = {
+  cutout: ['mediapipe', 'cv2', 'numpy', 'rembg', 'onnxruntime', 'PIL'],
+  'long-form': ['numpy'],
+  'short-form': ['mediapipe', 'cv2', 'numpy'],
+  thumbnails: ['PIL', 'numpy', 'scipy', 'cv2', 'mediapipe'],
+  voice: ['numpy', 'soundfile', 'torch', 'torchaudio', 'speechbrain'],
+};
 const isGitCheckout = () => { const r = run('git', ['-C', PLUGIN_ROOT, 'rev-parse', '--show-toplevel']); return r.status === 0 && fs.realpathSync(r.stdout.trim()) === fs.realpathSync(PLUGIN_ROOT); };
 
 if (install) {
@@ -59,10 +62,10 @@ if (install) {
         run(venvPy, ['-m', 'pip', 'install', '--upgrade', 'pip'], { stdio: 'inherit' });
       }
     }
-    if (venvPy) for (const req of REQUIREMENTS) {
-      say(`[doctor] installing the Python packages in ${path.relative(PLUGIN_ROOT, req)}...`);
-      const r = run(venvPy, ['-m', 'pip', 'install', '-r', req], { stdio: 'inherit' });
-      if (r.status !== 0) say(`[doctor] some packages in ${path.relative(PLUGIN_ROOT, req)} did not install; the check below says which part is affected`);
+    if (venvPy) {
+      say(`[doctor] installing the Python packages in ${path.relative(PLUGIN_ROOT, REQUIREMENTS)}...`);
+      const r = run(venvPy, ['-m', 'pip', 'install', '-r', REQUIREMENTS], { stdio: 'inherit' });
+      if (r.status !== 0) say(`[doctor] some packages in ${path.relative(PLUGIN_ROOT, REQUIREMENTS)} did not install; the check below says which part is affected`);
     }
   }
   if (!fs.existsSync(RNN_MODEL)) {
@@ -130,9 +133,7 @@ try {
     add(light.status === 0 ? 'ok' : 'fail', `Python: opencv and numpy${light.status === 0 ? ' (' + light.stdout.trim() + ')' : ' missing'}`, 'run: node scripts/doctor.mjs --install');
     const heavy = run(py, ['-c', 'import torch, torchaudio, soundfile; print(torch.__version__)']);
     add(heavy.status === 0 ? 'ok' : 'warn', `Python: torch, torchaudio, soundfile${heavy.status === 0 ? ' (' + heavy.stdout.trim() + ')' : ' missing'}`, 'needed for the um cut (tight-edl --engine align); run --install');
-    for (const req of REQUIREMENTS.slice(1)) {
-      const mod = path.basename(path.dirname(req));
-      const names = [...new Set(pyPackages(req).map(n => IMPORT_NAME[n] || n.replace(/-/g, '_')))];
+    for (const [mod, names] of Object.entries(MODULE_IMPORTS)) {
       const missing = names.filter(n => run(py, ['-c', `import ${n}`]).status !== 0);
       add(missing.length ? 'warn' : 'ok', `Python packages for ${mod}${missing.length ? `: missing ${missing.join(', ')}` : ''}`, `run: node scripts/doctor.mjs --install (the ${mod} module needs them)`);
     }

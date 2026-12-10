@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
 import { wantsHelp } from '../../lib/env.mjs';
-import { matteGaps, mergeAlpha } from './lib/matte.mjs';
+import { matteGaps, mergeAlpha } from './lib.mjs';
 
 const argv = process.argv.slice(2);
 if (wantsHelp(argv)) { console.log('usage: cutout-video.mjs <base.mp4> <alpha.mp4> --out <name>.cutout.webm [--crf 28] | --check <alpha.mp4>'); process.exit(0); }

@@ -3,10 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { loadProject, projectGet, clientSlug, cacheDir, wantsHelp } from '../../lib/env.mjs';
-import { makeClock, defaultZone } from '../../lib/clock.mjs';
-import { jsonStore } from '../../lib/store.mjs';
-import { archivePlan, gb } from './intake-lib.mjs';
+import { loadProject, projectGet, clientSlug, cacheDir, wantsHelp, makeClock, defaultZone, jsonStore } from '../../lib/env.mjs';
+import { archivePlan, gb } from './intake.mjs';
 
 const USAGE = 'usage: archive.mjs plan|apply <gateDir> --id <id> --client <slug>';
 const sha = f => new Promise((res, rej) => { const h = crypto.createHash('sha256'); fs.createReadStream(f).on('data', d => h.update(d)).on('end', () => res(h.digest('hex'))).on('error', rej); });

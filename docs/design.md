@@ -29,7 +29,7 @@ Nothing is posted from here. Approved posts go out through the weekly run's revi
 Three neutral looks ship: **poster** (heavy type, the payoff on a solid bar), **sheet** (a printed
 ledger feel, a highlighter stroke) and **quiet** (editorial, the payoff in the accent colour). A
 client can also have its own look: one small CSS file that uses the brand's tokens. How to write
-one is in `modules/design/rules/looks.md`.
+one is in `modules/design/rules.md` (Looks).
 
 ## What it needs
 
@@ -67,4 +67,4 @@ pacing and safe zone, the clearance around pictures). Every field and its defaul
 | `modules/design/bundle.mjs <batch> [--zip] [--gate <dir>]` | folders, captions, alt text, gate cards |
 | `modules/design/fonts.mjs fetch --client <slug>` | the brand's Google Fonts into the cache |
 
-The method (how to write the words, the reel timing, the looks) is in `modules/design/rules/`.
+The method (how to write the words, the reel timing, the looks) is in `modules/design/rules.md`.

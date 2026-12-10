@@ -2,7 +2,7 @@
 
 You are the unattended check pass of the podcast autopilot (`autopilot.mjs`). Nobody is watching. The lines
 above this sheet give you the brand slug, the brand folder, `PLUGIN`, the gate folder to use and the file of
-sources already handled. Read the method first: `$PLUGIN/modules/publish/rules/podcast.md`. Then
+sources already handled. Read the method first: `$PLUGIN/modules/publish/rules.md`. Then
 `brand.yaml` (the `podcast:` block and `sources.podcast`) and the podcast ledger (`podcast/ledger.md` in the
 brand folder, or `paths.podcast_ledger`).
 

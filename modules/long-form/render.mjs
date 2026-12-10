@@ -3,16 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { planFraming, paceReport } from './lib/pace.mjs';
-import { jobDir, outDir, readJob, readJSON, writeJSON, SCRIPTS, CUTOUT_LOOKS } from './lib/job.mjs';
-import { progress, phase, note, main, projectId } from './lib/progress.mjs';
-import { media, mkdirs, exists, rmPaths } from './lib/media.mjs';
-import { settleBeats } from './lib/beats-check.mjs';
-import { LOOK_STAGE } from './lib/beats.mjs';
-import { overlaysFor } from './lib/overlays.mjs';
-import { shakyShifts } from './lib/mask-check.mjs';
-import { loadSettings } from './lib/settings.mjs';
-import { studioRender, studioProblem } from './lib/studio.mjs';
+import { planFraming, paceReport, settleBeats, LOOK_STAGE, overlaysFor } from './lib/edit.mjs';
+import { jobDir, outDir, readJob, readJSON, writeJSON, SCRIPTS, CUTOUT_LOOKS, progress, phase, note, main, projectId, media, mkdirs, exists, rmPaths, shakyShifts, loadSettings, studioRender, studioProblem } from './lib/core.mjs';
 import { pythonBin, tool } from '../../lib/env.mjs';
 
 const id = await projectId();
@@ -168,7 +160,7 @@ await main(async () => {
     if (v.kind === 'long' && !same && v.plan.base) {
       const lb = path.join(dir, 'voice-base.wav'), lo = path.join(dir, 'voice-out.wav');
       for (const [from, to] of [[v.plan.base, lb], [final, lo]]) spawnSync(tool('ffmpeg'), ['-v', 'error', '-y', '-i', from, '-vn', '-ac', '1', '-ar', '16000', to], { timeout: 10 * 60000 });
-      const r = spawnSync(pythonBin(), [path.join(import.meta.dirname, 'lib', 'voice-check.py'), lb, lo], { encoding: 'utf8', timeout: 5 * 60000 });
+      const r = spawnSync(pythonBin(), [path.join(import.meta.dirname, 'lib', 'checks.py'), 'voice', lb, lo], { encoding: 'utf8', timeout: 5 * 60000 });
       rmPaths(lb, lo);
       const vc = JSON.parse((r.stdout || '{}').trim().split('\n').pop() || '{}');
       note(`voice check: ${vc.ok ? 'matches the base' : 'DOES NOT match the base'} (${vc.checked} windows${vc.bad?.length ? `, off at ${vc.bad.slice(0, 8).map((b) => `${b[0]}s`).join(' ')}` : ''})`);

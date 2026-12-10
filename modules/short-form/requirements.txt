@@ -1,5 +1,0 @@
-# Python packages for the short form module (install into the publicist python, PUBLICIST_PYTHON).
-# MediaPipe's model files are NOT here: pointing.py downloads them on first use into <cache>/models/.
-mediapipe>=0.10.14              # face, hand and pose tracking, and the selfie segmenter matte (pointing.py)
-opencv-python-headless>=4.9     # camera-track.py, card-mock.py
-numpy>=1.26                     # everything above, plus sync-offset.py and diarize.py

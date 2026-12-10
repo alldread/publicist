@@ -2,9 +2,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { jobDir, readJSON, writeJSON } from './lib/job.mjs';
-import { progress, note, main, projectId } from './lib/progress.mjs';
-import { claude as ask } from '../research/lib/claude.mjs';
+import { jobDir, readJSON, writeJSON, progress, note, main, projectId } from './lib/core.mjs';
+import { claude as ask } from '../research/lib.mjs';
 
 const KINDS = ['number', 'list', 'card', 'line', 'math', 'compare', 'cta'];
 const claude = (prompt) => ask(prompt, { label: 'placing the slides', timeoutMs: 15 * 60000, replay: 'LONG_FORM_SLIDES_REPLAY' });

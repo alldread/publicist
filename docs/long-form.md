@@ -9,8 +9,6 @@ animatic) from a script before anyone records. Nothing is posted or uploaded: th
 ```bash
 cd "$PLUGIN/modules/studio" && npm install          # the renderer (builder of modules/studio)
 node "$PLUGIN/scripts/doctor.mjs" --install          # the publicist python
-~/.config/publicist/venv/bin/python -m pip install -r "$PLUGIN/modules/long-form/requirements.txt" \
-  -r "$PLUGIN/modules/cutout/requirements.txt" -r "$PLUGIN/modules/thumbnails/requirements.txt"
 ```
 
 Transcription needs one of: the GPU box (`GPU_HOST`, `GPU_WORKDIR`, faster-whisper in its python), `OPENAI_API_KEY` or
@@ -47,11 +45,13 @@ step) and `fullframe`, `letterbox` (the footage as shot, no cutout). Default: `l
 
 ## The method
 
-- `modules/long-form/rules/tight-cut.md`: why the long cut keeps the breaths, and its numbers.
-- `modules/long-form/rules/youtube-pace.md`: the edited lane's pace, punch ins, the slide aside and the parallax.
-- `modules/long-form/rules/overlays.md`: the typed hook, definitions, key lines, maps.
-- `modules/long-form/rules/youtube-visuals.md`: which graphic for which line, cadence.
-- `modules/long-form/rules/animatic.md`: the mock video runbook.
+`modules/long-form/rules.md`, one section each:
+
+- The long video's cut: why the long cut keeps the breaths, and its numbers.
+- The YouTube pace: the edited lane's pace, punch ins, the slide aside and the parallax.
+- The graphics draft: the typed hook, definitions, key lines, maps.
+- YouTube visuals: which graphic for which line, cadence.
+- The mock video: the runbook.
 
 ## Without a GPU box
 
@@ -79,4 +79,4 @@ owner asked for the preview; `--dry-run` prints the text and its length and call
 node --test "$PLUGIN"/modules/long-form/tests/*.test.mjs
 ```
 
-Offline. `plan-step.test.mjs` runs the plan step end to end on a transcript fixture with a saved planner answer.
+Offline. `long-form.test.mjs` runs the plan step end to end on a transcript with a saved planner answer.

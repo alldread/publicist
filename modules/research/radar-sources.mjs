@@ -3,7 +3,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { getKey, wantsHelp } from '../../lib/env.mjs';
-import { arg, has, positionals } from './lib/state.mjs';
+import { arg, has, positionals } from './lib.mjs';
 
 const HELP = `
 radar-sources.mjs: where the trend radar gets real short video data. Every command is best

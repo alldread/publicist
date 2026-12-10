@@ -3,11 +3,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { cacheDir, loadProject, tool, wantsHelp } from '../../lib/env.mjs';
+import { cacheDir, loadProject, tool, wantsHelp, readJson } from '../../lib/env.mjs';
 import { context, absOf, readTag, toSec, slugify } from './footage.mjs';
 
 export const WIDE = { min: 180, max: 330, aim: 225 };
-const readJSON = (f, d = null) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 export function pickWide(chapters, duration, rules = WIDE) {
@@ -65,7 +64,7 @@ async function main() {
   const project = await loadProject();
   const root = path.join(cacheDir(project.slug), 'bank');
   if (cmd === 'list') {
-    const banks = fs.existsSync(root) ? fs.readdirSync(root).map((d) => readJSON(path.join(root, d, 'bank.json'))).filter(Boolean) : [];
+    const banks = fs.existsSync(root) ? fs.readdirSync(root).map((d) => readJson(path.join(root, d, 'bank.json'))).filter(Boolean) : [];
     if (flag('json')) { console.log(JSON.stringify(banks.map((b) => ({ ...b, pieces: unused(b) })), null, 2)); return; }
     for (const b of banks) { console.log(`${b.id}  ${b.title}`); for (const p of unused(b)) console.log(`  ${p.id}  ${p.kind}  ${clock(p.t0)} to ${clock(p.t1)}  ${p.title}`); }
     return;
@@ -73,7 +72,7 @@ async function main() {
   if (cmd === 'use') {
     const [id, ...pieces] = argv.slice(1).filter((a) => !a.startsWith('--') && a !== project.slug);
     const f = path.join(root, id, 'bank.json');
-    const b = readJSON(f);
+    const b = readJson(f);
     if (!b) throw new Error(`no bank "${id}"`);
     const day = new Date().toISOString().slice(0, 10);
     for (const p of b.pieces) if (pieces.includes(p.id)) p.used = day;
@@ -85,7 +84,7 @@ async function main() {
   const target = argv[1];
   if (!target) throw new Error('name a footage id or a video file');
   const ctx = context(project);
-  const inv = readJSON(ctx.inventory, { files: [] });
+  const inv = readJson(ctx.inventory, { files: [] });
   const item = inv.files.find((f) => f.id === target);
   const src = item ? absOf(ctx, item.where) : path.resolve(target);
   if (!src || !fs.existsSync(src)) throw new Error(`cannot find the video for "${target}" (is the drive connected?)`);
@@ -100,9 +99,9 @@ async function main() {
   const wide = flag('wide') ? (([a, b]) => ({ t0: +a, t1: +b, titles: ['picked by hand'] }))(String(flag('wide')).split('-')) : pickWide(chapters, duration);
   if (wide) pieces.push({ id: 'wide', kind: 'wide', t0: wide.t0, t1: wide.t1, title: wide.titles.join(' / ') });
   if (!flag('no-cut')) for (const p of pieces) { const out = path.join(dir, `${p.id}.mp4`); if (cut(src, p.t0, p.t1, out)) p.file = out; }
-  const segs = item ? readJSON(path.join(ctx.tx, `${id}.json`), {}).segments : null;
+  const segs = item ? readJson(path.join(ctx.tx, `${id}.json`), {}).segments : null;
   if (segs) fs.writeFileSync(path.join(dir, 'transcript.txt'), transcriptText(segs, chapters));
-  const old = readJSON(path.join(dir, 'bank.json'));
+  const old = readJson(path.join(dir, 'bank.json'));
   const bank = { id, title: item?.title || path.basename(src), source: src, duration_s: duration, built_at: new Date().toISOString(), pieces: keepUsed(pieces, old) };
   fs.writeFileSync(path.join(dir, 'bank.json'), JSON.stringify(bank, null, 1));
   console.log(`${id}: ${pieces.length} pieces (${pieces.filter((p) => p.file).length} cut) -> ${dir}`);

@@ -3,8 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { wantsHelp } from '../../lib/env.mjs';
-import { openState, tryProject, arg } from '../research/lib/state.mjs';
-import { brandTheme, renderPage, card, pill, copyButton, esc } from '../research/lib/page.mjs';
+import { openState, tryProject, arg, brandTheme, renderPage, card, pill, copyButton, esc } from '../research/lib.mjs';
 import { scriptConfig, spokenWords, NOTE_LINE } from './script-rules.mjs';
 
 const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);

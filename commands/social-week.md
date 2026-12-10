@@ -69,8 +69,8 @@ whole run for one missing piece.
 1. `node "$PLUGIN/scripts/doctor.mjs" --client <slug>`. Missing Node packages: run it with
    `--install` yourself. Note every missing key NAME and the GPU box state for the table
    above. Never ask the user to run a command.
-2. Read `brand.yaml` in full, then `voice.md`, then `$PLUGIN/rules/`: `content-direction.md`,
-   `outlier-remix.md`, `captions.md`, `clips.md`, `designed-posts.md`, `posting.md`. Where
+2. Read `brand.yaml` in full, then `voice.md`, then `$PLUGIN/rules.md` (Content direction, Outlier Remix,
+   Captions, The clip recipe, Designed posts, Posting and channel rules). Where
    the project sets a number or a name, the project wins.
 3. Read the memory: the ledger (`paths.ledger`; never watch, research or clip any of it
    again; clip repeats are judged per MOMENT, `source id @ timestamp`; when the owner says
@@ -91,9 +91,9 @@ whole run for one missing piece.
 Exit 0: read the brief it names, skip to "Add to the brief". Exit 2: research now.
 
 **Research now** by `$PLUGIN/commands/research.md` step 2, method
-`$PLUGIN/modules/research/rules/research-method.md`, in parallel where the session can:
+`$PLUGIN/modules/research/rules.md` (its research part), in parallel where the session can:
 
-- **1a** competitors (`/research` 2a); **1a2** outliers by `rules/outlier-remix.md` (2b);
+- **1a** competitors (`/research` 2a); **1a2** outliers by `rules.md`, Outlier Remix (2b);
   **1b** trends (2c) with the boards:
   `node "$PLUGIN/modules/research/research-brief.mjs" boards --client <slug>`, pasted into
   the brief's "Boards" section; **1c** news five layers deep (2d); **1d** the newsletter
@@ -111,7 +111,7 @@ Exit 0: read the brief it names, skip to "Add to the brief". Exit 2: research no
 - **1f Call catalog** (calls on): the same with `catalog-coaching.mjs` (`build`, `ready`,
   tags in `<paths.tags>/coaching/<video_id>.json`, `build --no-download`), and
   `catalog-coaching.mjs whisper-backfill --client <slug>` for calls with no transcript.
-  `private: true`: follow "Private calls" in `rules/clips.md` from the first note.
+  `private: true`: follow "Private calls" in `rules.md` (The clip recipe) from the first note.
 
 Then write `WEEK/research-brief.md` (order in the method) and run
 `node "$PLUGIN/modules/research/research-brief.mjs" check "WEEK/research-brief.md"` until it
@@ -190,7 +190,7 @@ The watcher retries a failed step once, then notifies the owner naming the step.
   `{ id, hook, format, source: { label, url? }, gold, angle, lane: "reach"|"core", pillar?, magnet?: { id, keyword } }`.
   `hook` is the client's take, first person, standing alone; `gold` the real numbers and
   proof; `angle` why now. Write each under "The post is the person's thought" in
-  `rules/content-direction.md`. Build the slate to `content.mix`.
+  `rules.md` (Content direction). Build the slate to `content.mix`.
 - `phase`: `{ name: "Mix", ratio: "3 reach to 1 core" }`.
 - `magnets[]`: `{ id, label, keyword }` per `lead_magnets` entry. Tag a direction only on an
   exact `fits` match; most carry none.
@@ -218,7 +218,7 @@ revoice.
 
 ### 3a. Clips
 
-Method: `rules/clips.md`, `$PLUGIN/docs/short-form.md`. For every candidate moment:
+Method: `rules.md` (The clip recipe), `$PLUGIN/docs/short-form.md`. For every candidate moment:
 
 1. **Verify before rendering.** Read the transcript two minutes either side, fill the
    scorecard, pass the gates (completeness, understandability, editing 4 or more,
@@ -249,17 +249,17 @@ Method: `rules/clips.md`, `$PLUGIN/docs/short-form.md`. For every candidate mome
    - **Fallback** (Reel Studio cannot run):
      `node "$PLUGIN/scripts/podcast-clip.mjs" --recording <id> --start <t> --dur <sec> --client <slug> --out <file>`
      (plain cut, sentence captions). Say which clips fell back.
-4. **Check each clip** (layer 3 in `rules/clips.md`): frame 0 shows the hook, the last
+4. **Check each clip** (layer 3 in `rules.md`, The clip recipe): frame 0 shows the hook, the last
    frame is the person, captions match the spliced transcript, duration, fillers after, the
    right person on screen. Fix and render again before anyone sees it.
-5. **Caption** per `rules/captions.md` (voice pass), a YouTube Short title of 100
+5. **Caption** per `rules.md`, Captions (voice pass), a YouTube Short title of 100
    characters or fewer, and on the scorecard: `captionShape`, `duration`, `fillers`,
    `hookAlt`, `outlierRef`.
 
 ### 3b. Designed posts
 
 The `/posts` designed post steps (`$PLUGIN/commands/posts.md`), with
-`BATCH` = `CACHE/posts/YYYY-MM-DD/`. Method: `$PLUGIN/modules/design/rules/`. Single images,
+`BATCH` = `CACHE/posts/YYYY-MM-DD/`. Method: `$PLUGIN/modules/design/rules.md`. Single images,
 carousels and at least three text reels.
 
 1. Write `BATCH/concepts.json` (start from `$PLUGIN/modules/design/examples/concepts.json`):
@@ -282,7 +282,7 @@ carousels and at least three text reels.
 
 ### 3c. Text posts (LinkedIn, X, Threads)
 
-Method: `$PLUGIN/modules/text-posts/rules/text-posts.md`. From the approved themes, write
+Method: `$PLUGIN/modules/text-posts/rules.md`. From the approved themes, write
 the platform's share of `text_posts.<platform>.per_week` as Gate 2 cards: `kind`
 (`li-text`, `li-doc`, `x-text`, `x-thread`, `th-text` and the rest), `caption`,
 `source: { label }`, `voice` (`transcript`, `model` or `owner`), and the files a kind
@@ -304,7 +304,7 @@ job in `CACHE/long-form/` whose video is not in
    Gate 2. Its extras step makes the six thumbnails.
 2. Thumbnails missing or rejected by eye:
    `node "$PLUGIN/modules/thumbnails/thumbs.mjs" <job> --client <slug>` (`--force` to redo).
-   Look at all six by `$PLUGIN/modules/thumbnails/rules/thumbnails.md`.
+   Look at all six by `$PLUGIN/modules/thumbnails/rules.md`.
 3. Read `meta.json` (title, description, chapters) and `thumbs/packs.json` (the `launch`
    pair and the `settle` pair it keeps). The description gets the voice pass.
 4. The long video's vertical shorts (`out/`) may join the week's clips; each needs a
@@ -312,7 +312,7 @@ job in `CACHE/long-form/` whose video is not in
 
 ## Phase 3.5: Creative check (required, before Gate 2)
 
-Read `rules/designed-posts.md` and `voice.md` again, then check EVERY creative:
+Read `rules.md` (Designed posts) and `voice.md` again, then check EVERY creative:
 
 1. One watermark per designed post; no name card, tagline about the person or avatar.
 2. No machine sounding hooks or captions: read each aloud; kill mic drops and matched pairs.
@@ -365,7 +365,7 @@ Serve the gate and WAIT. `selections.json` gives `approved: [{ id, caption, chan
 ## Phase 5: Schedule, archive, record (approved only)
 
 `gate.mjs read <gate2Dir> --json` first; no file means stop and ask (see "Review gates").
-Read `rules/posting.md` again. Never build a calendar by hand; never call `buffer-push.mjs`
+Read `rules.md` (Posting and channel rules) again. Never build a calendar by hand; never call `buffer-push.mjs`
 post by post.
 
 1. **Clips, reels and designed posts (Buffer):**

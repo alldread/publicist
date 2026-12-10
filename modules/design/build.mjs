@@ -4,9 +4,8 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { clientSlug, loadProject, tool, wantsHelp } from '../../lib/env.mjs';
-import { designOf, fontRoles, LOOKS } from './brand.mjs';
+import { designOf, fontRoles, LOOKS, FORMATS, KIND_OF, linesWithPayoff, payoffInside } from './lib.mjs';
 import { brandFamilies, fontCss } from './fonts.mjs';
-import { FORMATS, KIND_OF, linesWithPayoff, payoffInside } from './words.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const read = (p) => fs.readFileSync(path.join(HERE, p), 'utf8');
@@ -176,7 +175,8 @@ export function buildPage(pieces, ctx) {
   const fams = brandFamilies(d);
   const fonts = fontCss(fams, { embed: ctx.embedFonts !== false });
   const looksUsed = [...new Set(pieces.map((p) => p.look || d.design.looks[0]))];
-  let css = read('looks/core.css') + '\n' + looksUsed.filter((l) => LOOKS.includes(l)).map((l) => read(`looks/${l}.css`)).join('\n');
+  const all = read('looks/looks.css'), lines = all.split('\n');
+  let css = all.slice(0, all.indexOf('\n\n.look-') + 1) + '\n' + looksUsed.filter((l) => LOOKS.includes(l)).map((l) => `\n${lines.filter((x) => new RegExp(`^\\.look-${l}[ .{]`).test(x)).join('\n')}\n`).join('\n');
   if (pieces.some((p) => p.format === 'reel')) css += '\n' + read('reels/reels.css');
   if (looksUsed.includes('brand') && d.design.custom_look) css += '\n' + fs.readFileSync(path.resolve(d.dir || '.', d.design.custom_look), 'utf8');
   const q = (f) => `"${f}"`;

@@ -7,7 +7,7 @@ argument-hint: "<client slug> [check|setup|apply]"
 
 People who leave an email on the brand's site and keep reading are sorted into visitor
 types, and each type gets one short follow up email series (the method is in
-`$PLUGIN/modules/funnel/rules/newsletter-and-followup.md`; read it once per session). This
+`$PLUGIN/modules/funnel/rules.md`; read it once per session). This
 command keeps those types honest: it counts who each type catches, looks at how the emails
 did, and proposes changes. **It is a read and propose job.** It never changes the live
 personas file, never edits or pauses a newsletter automation, never sends an email and never

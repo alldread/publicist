@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
 import path from 'node:path';
-import { planScript, checkPlan, cueSheet } from './yt-graphics-core.mjs';
-import { studioRender } from '../lib/studio.mjs';
+import { planScript, checkPlan, cueSheet } from './lib.mjs';
+import { studioRender } from '../lib/core.mjs';
 
 const argv = process.argv.slice(2);
 const cmd = argv[0];

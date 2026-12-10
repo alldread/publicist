@@ -5,7 +5,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { PLUGIN_ROOT, cacheDir, getKey, wantsHelp, projectDir } from '../../lib/env.mjs';
 import { notify } from '../../lib/notify.mjs';
-import { arg, has, positionals, acquireLock, readJson, writeJsonAtomic } from './lib/state.mjs';
+import { arg, has, positionals, acquireLock, readJson, writeJsonAtomic } from './lib.mjs';
 
 const HELP = `
 run-headless.mjs: run one of the plugin's commands with nobody at the keyboard, for a

@@ -5,10 +5,9 @@ import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { getKey, cacheDir, projectGet, wantsHelp } from '../../lib/env.mjs';
-import { normEmail, maskEmail, ms } from './lib.mjs';
+import { normEmail, maskEmail, ms, funnelContext, parseFlags, readJson, testUsers, proposeRound, sendApproved, newReviewDir, log as mkLog, warn as mkWarn } from './lib.mjs';
 import { openDb } from './db.mjs';
 import { beehiivKeys, enroll, liveAutomations } from './newsletter.mjs';
-import { funnelContext, parseFlags, readJson, testUsers, proposeRound, sendApproved, newReviewDir, log as mkLog, warn as mkWarn } from './common.mjs';
 
 export { normEmail, maskEmail };
 export const QUIET_MINUTES = 30;
@@ -212,7 +211,7 @@ export function readLedger(file) {
   return obj;
 }
 
-export function writeLedger(ledger, file) {
+function writeLedger(ledger, file) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const tmp = `${file}.tmp`;
   fs.writeFileSync(tmp, JSON.stringify(ledger, null, 2) + '\n');

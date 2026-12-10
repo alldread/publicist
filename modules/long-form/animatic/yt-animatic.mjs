@@ -3,11 +3,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
-import { planScript, planScenes, words as normWords } from './yt-graphics-core.mjs';
-import { speakable } from '../../voice/spoken.mjs';
-import { toKit, planCamera } from './yt-kit-map.mjs';
+import { planScript, planScenes, words as normWords, toKit, planCamera } from './lib.mjs';
+import { speakable } from '../../voice/lib.mjs';
 import { getKey, requireKey, tool, PLUGIN_ROOT, wantsHelp } from '../../../lib/env.mjs';
-import { studioRender, STUDIO } from '../lib/studio.mjs';
+import { studioRender, STUDIO } from '../lib/core.mjs';
 
 const argv = process.argv.slice(2);
 const cmd = argv[0];

@@ -120,7 +120,7 @@ fails validation is refused with the reasons listed.
 - **`words`**: the karaoke captions, in clip seconds. `br: true` marks a jump cut.
 - **`cues`**: the callouts that `context-cues.mjs` writes (proof, web, logo, image, number,
   quote and name).
-- **`track`**: a `pointing.py` track, or the path to one. `matte` is the speaker's cutout as
+- **`track`**: a `tools.py pointing` track, or the path to one. `matte` is the speaker's cutout as
   a transparent WebM, which lets pictures sit behind them.
 - **`card`**: `{ topic, label, handle, logo, lifeS }`. The label, handle and logo default to
   brand.yaml `show_card`.
@@ -192,7 +192,7 @@ fails validation is refused with the reasons listed.
 - **`ThumbWall`**: `{ variant: "burst"|"mosaic"|"avalanche", count, thumbDir, thumbs, cutout }`.
 - **`GuestClip`**: `{ slug, width, height, duration, audio, cover, show, guest, bg, ink, accent, words }`.
 
-The exact types are in `src/youtube/*.tsx` and `src/compositions/GuestClip.tsx`.
+The exact types are in `src/youtube/Animatic.tsx`, `src/youtube/kit/Kit.tsx` and `src/compositions/Reel.tsx` (GuestClip).
 
 ## Drop in art (optional)
 

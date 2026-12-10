@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as ep from '../episode-articles-lib.mjs';
+import * as ep from '../episode-articles.mjs';
 import { useSite } from '../articles-lib.mjs';
 import { pickHub, decide, withBlock } from '../shownotes-links.mjs';
 

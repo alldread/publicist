@@ -6,7 +6,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { checkCards, buildPlan, guardPlan, payloadFor, planHash, settingsOf, channelOf, DEFAULTS } from '../push.mjs';
-import { makeClock } from '../../../lib/clock.mjs';
+import { makeClock } from '../../../lib/env.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PUSH = path.join(HERE, '..', 'push.mjs');

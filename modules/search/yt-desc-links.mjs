@@ -2,11 +2,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { cacheDir, loadProject, projectGet, wantsHelp } from '../../lib/env.mjs';
-import { makeClock, defaultZone } from '../../lib/clock.mjs';
-import { serveHint } from '../funnel/approval.mjs';
+import { cacheDir, loadProject, projectGet, wantsHelp, makeClock, defaultZone } from '../../lib/env.mjs';
+import { serveHint } from '../publish/approval.mjs';
 import { parsePostMarkdown } from './articles-lib.mjs';
-import { channelsFor, ytFor, checkChannel, listUploads, getVideos, isShort, readJsonl, snippetFor, descOk, planChanges, applyApproved, latestDir, opt, parseLimit } from './youtube.mjs';
+import {
+  channelsFor, ytFor, checkChannel, listUploads, getVideos, isShort, readJsonl, snippetFor, descOk, planChanges, applyApproved, latestDir,
+  opt, parseLimit,
+} from './youtube.mjs';
 
 const HELP = `yt-desc-links.mjs: adds one link line near the top of a brand's YouTube descriptions, pointing at the
 matching article on the brand's site (<site><blog_path>/<slug>) or, when there is no article, at the

@@ -1,14 +1,10 @@
 import React from 'react';
 import { CalculateMetadataFunction, Composition, staticFile } from 'remotion';
-import { Reel } from './compositions/Reel';
-import { Long } from './compositions/Long';
-import { LongVert, clipDuration } from './compositions/LongVert';
-import { GuestClip, type GuestClipProps } from './compositions/GuestClip';
-import { YTGraphic, type YTProps } from './youtube/YTGraphic';
-import { Animatic, type AnimaticProps } from './youtube/Animatic';
+import { Reel, GuestClip, type GuestClipProps } from './compositions/Reel';
+import { Long, LongVert, clipDuration } from './compositions/Long';
+import { YTGraphic, type YTProps, Animatic, type AnimaticProps, ThumbWall } from './youtube/Animatic';
 import { YTKit, type KitProps } from './youtube/kit/Kit';
-import { ThumbWall } from './youtube/ThumbWall';
-import type { EditPlan } from './types';
+import type { EditPlan } from './shared';
 import { normalizeLong, normalizePlan } from './plan-core';
 
 const SAMPLE: EditPlan = normalizePlan({

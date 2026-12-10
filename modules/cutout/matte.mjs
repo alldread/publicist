@@ -4,7 +4,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { wantsHelp, pythonBin } from '../../lib/env.mjs';
-import { matteVideo, matteGaps, mergeAlpha } from './lib/matte.mjs';
+import { matteVideo, matteGaps, mergeAlpha } from './lib.mjs';
 
 const HELP = `matte.mjs: cut the person out of a video, no green screen needed.
 
@@ -37,7 +37,7 @@ try {
   if (flag('webm')) { mergeAlpha(clip, out, flag('webm')); log(`cutout -> ${flag('webm')}`); }
   if (flag('proof')) {
     const at = String(flag('at', '1')).split(',');
-    const p = spawnSync(pythonBin(), [path.join(HERE, 'matte-proof.py'), clip, out, flag('proof'), ...at], { encoding: 'utf8' });
+    const p = spawnSync(pythonBin(), [path.join(HERE, 'cutout.py'), 'proof', clip, out, flag('proof'), ...at], { encoding: 'utf8' });
     log(p.status === 0 ? `proof -> ${flag('proof')}` : `the proof picture failed: ${(p.stderr || '').trim().split('\n').pop()}`);
   }
   console.log(out);

@@ -25,7 +25,7 @@ from another client's project.**
 ## Where things are
 
 - `PLUGIN` = `${CLAUDE_PLUGIN_ROOT}`. The scripts for this command are in
-  `$PLUGIN/modules/research/`; the method is `$PLUGIN/modules/research/rules/podcast-radar.md`.
+  `$PLUGIN/modules/research/`; the method is `$PLUGIN/modules/research/rules.md` (its podcast topic radar part).
 - `PROJECT` = the client's folder (`~/Publicist/projects/<slug>/`, or under
   `PUBLICIST_HOME`). Read `brand.yaml` (above all `audience`, `content.avoid`,
   `research.podradar`, `sources.podcast`, `sources.newsletter`) and `voice.md`.
@@ -35,7 +35,7 @@ from another client's project.**
   `CACHE/runs/<today>/`.
 - Keys live in `~/.config/publicist/.env`. Never print a key.
 
-**Read the method first, every run:** `$PLUGIN/modules/research/rules/podcast-radar.md`. The
+**Read the method first, every run:** `$PLUGIN/modules/research/rules.md` (its podcast topic radar part). The
 gates below are judged against it, the audience in brand.yaml and the voice in `voice.md`.
 
 ## 1. Preflight

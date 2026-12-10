@@ -4,15 +4,13 @@ import path from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
-import { getKey, cacheDir, loadProject, projectGet, wantsHelp } from '../../lib/env.mjs';
-import { makeClock, defaultZone } from '../../lib/clock.mjs';
+import { getKey, cacheDir, loadProject, projectGet, wantsHelp, makeClock, defaultZone } from '../../lib/env.mjs';
 import { notify } from '../../lib/notify.mjs';
 import { factLock } from '../voice/lib.mjs';
-import { serveHint, readApproval } from '../funnel/approval.mjs';
-import { parseModelJson } from '../research/lib/claude.mjs';
+import { serveHint, readApproval } from '../publish/approval.mjs';
+import { parseModelJson } from '../research/lib.mjs';
 import { refreshVolumes, loadVolumes, volumesPath } from './articles-volumes.mjs';
-import { openseoCall, openseoProject } from './openseo.mjs';
-import { stageReview, publishApproved, latestReviewDir } from './articles-publish.mjs';
+import { openseoCall, openseoProject, stageReview, publishApproved, latestReviewDir } from './articles-lib.mjs';
 import {
   useSite, siteFromProject, site, parseCoachingCatalog, parseEpisodeCatalog, catalogDetails, pickSources, pickNext, scoreSource,
   checkArticle, factLockReport, buildPostMarkdown, parsePostMarkdown, readingPageHtml,
@@ -415,7 +413,7 @@ function requireReviewedDraft(id) {
   }
 }
 
-const RUBRIC = () => brandFile(projectGet(P, 'search.review_rubric')) || path.join(HERE, 'rules', 'review-rubric.md');
+const RUBRIC = () => brandFile(projectGet(P, 'search.review_rubric')) || path.join(HERE, 'rules.md');
 function reviewPrompt(markdown, brief, q) {
   const extra = ['bio_file', 'frameworks_file'].map((k) => brandFile(projectGet(P, `search.${k}`))).filter(exists)
     .map((f) => `REFERENCE: ${path.basename(f)}\n${read(f).replace(/^---\n[\s\S]*?\n---\n/, '').trim()}`).join('\n\n');

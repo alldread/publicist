@@ -2,13 +2,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { jobDir, readJob, readJSON, writeJSON, CUTOUT_LOOKS } from './lib/job.mjs';
-import { progress, note, main, projectId } from './lib/progress.mjs';
-import { kitIcons, buildPrompt, parseAnswer, checkPlan, applySpell } from './lib/plan-rules.mjs';
-import { LOOK_STAGE } from './lib/beats.mjs';
-import { settleBeats } from './lib/beats-check.mjs';
-import { claude } from '../research/lib/claude.mjs';
-import { loadSettings } from './lib/settings.mjs';
+import { jobDir, readJob, readJSON, writeJSON, CUTOUT_LOOKS, progress, note, main, projectId, loadSettings } from './lib/core.mjs';
+import { kitIcons, buildPrompt, parseAnswer, checkPlan, applySpell, LOOK_STAGE, settleBeats } from './lib/edit.mjs';
+import { claude } from '../research/lib.mjs';
 
 const id = await projectId();
 

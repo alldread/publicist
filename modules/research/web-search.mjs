@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { cacheDir, wantsHelp } from '../../lib/env.mjs';
-import { arg } from './lib/state.mjs';
+import { arg } from './lib.mjs';
 
 const argv = process.argv.slice(2);
 if (wantsHelp(argv)) { console.log('usage: web-search.mjs --queries \'["q1","q2"]\' [--max 10] [--engine ddg|bing]'); process.exit(0); }

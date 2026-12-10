@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 import { wantsHelp } from '../../lib/env.mjs';
-import { SOURCES, trackedUrl, dmLinks } from './lib.mjs';
-import { funnelContext, parseFlags } from './common.mjs';
+import { SOURCES, trackedUrl, dmLinks, funnelContext, parseFlags } from './lib.mjs';
 
 const USAGE = `usage: node links.mjs <id> --src <src> [--post <id>] [--kw <KEYWORD>] [--mc '{{user_id}}'] [--out] --client <slug>
        node links.mjs --all-dm --client <slug>

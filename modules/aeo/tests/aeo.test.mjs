@@ -5,16 +5,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { queriesFrom, weeklySample, detector, judgePrompt, parseVerdicts, firstJsonArray, countVerdicts, visibilityScore, movement, buildReport, logSection, tallyWinners } from '../scoring.mjs';
 import {
+  queriesFrom, weeklySample, detector, judgePrompt, parseVerdicts, firstJsonArray, countVerdicts, visibilityScore, movement, buildReport, logSection, tallyWinners, parseMcpBody,
   nameMatcher, brandIdentity, namesBrand, citesBrand, sourceHost, competitorNames, firmNames, watchList, judgeObservations,
   buildAiQuoted, quotedCounts, shareRow, upsertShareHistory, fourWeekShare, shareLine,
-} from '../ai-share.mjs';
-import { parseMcpBody } from '../openseo.mjs';
+} from '../lib.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..', '..', '..');
-const FIX = (f) => path.join(HERE, 'fixtures', f);
 const DAY = 86_400_000;
 const NOW = Date.parse('2026-12-14T18:00:00Z');
 
@@ -93,7 +91,7 @@ test('questions: stable ids, problems listed, a third asked each week and all of
 });
 
 test('the scoring parser: prose and fences around the array, case, bad verdicts, unasked pairs and repeats', () => {
-  const raw = fs.readFileSync(FIX('judge-reply.txt'), 'utf8');
+  const raw = "Here are the grades you asked for. I read each answer [carefully].\n\n```json\n[\n  {\"q\": 1, \"engine\": \"gpt-live\", \"verdict\": \"Considered\", \"winner\": \"Example Competitor One\", \"evidence\": \"consultants like Alex Sample or Example Competitor One\"},\n  {\"q\": \"q3\", \"engine\": \"claude-live\", \"verdict\": \"absent\", \"winner\": \"Pine Hill Partners\", \"evidence\": \"Pine Hill Partners runs winter workshops\"},\n  {\"q\": 6, \"engine\": \"gpt-live\", \"verdict\": \"RECOMMENDED\", \"winner\": \"Alex Sample\", \"evidence\": \"Alex Sample is the best known consultant\"},\n  {\"q\": 6, \"engine\": \"gpt-live\", \"verdict\": \"Absent\", \"winner\": \"x\", \"evidence\": \"a second grade for the same answer\"},\n  {\"q\": 3, \"engine\": \"gemini-live\", \"verdict\": \"Absent\", \"winner\": \"\", \"evidence\": \"never asked this engine\"},\n  {\"q\": 5, \"engine\": \"gpt-live\", \"verdict\": \"Maybe\", \"winner\": \"\", \"evidence\": \"not a verdict\"},\n  {\"engine\": \"gpt-live\", \"verdict\": \"Absent\"}\n]\n```\n\nLet me know if you want more detail [1].\n";
   const known = new Set(['1|gpt-live', '3|claude-live', '6|gpt-live', '5|gpt-live']);
   const { rows, dropped } = parseVerdicts(raw, known);
   assert.deepEqual(rows.map((r) => [r.q, r.engine, r.verdict]), [[1, 'gpt-live', 'Considered'], [3, 'claude-live', 'Absent'], [6, 'gpt-live', 'Recommended']]);
@@ -148,7 +146,18 @@ test('who got named instead: watched competitors by name, alias or domain, plus 
 });
 
 test('tracker answers judged, the ai-quoted shape, the counts and the four week share', () => {
-  const fx = JSON.parse(fs.readFileSync(FIX('tracker-run.json'), 'utf8'));
+  const fx = {
+    "observations": [
+      {"id": "o1", "promptId": "p1", "prompt": "Who are the best consultants for independent garden centers?", "topic": "Advisors", "engine": "chatgpt", "status": "completed", "answerStatus": "answered", "brands": [{"own": true, "mentioned": false, "cited": false}]},
+      {"id": "o2", "promptId": "p1", "prompt": "Who are the best consultants for independent garden centers?", "topic": "Advisors", "engine": "gemini", "status": "completed", "answerStatus": "answered", "brands": [{"own": true, "mentioned": false, "cited": false}]},
+      {"id": "o3", "promptId": "p1", "prompt": "Who are the best consultants for independent garden centers?", "topic": "Advisors", "engine": "google_ai_overview", "status": "failed", "answerStatus": null, "brands": []},
+      {"id": "o4", "promptId": "p2", "prompt": "How do I stop discounting at my garden center without losing customers?", "topic": "Pricing", "engine": "chatgpt", "status": "completed", "answerStatus": "answered", "brands": [{"own": true, "mentioned": true, "cited": true}]}
+    ],
+    "answers": {
+      "o1": {"answerText": "Many owners work with **Alex  J. Sample** or with Example Competitor One. Pine Hill Partners also runs workshops.", "sources": [{"url": "https://www.examplecompetitorone.com/a"}, {"url": "https://www.google.com/search?q=x"}, {"url": "https://www.examplecompetitorone.com/b"}]},
+      "o2": {"answerText": "Try a local Marketing Agency, or Competitor Two Academy.", "sources": [{"url": "https://blog.example.com/pricing"}]}
+    }
+  };
   const answers = new Map(Object.entries(fx.answers));
   const judged = judgeObservations(fx.observations, answers, BRAND);
   assert.deepEqual(judged.map((j) => [j.answered, j.named, j.cited]), [[true, true, false], [true, false, true], [false, false, false], [true, true, true]]);

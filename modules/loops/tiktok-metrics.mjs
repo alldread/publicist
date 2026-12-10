@@ -3,9 +3,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
-import { getKey, cacheDir, clientSlug, loadProject, projectGet, projectKey, bufferCmd, wantsHelp } from '../../lib/env.mjs';
+import { getKey, cacheDir, clientSlug, loadProject, projectGet, projectKey, bufferCmd, wantsHelp, sleep } from '../../lib/env.mjs';
 import { notify } from '../../lib/notify.mjs';
-import { loopStore } from './loop-store.mjs';
+import { loopStore } from './lib.mjs';
 
 const STUDIO = 'https://www.tiktok.com/tiktokstudio';
 const BATCH = 40;
@@ -177,7 +177,6 @@ async function main({ project, slug, flags, cmds }) {
   const nowIso = () => new Date().toISOString();
   const log = (...a) => console.log('[tiktok-metrics]', ...a);
   const warn = (...a) => console.error('[tiktok-metrics]', ...a);
-  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const loadState = () => { try { return JSON.parse(fs.readFileSync(STATE_FILE, 'utf8')); } catch { return {}; } };
   const saveState = (patch) => { const next = { ...loadState(), ...patch }; if (DRY) return next; fs.mkdirSync(STATE_DIR, { recursive: true }); fs.writeFileSync(STATE_FILE, JSON.stringify(next, null, 2)); return next; };
   const isRateLimit = (reason) => /429/.test(reason || '');

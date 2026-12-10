@@ -3,8 +3,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { loadProject, clientSlug, wantsHelp } from '../../lib/env.mjs';
-import { designOf, hexToRgb, bannedHue, contrast } from './brand.mjs';
-import { parseLines, payoffInside, linesWithPayoff, normalizeWords, wordsHash, unitWords } from './words.mjs';
+import { designOf, hexToRgb, bannedHue, contrast, parseLines, payoffInside, linesWithPayoff, normalizeWords, wordsHash, unitWords } from './lib.mjs';
 import { loadBatch } from './build.mjs';
 
 const VERBS = new Set(`is are was were be been being am has have had having do does did done can could will would shall should may might must

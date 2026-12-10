@@ -26,7 +26,7 @@ Arguments: `$ARGUMENTS`
   (`selections.json`) and the media.
 - `FIXGATE` = `CACHE/gates/<date>-gate2-fix-<n>`: the new review page for this round of fixes
   (`n` counts up: 1, 2, 3).
-- The method: `$PLUGIN/rules/clips.md`, `captions.md`, `designed-posts.md`, `posting.md`, and the
+- The method: `$PLUGIN/rules.md` (The clip recipe, Captions, Designed posts, Posting), and the
   client's `brand.yaml` and `voice.md`.
 
 ## 1. Read the list

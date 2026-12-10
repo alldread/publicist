@@ -151,7 +151,7 @@ YouTube. It finds the episode (a Riverside export or any file you drop in the po
 folder), writes the title, show notes and chapters from a fresh transcript, puts it on the review
 page, stages it as a draft and as a Private video once approved, and a timer releases it on the
 brand's release day. A Captivate account costs from about $19 a month; YouTube is free. The full
-method is in `modules/publish/rules/podcast.md`, the settings are the `podcast:` block in
+method is in `modules/publish/rules.md`, the settings are the `podcast:` block in
 `projects/example/brand.yaml`.
 
 ## The timed jobs

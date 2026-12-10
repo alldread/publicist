@@ -12,7 +12,7 @@ const ROOT = path.resolve(MOD, '..', '..');
 process.env.PUBLICIST_ENV = path.join(os.tmpdir(), 'publicist-test-no-env');
 process.env.PUBLICIST_HOME = path.join(os.tmpdir(), 'publicist-test-no-home');
 
-const { speakable, intWords } = await import('../../voice/spoken.mjs');
+const { speakable, intWords } = await import('../../voice/lib.mjs');
 const { brandConfig, cardBlock, gfFamily } = await import('../podcast-brand.mjs');
 const core = await import('../cues-core.mjs');
 const { loadProject } = await import('../../../lib/env.mjs');

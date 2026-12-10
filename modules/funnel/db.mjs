@@ -1,8 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { hasSupabase, jsonStore, sb, sbSelect, sbUpsert, inList } from '../../lib/store.mjs';
-import { wantsHelp } from '../../lib/env.mjs';
+import { hasSupabase, jsonStore, sb, sbSelect, sbUpsert, inList, wantsHelp } from '../../lib/env.mjs';
 
 export const TABLES = Object.freeze({
   clicks: 'funnel_clicks',

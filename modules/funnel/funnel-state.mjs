@@ -6,9 +6,8 @@ import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { wantsHelp } from '../../lib/env.mjs';
 import { notify } from '../../lib/notify.mjs';
-import { ms, num, isLinkTap, countDelta, liveList, takeawayFor, insertLedgerRows, registryChannel, LEDGER_HEADING } from './lib.mjs';
+import { ms, num, isLinkTap, countDelta, liveList, takeawayFor, insertLedgerRows, registryChannel, LEDGER_HEADING, funnelContext, parseFlags, readJson, writeJsonAtomic, testUsers, log as mkLog, warn as mkWarn } from './lib.mjs';
 import { openDb, and, eq } from './db.mjs';
-import { funnelContext, parseFlags, readJson, writeJsonAtomic, testUsers, log as mkLog, warn as mkWarn } from './common.mjs';
 
 const execFileP = promisify(execFile);
 const log = mkLog('funnel'), warn = mkWarn('funnel');

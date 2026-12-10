@@ -3,9 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cacheDir, loadProject, projectGet, wantsHelp, getKey } from '../../lib/env.mjs';
-import { buildIndex, search, terms } from '../library/bm25.mjs';
-import { claudeText, settings } from './model.mjs';
-import { parseScript, paragraphParts } from './lib.mjs';
+import { buildIndex, search, terms } from '../library/search.mjs';
+import { claudeText, settings, parseScript, paragraphParts } from './lib.mjs';
 
 export { terms, buildIndex, search };
 
@@ -30,7 +29,7 @@ export function loadCorpus({ passages, notes = [] } = {}) {
 export function corpusFor(project) {
   const cfg = settings(project);
   const extra = (projectGet(project, 'voice.method_notes', []) || []).map((n) => project.path('_', n));
-  const method = fileURLToPath(new URL('./rules/method.md', import.meta.url));
+  const method = fileURLToPath(new URL('./rules.md', import.meta.url));
   return loadCorpus({ passages: path.join(voiceDir(project), 'passages.jsonl'), notes: [cfg.voiceFile, method, ...extra] });
 }
 

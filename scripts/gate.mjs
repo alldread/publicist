@@ -2,8 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { lintBatch, bannedFor } from './caption-lint.mjs';
-import { durationProblem, scorecardProblem, CLIP_CEILING } from './clip-rules.mjs';
+import { lintBatch, bannedFor, durationProblem, scorecardProblem, CLIP_CEILING } from './caption-lint.mjs';
 import { verifyStamp } from '../modules/publish/approval.mjs';
 import { TEXT_KINDS, NEEDS_FILE as TEXT_MEDIA } from '../modules/text-posts/push.mjs';
 

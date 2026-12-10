@@ -3,8 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { tool } from '../../../lib/env.mjs';
-import { ICON_CACHE } from './yt-kit-map.mjs';
-import { textToImage, runToFile, comfyProblem } from '../../cutout/lib/comfy.mjs';
+import { ICON_CACHE } from './lib.mjs';
+import { textToImage, runToFile, comfyProblem } from '../../cutout/lib.mjs';
 
 const OUT = ICON_CACHE();
 const argv = process.argv.slice(2);

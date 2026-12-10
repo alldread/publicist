@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cacheDir, clientSlug, loadProject, wantsHelp } from '../../lib/env.mjs';
-import { openseoCall, openseoProject } from './openseo.mjs';
+import { openseoCall, openseoProject } from './articles-lib.mjs';
 
 export const volumesPath = (slug = clientSlug()) => process.env.ARTICLES_VOLUMES_PATH || path.join(cacheDir(slug), 'articles', 'volumes.json');
 

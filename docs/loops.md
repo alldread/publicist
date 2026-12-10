@@ -33,7 +33,7 @@ without a gate is never booked, and a refusal is logged as `REFUSED` with nothin
 kinds of hook change, and `refeed` offers a winner again after 90 days, always through review (it is
 then booked to Instagram only). `plan` and `tick --dry-run` show what would happen, offline.
 
-The method: `modules/loops/rules/trials.md`.
+The method: `modules/loops/rules.md`.
 
 ## Format tests
 
@@ -51,7 +51,7 @@ Variants are made by the brand's `loops.formats.render_cmd`, or handed in with `
 when a person builds them. Every variant goes to a review gate (kind `recut`) and is checked again
 before booking; a rejected one never posts. `format-lab.mjs plan` is a dry run.
 
-The method: `modules/loops/rules/formats.md`. The looks: `modules/loops/format-lab/formats.json`, or
+The method: `modules/loops/rules.md`. The looks: `modules/loops/format-lab/formats.json`, or
 your own list in `loops.formats.config`.
 
 ## The clip loop (TikTok retention)
@@ -82,7 +82,7 @@ Run it with `clip-loop.mjs tick --client <slug>`, or try it safely with `--dry-r
 with a readable hook, the last frame ends on a full sentence, the round is no longer than the cut it
 came from, and the captions stay on the right words after each cut.
 
-The method: `modules/loops/rules/clip-loop.md`.
+The method: `modules/loops/rules.md`.
 
 ## Auto start
 

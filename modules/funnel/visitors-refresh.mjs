@@ -3,10 +3,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { wantsHelp } from '../../lib/env.mjs';
-import { normEmail } from './lib.mjs';
+import { normEmail, funnelContext, parseFlags, readJson, writeJsonAtomic, testUsers } from './lib.mjs';
 import { openDb } from './db.mjs';
 import { readLedger, ledgerFile, isExcludedDomain, isTestEmail } from './visitor-followup.mjs';
-import { funnelContext, parseFlags, readJson, writeJsonAtomic, testUsers } from './common.mjs';
 
 const WINDOW_DAYS = 30;
 

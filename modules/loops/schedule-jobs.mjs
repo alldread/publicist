@@ -4,8 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { loadProject, projectGet, moduleOn, clientSlug, cacheDir, ENV_PATH, PLUGIN_ROOT, wantsHelp } from '../../lib/env.mjs';
-import { makeClock, defaultZone } from '../../lib/clock.mjs';
+import { loadProject, projectGet, moduleOn, clientSlug, cacheDir, ENV_PATH, PLUGIN_ROOT, wantsHelp, makeClock, defaultZone } from '../../lib/env.mjs';
 
 const USAGE = 'usage: schedule-jobs.mjs list|print|install|uninstall --client <slug> [--json]';
 

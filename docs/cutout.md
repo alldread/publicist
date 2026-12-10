@@ -6,7 +6,7 @@ backgrounds. The long form looks, the thumbnails and the animatic use it; each s
 ## Setup
 
 ```bash
-~/.config/publicist/venv/bin/python -m pip install -r "$PLUGIN/modules/cutout/requirements.txt"
+node "$PLUGIN/scripts/doctor.mjs" --install
 ```
 
 Model files are never in the repo. MediaPipe's selfie segmenter and face landmarker (Google, Apache 2.0) are fetched once
@@ -31,12 +31,12 @@ node "$PLUGIN/modules/cutout/source-matte.mjs" recipe.json --out base.alpha.mp4 
 |---|---|---|
 | Video matte | SAM 3 in ComfyUI, cleaned; optional CorridorKey 2 for the hair | MediaPipe on this computer |
 | Still | SAM 3 | rembg |
-| Room plate | Qwen image edit | `local_plate.py` (fills from around the person) |
+| Room plate | Qwen image edit | `cutout.py plate` (fills from around the person) |
 | Painting | Z-Image | your own picture (`--image`), else the brand gradient |
 
 `--engine auto` (the default) uses the box when ComfyUI answers and says why when it falls back. All box work goes
 through `lib/gpu.mjs`. CorridorKey is a licensed product: bring your own licence and set `CORRIDORKEY_PYTHON`.
-Keys: `.env.example`. The method and its gotchas: `modules/cutout/rules/cutout.md`.
+Keys: `.env.example`. The method and its gotchas: `modules/cutout/rules.md`.
 
 ## Tests
 

@@ -25,7 +25,7 @@ whether the content is working and what to make next.
    search module uses that to pick articles where the client is missing.
 
 The method behind it (how to write the questions, how to aim content at them, what never to
-do) is in `modules/aeo/rules/aeo-method.md`.
+do) is in `modules/aeo/rules.md`.
 
 ## What it needs
 

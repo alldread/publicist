@@ -7,7 +7,7 @@ import path from 'node:path';
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sm-search-'));
 process.env.PUBLICIST_STAMP_KEY_FILE = path.join(root, 'stamp.key');
 process.env.PUBLICIST_ENV = path.join(root, 'no-env-file');
-const { stageReview, publishApproved } = await import('../articles-publish.mjs');
+const { stageReview, publishApproved } = await import('../articles-lib.mjs');
 const { planChanges, applyApproved } = await import('../youtube.mjs');
 const { makeStamp, stampKey } = await import('../../publish/approval.mjs');
 stampKey({ create: true });

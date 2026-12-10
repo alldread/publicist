@@ -3,10 +3,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
-import { getKey, cacheDir, clientSlug, loadProject, projectGet, projectKey, moduleOn, bufferCmd, tool, PLUGIN_ROOT } from '../../lib/env.mjs';
-import { makeClock, defaultZone, ymdShift } from '../../lib/clock.mjs';
+import { getKey, cacheDir, clientSlug, loadProject, projectGet, projectKey, moduleOn, bufferCmd, tool, PLUGIN_ROOT, makeClock, defaultZone, ymdShift } from '../../lib/env.mjs';
 import { notify } from '../../lib/notify.mjs';
-import { loopStore } from './loop-store.mjs';
+import { loopStore } from './lib.mjs';
 import { loadAll, loadSnapshots, atAge, evidenceFor, compare, retainedAt, wordsBetween, median, cleanTitle, pct, mmss, parseKeep, keepToSource, MIN_VIEWS, MIN_AGE_H } from './clip-lab.mjs';
 import { captionHead, labAccount, onLab } from './tiktok-metrics.mjs';
 
@@ -394,7 +393,7 @@ export function approvalState(gate, verify) {
   return { state: 'waiting', why: 'nobody decided it on the review page yet' };
 }
 
-export function sourceFlag(row) {
+function sourceFlag(row) {
   if (!row?.source_id) return null;
   if (row.timeline === 'vimeo') return ['--video', String(row.source_id)];
   if (row.timeline === 'riverside') return ['--recording', String(row.source_id)];

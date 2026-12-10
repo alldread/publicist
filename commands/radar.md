@@ -21,9 +21,9 @@ Setup, used in every step below:
 - `PLUGIN` = `${CLAUDE_PLUGIN_ROOT}`. `PROJECT` = the brand folder (`brand.yaml` lives there).
 - `RADAR` = the radar folder, printed by preflight as `folder` (default `PROJECT/research/radar`).
 - `RUN` = `RADAR/runs/YYYY-MM-DD/` for today. Save every raw output there.
-- Read first: `$PLUGIN/modules/research/rules/trend-radar.md` (the method; follow it
+- Read first: `$PLUGIN/modules/research/rules.md` (its trend radar part) (the method; follow it
   exactly), the brand's `voice.file`, `audience`, `content` and the `research.radar` block
-  of brand.yaml, and `$PLUGIN/rules/content-direction.md`.
+  of brand.yaml, and `$PLUGIN/rules.md` (Content direction).
 
 ## 1. Preflight
 

@@ -4,10 +4,10 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { getKey, loadProject, projectGet, projectKey, moduleOn, bufferCmd, cacheDir, wantsHelp } from '../lib/env.mjs';
+import { getKey, loadProject, projectGet, projectKey, moduleOn, bufferCmd, cacheDir, wantsHelp, readJson } from '../lib/env.mjs';
 import { offsetAt, todayIn, addDays, arrange } from './schedule.mjs';
 import { verifyStamp } from '../modules/publish/approval.mjs';
-import { trialBufferIds } from '../modules/loops/trial-ids.mjs';
+import { trialBufferIds } from '../modules/loops/lib.mjs';
 import { TEXT_KINDS } from '../modules/text-posts/push.mjs';
 
 const SELF = path.dirname(fileURLToPath(import.meta.url));
@@ -230,8 +230,6 @@ export function guardPlan(plan, { exists = fs.existsSync, skip = [] } = {}) {
   const perDay = {};
   for (const p of plan) if (p.mode !== 'draft' && p.channel === 'instagram') { perDay[p.ymd] = (perDay[p.ymd] || 0) + 1; if (perDay[p.ymd] > 1) throw new Error(`two Instagram posts on ${p.ymd}; one post a day`); }
 }
-
-const readJson = (p, d = null) => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return d; } };
 const writeJson = (p, v) => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, JSON.stringify(v, null, 1)); };
 const sh = (cmd, a, o = {}) => { const r = spawnSync(cmd, a, { encoding: 'utf8', maxBuffer: 1 << 26, ...o }); return { code: r.status, out: (r.stdout || '').trim(), err: (r.stderr || '').trim() }; };
 

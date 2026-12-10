@@ -4,19 +4,17 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { getKey, cacheDir, loadProject, wantsHelp } from '../../lib/env.mjs';
-import { jsonStore } from '../../lib/store.mjs';
-import { makeClock, defaultZone } from '../../lib/clock.mjs';
-import { queriesFrom, weeklySample, detector, judgePrompt, parseVerdicts, buildReport, logSection, LOG_HEADER, ENGINES, VERDICTS } from './scoring.mjs';
+import { getKey, cacheDir, loadProject, wantsHelp, jsonStore, makeClock, defaultZone, readJson } from '../../lib/env.mjs';
 import {
-  brandIdentity, watchList, nameMatcher, competitorNames, judgeObservations, buildAiQuoted, quotedCounts, shareRow,
+  queriesFrom, weeklySample, detector, judgePrompt, parseVerdicts, buildReport, logSection, LOG_HEADER, ENGINES, VERDICTS,
+  openseoSection, openseoProject, readTrackerRun, unreachable, brandIdentity, watchList, nameMatcher, competitorNames, judgeObservations, buildAiQuoted, quotedCounts, shareRow,
   upsertShareHistory, fourWeekShare, shareLine, AI_QUOTED_STORE, AI_SHARE_STORE,
-} from './ai-share.mjs';
+} from './lib.mjs';
 
 const HELP = `aeo-check.mjs: ask the AI answer engines the brand's target questions, grade every answer, and
 keep the trend. "AEO" is answer engine optimization: when someone asks ChatGPT, Gemini,
 Perplexity or Google's AI a question in the brand's field, the brand should be the name the
-answer recommends. This is the measuring half; the method is in modules/aeo/rules/aeo-method.md.
+answer recommends. This is the measuring half; the method is in modules/aeo/rules.md.
 
 The questions come from brand.yaml (aeo.queries). Who counts as the brand comes from aeo.names,
 aeo.aliases and aeo.domains (default: name, brand_name and the host of \`site\`). Competitors to
@@ -123,8 +121,6 @@ function askEngine(engine, query) {
   if (engine === 'gemini-live') return askGemini(query);
   return askOpenAI(query, engine === 'gpt-live');
 }
-
-const readJson = (p, def = null) => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return def; } };
 const aeoDir = (project) => path.join(cacheDir(project.slug), 'aeo');
 const today = (project) => makeClock(defaultZone(project)).ymd();
 const qName = (n) => `q${String(n).padStart(2, '0')}`;
@@ -262,7 +258,6 @@ async function cmdReport(project) {
   if (share) report.share = share;
   if (quoted) report.realApps = quotedCounts(quoted);
   if (has('openseo')) {
-    const { openseoSection } = await import('./openseo.mjs');
     const s = await openseoSection(project);
     if (s) report.openseo = s;
   }
@@ -292,7 +287,6 @@ export function reportMarkdown(r, name) {
 }
 
 async function cmdTracker(project) {
-  const { openseoProject, readTrackerRun, unreachable } = await import('./openseo.mjs');
   const P = openseoProject(project);
   if (!P) {
     console.log(`[aeo] OpenSEO is not set up for "${project.slug}" (search.openseo.project_env in the brand file). Nothing to read; this step is optional.`);
@@ -329,7 +323,7 @@ async function cmdStatus(project) {
   for (const [e, info] of Object.entries(ENGINES)) console.log(`  ${avail.includes(e) ? 'ready  ' : 'not set'} ${e}: ${info.label}${info.key ? ` (${info.key})` : ''}`);
   const runs = runsWithVerdicts(project);
   console.log(`graded runs: ${runs.length}${runs.length ? `, newest ${runs.at(-1).date}` : ''}`);
-  console.log(`OpenSEO tracker: ${(await import('./openseo.mjs')).openseoProject(project) ? 'set up' : 'not set up (optional)'}`);
+  console.log(`OpenSEO tracker: ${openseoProject(project) ? 'set up' : 'not set up (optional)'}`);
 }
 
 async function main() {

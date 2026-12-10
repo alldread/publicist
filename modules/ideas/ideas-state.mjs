@@ -4,9 +4,9 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { cacheDir, projectGet, wantsHelp } from '../../lib/env.mjs';
-import { openState, arg, has as hasFlag, readJson, writeJsonAtomic, todayYmd } from '../research/lib/state.mjs';
-import { houseRules, houseProblems, walkStrings as walkPairs } from '../research/lib/text.mjs';
-import { askClaude } from '../research/lib/claude.mjs';
+import {
+  openState, arg, has as hasFlag, readJson, writeJsonAtomic, todayYmd, houseRules, houseProblems, walkStrings as walkPairs, askClaude,
+} from '../research/lib.mjs';
 
 export const DEFAULT_TYPES = [
   { id: 'unasked', words: 'The question you did not know to ask' },

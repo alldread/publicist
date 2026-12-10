@@ -5,7 +5,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { getKey, wantsHelp } from '../../lib/env.mjs';
-import { openState, tryProject, arg } from '../research/lib/state.mjs';
+import { openState, tryProject, arg } from '../research/lib.mjs';
 import { scriptConfig, spokenText, spokenWords, lengthBand, NOTE_LINE } from './script-rules.mjs';
 
 export { spokenText, spokenWords };

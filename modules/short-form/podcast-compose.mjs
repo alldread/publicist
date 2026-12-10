@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 import { PLUGIN_ROOT, cacheDir, tool, pythonBin, wantsHelp, clientSlug, loadProject, projectGet } from '../../lib/env.mjs';
 import { brandConfig, cardBlock } from './podcast-brand.mjs';
-import { W, H, FPS } from './caption-render.mjs';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
@@ -11,6 +10,7 @@ import { execFile, execFileSync } from 'node:child_process';
 import { promisify } from 'node:util';
 
 const execFileP = promisify(execFile);
+const W = 1080, H = 1920, FPS = 30;
 const SELF = path.dirname(fileURLToPath(import.meta.url));
 const SCRIPTS = path.join(PLUGIN_ROOT, 'scripts');
 const FFMPEG = tool('ffmpeg');
@@ -81,7 +81,7 @@ if (offset == null) {
   async function corr(trackArg, win, cw) {
     const w = path.join(tmp, `m-${trackArg.replace(/\W/g, '')}-${win}.wav`);
     await wav(signed(trackArg), start, win, w);
-    const [lag, conf] = sh(VENV_PY, [path.join(SELF, 'sync-offset.py'), w, cw]).split(/\s+/).map(Number);
+    const [lag, conf] = sh(VENV_PY, [path.join(SELF, 'tools.py'), 'sync-offset', w, cw]).split(/\s+/).map(Number);
     return { lag, conf, who: trackArg };
   }
   async function measure(win) {
@@ -117,7 +117,7 @@ const clipEnd = start + dur;
 const dHero = path.join(tmp, 'dz_hero.wav'), dOther = path.join(tmp, 'dz_other.wav');
 await wav(signed(hero), start + offset, dur, dHero);
 await wav(signed(other), start + offset, dur, dOther);
-const diar = JSON.parse(sh(VENV_PY, [path.join(SELF, 'diarize.py'), dHero, dOther]));
+const diar = JSON.parse(sh(VENV_PY, [path.join(SELF, 'tools.py'), 'diarize', dHero, dOther]));
 const MIN_SOLO = Number(flag('min-solo', 6));
 let spans3;
 if (flag('solo-all')) {

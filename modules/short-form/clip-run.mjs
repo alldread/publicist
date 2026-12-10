@@ -4,7 +4,7 @@ import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { PLUGIN_ROOT, cacheDir, tool, pythonBin, wantsHelp, clientSlug, loadProject, projectGet } from '../../lib/env.mjs';
-import { durationProblem, CLIP_AIM, CLIP_CEILING } from '../../scripts/clip-rules.mjs';
+import { durationProblem, CLIP_AIM, CLIP_CEILING } from '../../scripts/caption-lint.mjs';
 
 const SELF = path.dirname(fileURLToPath(import.meta.url));
 const SCRIPTS = path.join(PLUGIN_ROOT, 'scripts');
@@ -187,19 +187,19 @@ const PY = VENV_PY;
 const editFile = path.join(outDir, `${slug}.edit.json`), baseFile = path.join(outDir, `${slug}.base.mp4`);
 let layer = null;
 const CUTOUT = path.join(SELF, '..', 'cutout');
-if (cuesInfo.some((c) => c.render && c.kind === 'proof') && !fs.existsSync(path.join(CUTOUT, 'layer-check.py'))) log('layer check skipped: modules/cutout is not installed');
+if (cuesInfo.some((c) => c.render && c.kind === 'proof') && !fs.existsSync(path.join(CUTOUT, 'cutout.py'))) log('layer check skipped: modules/cutout is not installed');
 else if (cuesInfo.some((c) => c.render && c.kind === 'proof')) {
-  const lr = spawnSync(PY, [path.join(CUTOUT, 'layer-check.py'), clip, editFile], { encoding: 'utf8' });
+  const lr = spawnSync(PY, [path.join(CUTOUT, 'cutout.py'), 'layers', clip, editFile], { encoding: 'utf8' });
   layer = { ok: lr.status === 0, report: String(lr.stdout || '').trim() };
   log(`layer check: ${layer.ok ? 'the speaker is on top of every card' : 'FAILED, ship the plain version'}\n${layer.report}`);
   const shown = cuesInfo.filter((c) => c.render && c.kind === 'proof').map((c) => String(+((c.t0 + c.t1) / 2).toFixed(2)));
-  try { sh(PY, [path.join(CUTOUT, 'matte-proof.py'), baseFile, baseFile.replace(/\.mp4$/, '.alpha.mp4'), path.join(outDir, `${slug}-matte-proof.png`), ...shown]); } catch { }
-  if (fs.existsSync(path.join(SELF, 'card-mock.py'))) { try { sh(PY, [path.join(SELF, 'card-mock.py'), editFile, '--out-dir', outDir]); } catch { } }
+  try { sh(PY, [path.join(CUTOUT, 'cutout.py'), 'proof', baseFile, baseFile.replace(/\.mp4$/, '.alpha.mp4'), path.join(outDir, `${slug}-matte-proof.png`), ...shown]); } catch { }
+  if (fs.existsSync(path.join(SELF, 'tools.py'))) { try { sh(PY, [path.join(SELF, 'tools.py'), 'card-mock', editFile, '--out-dir', outDir]); } catch { } }
 }
 let slideOnly = [];
 try {
   const trackFile = baseFile.replace(/\.mp4$/, '.track.json');
-  if (!fs.existsSync(trackFile)) sh(PY, [path.join(SELF, 'pointing.py'), '--video', baseFile, '--out', trackFile]);
+  if (!fs.existsSync(trackFile)) sh(PY, [path.join(SELF, 'tools.py'), 'pointing', '--video', baseFile, '--out', trackFile]);
   const tr = JSON.parse(fs.readFileSync(trackFile, 'utf8'));
   let start = null;
   for (const f of [...tr.frames, { t: duration + 1, face: [0, 0, 1, 1] }]) {

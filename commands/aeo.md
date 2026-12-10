@@ -7,7 +7,7 @@ argument-hint: "<client slug> [check|full|report|questions|setup] [test]"
 
 Measure whether the answer engines recommend the client when a buyer asks one of the
 client's target questions, and say what to make next to close the gaps. AEO means answer
-engine optimization. The method is in `$PLUGIN/modules/aeo/rules/aeo-method.md`; read it
+engine optimization. The method is in `$PLUGIN/modules/aeo/rules.md`; read it
 once per session before you advise on content.
 
 Arguments: `$ARGUMENTS`

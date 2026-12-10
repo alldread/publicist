@@ -27,7 +27,7 @@ Every rewrite goes through two locks before you see it.
   paragraph the checker could not judge (Claude down, a timeout) is reported as "not checked", never as passed.
 
 The report (`<file>.check.json`) lists every paragraph: rewritten, fixed in round N, or kept as written, with the
-reasons. The method behind all of this is in `modules/voice/rules/method.md`.
+reasons. The method behind all of this is in `modules/voice/rules.md`.
 
 ## What it needs
 
@@ -45,10 +45,10 @@ folder. Cost: your Claude plan.
   - 300,000+ words (30 hours and up): the best results. The model this was built from used about 38 hours.
 - **A GPU with 24 GB of video memory** (an RTX 3090 or 4090 class card), on this computer or a Windows or Linux box
   you reach over ssh (`GPU_HOST`, `GPU_HOST_OS`, `GPU_WORKDIR` in the env file; see `lib/gpu.mjs`).
-- **Python on the box.** `train.mjs setup` builds the environment there (`modules/voice/gpu/requirements-gpu.txt`:
+- **Python on the box.** `train.mjs setup` builds the environment there (`modules/voice/gpu/setup.sh` or `setup.ps1`:
   torch, Unsloth, TRL, PEFT, about 10 GB of downloads including the base model).
 - **For the voice print** (optional, to sort their voice from others): Python on this computer with
-  `modules/voice/requirements.txt` (SpeechBrain, CPU is fine; the speaker model is about 80 MB, downloaded once).
+  `scripts/requirements.txt` (SpeechBrain, CPU is fine; the speaker model is about 80 MB, downloaded once).
 
 **Costs**
 
@@ -101,7 +101,7 @@ node "$PLUGIN/modules/voice/train.mjs" stop --client <slug>     # frees the card
 **Serving, in general.** The writer only needs a URL in `VOICE_MODEL_URL`. Anything that answers there works:
 
 - `train.mjs serve` (llama.cpp's `llama-server` with the adapter when `VOICE_LLAMA_SERVER` and `VOICE_BASE_GGUF` are
-  set on the box, else `serve-hf.py` straight from the adapter). Both answer `GET /health` and `POST /completion`.
+  set on the box, else `train.py serve` straight from the adapter). Both answer `GET /health` and `POST /completion`.
 - Any OpenAI style server (vLLM, LM Studio, Ollama's OpenAI endpoint) with the adapter merged in: set
   `VOICE_MODEL_API=chat` and `VOICE_MODEL_NAME`. It must apply the same chat template the model was trained with.
 - A model on another machine is fine as long as this computer can reach the URL (an ssh tunnel is what `serve`

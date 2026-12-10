@@ -1,11 +1,9 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
 import path from 'node:path';
-import { jobDir, readJob, readJSON, writeJSON } from './lib/job.mjs';
-import { progress, note, main, projectId } from './lib/progress.mjs';
-import { buildOverlayPrompt, checkOverlays } from './lib/overlay-rules.mjs';
-import { claude as ask } from '../research/lib/claude.mjs';
-import { loadSettings } from './lib/settings.mjs';
+import { jobDir, readJob, readJSON, writeJSON, progress, note, main, projectId, loadSettings } from './lib/core.mjs';
+import { buildOverlayPrompt, checkOverlays } from './lib/edit.mjs';
+import { claude as ask } from '../research/lib.mjs';
 
 const id = await projectId();
 const force = process.argv.includes('--force');

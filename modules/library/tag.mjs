@@ -2,13 +2,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { cacheDir, getKey, loadProject, projectGet, wantsHelp } from '../../lib/env.mjs';
-import { claudeText } from '../voice/model.mjs';
+import { cacheDir, getKey, loadProject, projectGet, wantsHelp, readJson } from '../../lib/env.mjs';
+import { claudeText } from '../voice/lib.mjs';
 import { context, loadInventory, readyItems, toTagtxt, validateTag, mmss, toSec, itemsOf } from './footage.mjs';
 import { parseCaptions } from './transcribe.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const readJson = (p, d = null) => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return d; } };
 
 export function speakerRuns(speaker) {
   const runs = [];
@@ -21,7 +20,7 @@ export function speakerRuns(speaker) {
 }
 
 export function briefFor(ctx, houseRules = []) {
-  const raw = fs.readFileSync(path.join(HERE, 'rules', 'tagging-brief.md'), 'utf8');
+  const raw = fs.readFileSync(path.join(HERE, 'rules.md'), 'utf8');
   return raw
     .replaceAll('{{persona}}', ctx.persona)
     .replaceAll('{{take_seconds}}', String(ctx.takeSeconds))

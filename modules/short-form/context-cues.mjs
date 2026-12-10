@@ -88,7 +88,7 @@ if (typeof trackArg === 'string' && fs.existsSync(trackArg)) track = JSON.parse(
 else if (!has('no-track') && base && fs.existsSync(base)) {
   const tf = base.replace(/\.mp4$/i, '') + '.track.json';
   try {
-    const args = [path.join(SELF, 'pointing.py'), '--video', base, '--out', tf];
+    const args = [path.join(SELF, 'tools.py'), 'pointing', '--video', base, '--out', tf];
     if (flag('debug')) args.push('--debug', String(flag('debug')));
     execFileSync(VENV_PY, args, { stdio: ['ignore', 'ignore', 'inherit'] });
     track = JSON.parse(fs.readFileSync(tf, 'utf8'));
@@ -258,7 +258,7 @@ if (wantsBehind) {
     catch (e) { fs.rmSync(alpha, { force: true }); log(`cutout module matte failed (${String(e.message).split('\n')[0].slice(0, 100)}); trying MediaPipe here`); }
   }
   if (!fs.existsSync(alpha)) {
-    try { execFileSync(VENV_PY, [path.join(SELF, 'pointing.py'), '--video', base, '--matte', alpha], { stdio: ['ignore', 'ignore', 'inherit'] }); log(`matte: MediaPipe selfie segmenter -> ${path.basename(alpha)}`); }
+    try { execFileSync(VENV_PY, [path.join(SELF, 'tools.py'), 'pointing', '--video', base, '--matte', alpha], { stdio: ['ignore', 'ignore', 'inherit'] }); log(`matte: MediaPipe selfie segmenter -> ${path.basename(alpha)}`); }
     catch (e) { log(`matte failed (${String(e.message).split('\n')[0].slice(0, 100)}); the picture stays in front of the speaker`); }
   }
   if (fs.existsSync(alpha)) {
@@ -279,7 +279,7 @@ const trackFile = typeof trackArg === 'string' && fs.existsSync(trackArg) ? trac
 if (track && base && fs.existsSync(base) && !has('no-camera')) {
   const alpha = base.replace(/\.mp4$/i, '') + '.alpha.mp4';
   try {
-    execFileSync(VENV_PY, [path.join(SELF, 'camera-track.py'), '--video', base, '--track', trackFile, ...(fs.existsSync(alpha) ? ['--alpha', alpha] : [])], { stdio: ['ignore', 'ignore', 'inherit'], timeout: 10 * 60000 });
+    execFileSync(VENV_PY, [path.join(SELF, 'tools.py'), 'camera-track', '--video', base, '--track', trackFile, ...(fs.existsSync(alpha) ? ['--alpha', alpha] : [])], { stdio: ['ignore', 'ignore', 'inherit'], timeout: 10 * 60000 });
     track = JSON.parse(fs.readFileSync(trackFile, 'utf8'));
     const cam = track.camera;
     if (cam) log(`camera: ${Math.round(cam.okFrac * 100)}% good frames, moved up to ${cam.maxMove}px${cam.reliable ? '' : ' (NOT reliable: cards sit still on the screen instead of the room)'}`);

@@ -3,9 +3,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
-import { PLUGIN_ROOT, cacheDir, clientSlug, loadProject, projectGet, tool, wantsHelp } from '../../lib/env.mjs';
-import { durationProblem, scorecardProblem } from '../../scripts/clip-rules.mjs';
-import { loopStore } from './loop-store.mjs';
+import { PLUGIN_ROOT, cacheDir, clientSlug, loadProject, projectGet, tool, wantsHelp, readJson } from '../../lib/env.mjs';
+import { durationProblem, scorecardProblem } from '../../scripts/caption-lint.mjs';
+import { loopStore } from './lib.mjs';
 
 export const MIN_VIEWS = 150;
 export const MIN_AGE_H = 48;
@@ -540,7 +540,6 @@ if (IS_MAIN) {
   }
   const DRY = flags.dryRun;
   const log = (...a) => console.log('[clip-lab]', ...a);
-  const readJson = (p) => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return null; } };
   const cmd = args[0];
 
   if (cmd === 'trim') {
@@ -694,7 +693,7 @@ if (IS_MAIN) {
   catch (e) { console.error(`[clip-lab] ${cmd} failed: ${e.message || e}`); process.exit(1); }
 }
 
-export function recipeLines(clip, { slug, plugin = '$PLUGIN' }) {
+function recipeLines(clip, { slug, plugin = '$PLUGIN' }) {
   const out = [`# ${clip.creative_id} · ${clip.kind || '?'} · ${clip.duration}s · hook: ${clip.hook || ''}`];
   const srcFlag = clip.timeline === 'vimeo' ? `--video ${clip.source_id}` : clip.timeline === 'riverside' ? `--recording ${clip.source_id}` : clip.source_id ? `--src ${JSON.stringify(clip.source_id)}` : null;
   const w = clip.windows || [];

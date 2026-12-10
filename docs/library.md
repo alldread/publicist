@@ -32,7 +32,7 @@ Nothing is copied or moved. The footage stays where it is, on any drive; the cat
 - The Claude command line tool signed in (for tagging).
 - A transcription engine: `OPENAI_API_KEY` (about $0.36 an hour of audio), `GROQ_API_KEY` (about $0.04 an hour),
   or whisper.cpp installed locally (`WHISPER_CPP_MODEL`, free, slower). Transcripts beside the files cost nothing.
-- Optional: Python with `modules/voice/requirements.txt` for the voice check.
+- Optional: Python with `scripts/requirements.txt` for the voice check.
 - No graphics card needed.
 
 **Cost example:** 100 hours of footage is about $36 to transcribe with OpenAI, about $4 with Groq, and the tagging

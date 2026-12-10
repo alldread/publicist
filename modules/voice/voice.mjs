@@ -3,14 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadProject, wantsHelp } from '../../lib/env.mjs';
-import {
-  parseScript, paragraphParts, requiredPhrases, phrasesPresent, rebuildParagraph, relocateCues,
-  factLock, restoreNumberForms, houseRules, houseOptions,
-} from './lib.mjs';
-import { writer, settings, health } from './model.mjs';
+import { parseScript, paragraphParts, requiredPhrases, phrasesPresent, rebuildParagraph, relocateCues, factLock, restoreNumberForms, houseRules, houseOptions, writer, settings, health, wc } from './lib.mjs';
 import { judge, repair, corpusFor, makeLookup, brandHouseRules, claudeJSON } from './check.mjs';
-
-const wc = (s) => String(s).split(/\s+/).filter(Boolean).length;
 
 export async function revoiceMarkdown(md, { generate, tries = 3, log = () => {}, house = {} }) {
   const blocks = parseScript(md);

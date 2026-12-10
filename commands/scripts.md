@@ -23,7 +23,7 @@ Arguments: `$ARGUMENTS`
 ## Paths and tools
 
 - `PLUGIN` = `${CLAUDE_PLUGIN_ROOT}`. The scripts are in `$PLUGIN/modules/scripts-writer`, the
-  method in `$PLUGIN/modules/scripts-writer/rules/` (`script-format.md`, `script-qc.md`).
+  method in `$PLUGIN/modules/scripts-writer/rules.md` (the script format, then script QC).
 - `PROJECT` = the client's project folder (`brand.yaml` and the voice file).
 - `SCRIPTS` = `PROJECT/<paths.scripts>` (default `scripts/`): one folder per date
   (`SCRIPTS/YYYY-MM-DD/YouTube - YYYY-MM-DD - <Short Title>.md`), the topic ledger
@@ -39,7 +39,7 @@ Arguments: `$ARGUMENTS`
    `PROJECT/<paths.output>/<date>/`; the ideas bank
    (`node "$PLUGIN/modules/ideas/ideas-state.mjs" export-bank --client <slug> --json`, when the
    ideas module is installed); the brand's voice file (`voice.file`) and frameworks file
-   (`scripts.frameworks_file`, if set); `rules/script-qc.md`; `rules/script-format.md`
+   (`scripts.frameworks_file`, if set); the QC and format parts of `rules.md`
    (the format and the angle table); and `SCRIPTS/topic-ledger.md` (every script ever written:
    query, angle, key beats).
 
@@ -51,7 +51,7 @@ Arguments: `$ARGUMENTS`
 4. **Plan the batch, then write.** First the plan: one line per script with its angle (no two
    share one) and its EXCLUSIVE claim on stories, numbers and framework beats. The canonical
    intro (`scripts.canonical_intro`) is the only passage allowed to repeat. Then write each
-   script in the format of `rules/script-format.md`, exactly: the `> Target query:` and
+   script in the format of `rules.md` (the script format part), exactly: the `> Target query:` and
    `> Google Doc:` lines in the top block, the full read, `## SKELETON (riff this)`, the
    description block with the brand's link lines (`scripts.description_links`, `{slug}` = the
    short title lowercased with spaces turned into single hyphens), editor notes, status.
@@ -64,7 +64,7 @@ Arguments: `$ARGUMENTS`
    When the brand sets `scripts.revoice_command`, run each draft through it:
    the command with `{in}` replaced by the draft file and `{out}` by the output file.
 
-5. **QC until clean.** Run the QC method (`rules/script-qc.md`, all five passes plus the voice
+5. **QC until clean.** Run the QC method (the script QC part of `rules.md`, all five passes plus the voice
    pass) on every draft and apply the fixes. Then:
    - `node "$PLUGIN/modules/scripts-writer/scripts-upload.mjs" length --date <date> --client <slug>`
      until nothing is THIN or LONG (a count near zero means the SKELETON heading is missing);

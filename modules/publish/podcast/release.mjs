@@ -3,9 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { PLUGIN_ROOT, loadProject, projectGet, clientSlug, cacheDir, tool, wantsHelp } from '../../../lib/env.mjs';
-import { makeClock, defaultZone, ymdShift } from '../../../lib/clock.mjs';
-import { jsonStore } from '../../../lib/store.mjs';
+import { PLUGIN_ROOT, loadProject, projectGet, clientSlug, cacheDir, tool, wantsHelp, makeClock, defaultZone, ymdShift, jsonStore, readJson } from '../../../lib/env.mjs';
 import { notify } from '../../../lib/notify.mjs';
 import { requireApproval, itemsOf } from '../approval.mjs';
 
@@ -80,7 +78,6 @@ const CAPTIVATE = path.join(SELF, 'captivate.mjs');
 const YOUTUBE = path.join(SELF, '..', 'youtube.mjs');
 const LATEST = path.join(SELF, 'latest.mjs');
 const pretty = ymd => new Date(`${ymd}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
-const readJson = (p, d = null) => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return d; } };
 
 function queueStore(slug) { return jsonStore('podcast-release', { slug }); }
 function load(slug) { return queueStore(slug).read({ paused: false, items: [] }); }

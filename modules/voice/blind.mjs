@@ -2,11 +2,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadProject, projectGet, wantsHelp } from '../../lib/env.mjs';
+import { loadProject, projectGet, wantsHelp, readJson } from '../../lib/env.mjs';
 import { dirs, sentences } from './corpus.mjs';
-import { writer } from './model.mjs';
-
-const readJSON = (f, d = null) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
+import { writer } from './lib.mjs';
 const readJSONL = (f) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8').split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l)) : []);
 const words = (t) => String(t).match(/[A-Za-z0-9$%']+/g) || [];
 
@@ -59,7 +57,7 @@ async function main() {
   const B = path.join(D.root, 'blind');
   fs.mkdirSync(B, { recursive: true });
   const rows = readJSONL(D.passages);
-  const pair = (pid) => readJSON(path.join(D.raw, `${pid}.json`));
+  const pair = (pid) => readJson(path.join(D.raw, `${pid}.json`));
 
   if (cmd === 'select') {
     const i = argv.indexOf('--n');
@@ -71,12 +69,12 @@ async function main() {
     console.log(`${pick.length} items -> ${B}/items.json`);
     return;
   }
-  const items = readJSON(path.join(B, 'items.json'), []);
+  const items = readJson(path.join(B, 'items.json'), []);
   if (!items.length) throw new Error('run blind.mjs select first');
   if (cmd === 'gen') {
     for (const kind of ['model', 'claude']) {
       const f = path.join(B, `${kind}.json`);
-      const done = readJSON(f, {});
+      const done = readJson(f, {});
       const w = await writer(project, { force: kind, log: (m) => console.error(m) });
       for (const it of items) {
         if (done[it.id]) continue;
@@ -88,7 +86,7 @@ async function main() {
     console.log('done. Next: blind.mjs quiz and blind.mjs metrics');
     return;
   }
-  const model = readJSON(path.join(B, 'model.json'), {}), claude = readJSON(path.join(B, 'claude.json'), {});
+  const model = readJson(path.join(B, 'model.json'), {}), claude = readJson(path.join(B, 'claude.json'), {});
   if (cmd === 'quiz') {
     const persona = projectGet(project, 'voice.writing_model.persona', projectGet(project, 'name', 'the speaker'));
     let quiz = `# Which one is really ${persona}?\n\nEach item has three versions of the same few points. One is word for word what ${persona} said. Pick the one you think is real, and note the one that sounds least like them.\n`;

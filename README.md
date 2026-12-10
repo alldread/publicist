@@ -209,7 +209,7 @@ times their creator's usual views, works out what made each one travel, and matc
 to something your client has actually said on camera. It borrows the shape, never the
 words. It needs real view counts, so it does more when a research tool for Instagram or
 TikTok is connected to Claude Code, and says so in the brief when it could not get them.
-The method is in `rules/outlier-remix.md`.
+The method is in `rules.md` (Outlier Remix).
 
 ## How updates arrive
 
@@ -230,7 +230,7 @@ packages by itself, which takes under a minute.
 | Folder | What it holds |
 |---|---|
 | `commands/` | The two commands: `/social-week` and `/social-setup`. |
-| `rules/` | The method, in plain language: how clips are cut, how captions are written, how designed posts are made, how the week is framed, how clips start from posts that are already winning, how posts go out. Read these to understand why it does what it does. Change them to change the method for every client. |
+| `rules.md` | The method, in plain language: how clips are cut, how captions are written, how designed posts are made, how the week is framed, how clips start from posts that are already winning, how posts go out. Read it to understand why it does what it does. Change it to change the method for every client. |
 | `scripts/` | The tools the commands call. Each one explains itself with `--help`. |
 | `templates/` | The starting page for designed posts. |
 | `projects/example/` | A fully filled in sample client (invented). |

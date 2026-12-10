@@ -2,10 +2,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { jobDir, footageDir, workDir, readJob, readJSON, writeJSON, SCRIPTS, MODULE } from './lib/job.mjs';
-import { progress, phase, note, main, projectId } from './lib/progress.mjs';
-import { media, mkdirs, rmPaths } from './lib/media.mjs';
-import { findOffset, pcm16 } from './lib/sync.mjs';
+import { jobDir, footageDir, workDir, readJob, readJSON, writeJSON, SCRIPTS, MODULE, progress, phase, note, main, projectId, media, mkdirs, rmPaths } from './lib/core.mjs';
+import { findOffset, pcm16 } from './lib/edit.mjs';
 import { getKey, pythonBin } from '../../lib/env.mjs';
 import { hasGpuHost, gpuSsh, gpuOs, gpuWorkdir, gpuPython, gpuCopyTo, gpuCopyFrom } from '../../lib/gpu.mjs';
 import { withGpu } from './lib/gpu-lock.mjs';

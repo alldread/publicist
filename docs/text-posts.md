@@ -23,7 +23,7 @@ anyone reviews it, and books only what the owner approved on the review page.
 LinkedIn: `li-text` (a long story), `li-image` (one tall picture), `li-doc` (a 7 to 10 page deck),
 `li-video` (wide, three minutes or more). X: `x-text`, `x-story` (one long post, needs Premium),
 `x-thread` (a chain), `x-image`, `x-video`, `x-link`, `x-quote`. Threads: `th-text`, `th-image`,
-`th-thread`. What each is for, and how often, is in `modules/text-posts/rules/text-posts.md`.
+`th-thread`. What each is for, and how often, is in `modules/text-posts/rules.md`.
 
 ## What it needs
 

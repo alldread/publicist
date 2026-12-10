@@ -44,6 +44,6 @@ pallet, a till receipt, a slow Tuesday in February.
 
 ## Captions
 
-Captions follow the rules in `rules/captions.md`. In this voice that means: something Alex
+Captions follow the rules in `rules.md` (Captions). In this voice that means: something Alex
 would type on a phone in under a minute. No recap of the video. No lesson unless the shape
 allows it.

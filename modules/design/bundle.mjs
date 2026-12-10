@@ -4,7 +4,7 @@ import { join, resolve, basename } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { wantsHelp } from '../../lib/env.mjs';
-import { parseLines, KIND_OF, GATE_KIND } from './words.mjs';
+import { parseLines, KIND_OF, GATE_KIND } from './lib.mjs';
 import { loadBatch } from './build.mjs';
 
 const arg = (name, def) => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : def; };
