@@ -8,8 +8,7 @@
 
 Built by Ryan Frasier ([@alldread](https://github.com/alldread))
 
-<!-- Hero: a 45 second demo GIF from the media branch goes here.
-![Publicist demo](https://raw.githubusercontent.com/alldread/publicist/media/hero.gif) -->
+![Publicist demo: one command makes the week, you approve or reject each piece on the review page, and only the approved posts get scheduled](https://raw.githubusercontent.com/alldread/publicist/media/hero.gif)
 
 Publicist is a Claude Code plugin that runs a person's social media from their own footage and their own words:
 research, short and long form editing, thumbnails, designed posts, text posts, SEO, funnels and scheduling. You
