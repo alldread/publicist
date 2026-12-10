@@ -1,36 +1,4 @@
 #!/usr/bin/env node
-/**
- * tiktok-metrics.mjs: the brand's own TikTok numbers for the clip loop. READ ONLY.
- *
- * How it reads: a Chromium profile that stays signed into the brand's TikTok Studio (you sign in once with
- * `login`). It opens the Content list and each due video's Analytics page and LISTENS to the responses the page
- * itself asks for. It never posts, edits, follows or clicks anything, and never sends a request of its own.
- *
- *   tiktok-metrics.mjs login  --client <slug>          open a window; sign into the brand's TikTok once (clears a stop too)
- *   tiktok-metrics.mjs catalog --client <slug> [--full] [--scrolls N]
- *                                                       the video list and counts (views, likes, comments, shares, saves)
- *   tiktok-metrics.mjs refresh --client <slug> [--limit 40] [--recent N] [--hot]
- *                                                       the retention curve for every DUE video (a latest row + a snapshot)
- *   tiktok-metrics.mjs match --client <slug>            pin each video to the clip it came from (caption + post time)
- *   tiktok-metrics.mjs match --set <creative_id> <tiktok_id|permalink> --client <slug>
- *   tiktok-metrics.mjs status --client <slug>           what is stored, what is due, whether TikTok has us stopped
- *   tiktok-metrics.mjs all --client <slug>              = catalog refresh match
- *
- * Flags: --dry-run (reads happen, nothing is written or sent) · --headed (show the window) ·
- *        --account lab (the optional second account set in loops.clip_loop.lab_handle).
- *
- * Schedule: a video is read again 1 day later through age 3 days, every 3 days through 14, every 7 through 30,
- * then frozen. Older than 10 days and views moved under 0.5%: frozen early. Up to 40 a run, one at a time,
- * 8 to 16 seconds apart.
- *
- * Stop rules: a login page, a captcha, a missing session or a 401/403 stops the run at once, leaves that video
- * untouched, tells the owner ONCE (lib/notify.mjs), and every later run exits without opening a browser until
- * `login` clears it. A 429 cools off for 48 hours on its own.
- *
- * The browser profile: TIKTOK_BROWSER_PROFILE (a folder) if set, else <cache>/<brand>/tiktok/profile.
- * The handle: loops.clip_loop.tiktok_handle in brand.yaml (plain text, for example "@alexsample.example").
- * Exit codes: 0 ok · 1 error · 2 config missing (no login yet, no handle set) · 3 partial · 4 stopped (login needed).
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -40,24 +8,21 @@ import { notify } from '../../lib/notify.mjs';
 import { loopStore } from './loop-store.mjs';
 
 const STUDIO = 'https://www.tiktok.com/tiktokstudio';
-const BATCH = 40;                    // due videos per run
-const THROTTLE_MS = 8000;            // pause between videos, plus up to JITTER_MS
+const BATCH = 40;
+const THROTTLE_MS = 8000;
 const JITTER_MS = 8000;
 const SCROLLS_NIGHTLY = 20;
 const SCROLLS_FULL = 40;
-const BACKFILL_MAX_AGE_DAYS = 180;   // a video first seen older than this keeps its counts but never gets a curve read
+const BACKFILL_MAX_AGE_DAYS = 180;
 const WATCHDOG_MIN = 25;
-const MATCH_WINDOW_H = 12;           // a video must be posted this close to its booked slot
-const TIME_ONLY_MIN = 45;            // with no caption match, a lone video this close to the slot still counts
+const MATCH_WINDOW_H = 12;
+const TIME_ONLY_MIN = 45;
 const MATCH_LOOKBACK_DAYS = 45;
 const RATE_LIMIT_COOL_H = 48;
 const LOGIN_WAIT_MIN = 20;
-const HOT_MIN_GAP_H = 6;             // --hot: an open lineage's video is read again once its last read is this old
+const HOT_MIN_GAP_H = 6;
 const HOT_MAX = 12;
 
-// --- pure helpers (exported for the tests) ----------------------------------------------------------------------
-
-/** How soon a video is read again, by age in days. */
 export function tier(ageDays) {
   if (ageDays <= 3) return { days: 1, freeze: false };
   if (ageDays <= 14) return { days: 3, freeze: false };
@@ -65,13 +30,11 @@ export function tier(ageDays) {
   return { days: 365, freeze: true };
 }
 
-/** TikTok's retention list -> [{second, retained_fraction}] (a fraction, not a percent). */
 export function parseRetention(insight) {
   const list = insight?.video_retention_rate_realtime?.value?.list || [];
   return list.map((p) => ({ second: Math.round(Number(p.timestamp) / 1000), retained_fraction: Number(p.value) }));
 }
 
-/** The headline numbers that ride along with the curve. */
 export function summarize(insight) {
   const num = (k) => { const v = insight?.[k]?.value?.value; return v === undefined || v === null || Number.isNaN(Number(v)) ? null : Number(v); };
   const tsRaw = insight?.video_traffic_source_percent_realtime?.value;
@@ -84,7 +47,6 @@ export function summarize(insight) {
   };
 }
 
-/** One list item from TikTok Studio -> our row shape. */
 export function catalogRow(it, username) {
   const n = (v) => (v === undefined || v === null ? null : Number(v));
   return {
@@ -96,16 +58,10 @@ export function catalogRow(it, username) {
 }
 
 export const normCaption = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9\s]/g, '').replace(/\s+/g, ' ').trim();
-/** The caption's opening block (before the first blank line), normalized, first 60 characters. */
 export function captionHead(s) {
   return normCaption(String(s || '').split(/\n\s*\n/)[0]).slice(0, 60);
 }
 
-/**
- * Which TikTok video is this booked clip? `reg` = {creative_id, caption, scheduled_at}, `videos` = unmatched
- * [{tiktok_id, caption, create_time}]. Caption opening inside a 12 hour window first; with no caption hit, a
- * lone video inside 45 minutes of the slot.
- */
 export function pickMatch(reg, videos) {
   const anchor = Date.parse(reg.scheduled_at || '');
   if (!Number.isFinite(anchor)) return { video: null, why: 'no scheduled time on the booking' };
@@ -125,22 +81,16 @@ export function pickMatch(reg, videos) {
   return { video: null, why: near.length ? `no caption match among ${near.length} videos inside ${MATCH_WINDOW_H} h` : `nothing posted inside ${MATCH_WINDOW_H} h of the slot` };
 }
 
-/** --hot: the open lineages' videos worth a fresh read now, newest first. A frozen video never comes back. */
 export function hotDue(rows, now = Date.now(), gapH = HOT_MIN_GAP_H, max = HOT_MAX) {
   return rows.filter((r) => r.refresh_state !== 'frozen' && (!r.fetched_at || now - Date.parse(r.fetched_at) >= gapH * 3600000))
     .sort((a, b) => String(b.create_time || '').localeCompare(String(a.create_time || ''))).slice(0, max);
 }
 
-/** The videos due for a curve read now, oldest due first. */
 export function dueRows(rows, now = Date.now(), limit = BATCH) {
   return rows.filter((r) => r.refresh_state === 'active' && r.next_refresh_at && Date.parse(r.next_refresh_at) <= now)
     .sort((a, b) => String(a.next_refresh_at).localeCompare(String(b.next_refresh_at)) || String(b.create_time || '').localeCompare(String(a.create_time || ''))).slice(0, limit);
 }
 
-/**
- * The optional second account (format tests run there), or null until BOTH its handle (loops.clip_loop.lab_handle)
- * and its Buffer channel (channels.tiktok_lab.buffer_channel_env) are set.
- */
 export function labAccount(project) {
   const handle = String(projectGet(project, 'loops.clip_loop.lab_handle', '') || '').replace(/^@/, '').toLowerCase();
   let channel = '';
@@ -148,10 +98,8 @@ export function labAccount(project) {
   return channel && handle ? { channel, handle, bufferName: 'tiktok_lab' } : null;
 }
 
-/** Is this video on the lab account? The handle sits in the permalink the catalog wrote. */
 export const onLab = (permalink, handle) => Boolean(handle) && String(permalink || '').toLowerCase().includes(`@${String(handle).toLowerCase()}/video/`);
 
-/** Two health numbers: the share of posts under 10 views (is the account shown at all) and the 90th percentile of views. */
 export function health(rows, { now = Date.now(), minH = 48, days = 30 } = {}) {
   const views = rows.filter((r) => r.create_time && r.views != null)
     .filter((r) => { const age = now - Date.parse(r.create_time); return age >= minH * 3600000 && age <= days * 86400000; })
@@ -160,14 +108,11 @@ export function health(rows, { now = Date.now(), minH = 48, days = 30 } = {}) {
   return { n: views.length, under10: views.filter((v) => v < 10).length / views.length, p90: views[Math.min(views.length - 1, Math.ceil(views.length * 0.9) - 1)] };
 }
 
-/** A TikTok id out of an id or a permalink. */
 export function tiktokIdFrom(ref) {
   const s = String(ref || '');
   const m = /\/video\/(\d{6,})/.exec(s) || /^(\d{6,})$/.exec(s);
   return m ? m[1] : null;
 }
-
-// --- everything below runs only when this file is executed -----------------------------------------------------
 
 const IS_MAIN = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 const USAGE = `usage: tiktok-metrics.mjs <login|catalog|refresh|match|status|all>... --client <slug> [--dry-run] [--headed] [--account lab]
@@ -282,7 +227,6 @@ async function main({ project, slug, flags, cmds }) {
     return m ? m[1] : null;
   }).catch(() => null);
 
-  /** Buffer post ids booked on the lab channel since `fromMs`. null = Buffer could not be read. */
   function labBufferIds(fromMs) {
     if (!lab) return new Set();
     const org = getKey('BUFFER_ORG_ID');
@@ -532,7 +476,6 @@ async function main({ project, slug, flags, cmds }) {
   }
   await closeContext();
   clearTimeout(watchdog);
-  // the second account rides along: the same commands on it after the main one; its own stop never fails the main run
   const labPass = list.filter((c) => ALL.includes(c));
   if (!LAB && lab && labPass.length && !flags.set) {
     const a = process.argv.slice(2).filter((x) => x !== 'login' && x !== 'status');

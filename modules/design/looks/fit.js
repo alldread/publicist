@@ -1,13 +1,6 @@
-// fit.js: size the type to the space, once, before anything is rendered or checked.
-// Lines are broken by hand (" / " in the words), so the browser never wraps a headline. This shrinks a
-// headline until its widest line fits and the whole stack fits the canvas, never below the floors in
-// data-floor-* on <body> (the brand's design.floors). Anything that still does not fit is left too big
-// on purpose: ig-render.mjs then fails it as text outside the canvas, and the fix is fewer words.
 (() => {
   const px = (el, prop) => parseFloat(getComputedStyle(el).getPropertyValue(prop)) || 0;
   const floors = () => ({ hook: 56, text: Number(document.body.dataset.floorText || 28), body: Number(document.body.dataset.floorBody || 38), reel: Number(document.body.dataset.floorReel || 48) });
-  // measured on the direct children's boxes (not scrollHeight): an inline payoff's glyph box may poke
-  // a few pixels past its line, and centred or end aligned content overflows at the top as well
   const over = (box) => {
     const r = box.getBoundingClientRect(), kids = [...box.children].map((k) => k.getBoundingClientRect()).filter((k) => k.height);
     return kids.some((k) => k.top < r.top - 1 || k.bottom > r.bottom + 1);

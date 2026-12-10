@@ -1,34 +1,24 @@
-/**
- * articles-lib.mjs: pure parsing, selection, checks and rendering for the articles engine.
- * No filesystem, network, clock or model calls. Tests: node --test modules/search/tests/*.test.mjs
- * URL destinations, slugs, YAML syntax and HTML attributes are identifiers, not article prose.
- *
- * Everything that belongs to one brand (the author's name, the site's paths, the credit line, words a
- * title may never carry, punctuation taste) lives in one SITE object. The engine fills it from brand.yaml
- * with siteFromProject() and useSite(); tests call useSite() with their own values.
- */
 import { extractNumbers, houseRules } from '../voice/lib.mjs';
 
 const DEFAULT_SITE = Object.freeze({
-  author: 'the author',          // brand.yaml name
-  firstName: '',                 // first word of the author's name; the answer block may not name the author
-  brandName: '',                 // brand.yaml brand_name
-  blogPath: '/blog',             // search.blog_path
-  ctaPath: '/contact',           // search.cta_path: every article links here once
-  sourceLine: '*Adapted from the author\'s talks and teaching.*', // search.source_line
+  author: 'the author',
+  firstName: '',
+  brandName: '',
+  blogPath: '/blog',
+  ctaPath: '/contact',
+  sourceLine: '*Adapted from the author\'s talks and teaching.*',
   sourceField: "the author's talks and teaching",
-  topics: {},                    // hub id -> topic label (topic map hubs[].topic)
-  allowNames: [],                // names the fact lock never flags (author, brand, show, search.allow_names)
-  titleNever: [],                // search.title_never: [{ pattern, except_hubs }] words a title or excerpt may not carry
-  bannedPhrases: [],             // brand voice.banned_phrases plus filler words
-  noSearchTalk: true,            // search.style.no_search_talk: never talk about SEO or AEO unless that is the subject
-  stripDashes: true,             // voice.no_dashes
-  unhyphenate: false,            // voice.no_hyphens
-  answerFrom: '2000-01-01',      // articles dated on or after this need an answer block
-  everyday: [],                  // extra sentence starters that are never names
+  topics: {},
+  allowNames: [],
+  titleNever: [],
+  bannedPhrases: [],
+  noSearchTalk: true,
+  stripDashes: true,
+  unhyphenate: false,
+  answerFrom: '2000-01-01',
+  everyday: [],
 });
 let SITE = { ...DEFAULT_SITE };
-/** Set the brand settings every check below reads. Returns the merged settings. */
 export function useSite(cfg = {}) {
   SITE = { ...DEFAULT_SITE, ...cfg };
   if (!cfg.firstName) SITE.firstName = String(SITE.author).split(/\s+/)[0] === 'the' ? '' : String(SITE.author).split(/\s+/)[0];
@@ -37,7 +27,6 @@ export function useSite(cfg = {}) {
   return SITE;
 }
 export const site = () => SITE;
-/** The SITE settings from a loaded project (lib/env.mjs loadProject) and its topic map. */
 export function siteFromProject(project, map = null) {
   const d = project?.data || {}, s = d.search || {}, wm = d.voice?.writing_model || {};
   const author = d.name || 'the author';
@@ -57,19 +46,16 @@ export function siteFromProject(project, map = null) {
 const house = (t) => houseRules(t, { stripDashes: SITE.stripDashes, unhyphenate: SITE.unhyphenate });
 const escRe = (x) => String(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const blogRe = () => escRe(SITE.blogPath.replace(/\/$/, ''));
-/** A dash the brand's punctuation settings forbid in prose. */
 export function hasBannedDash(text) {
   const t = String(text);
   if (SITE.stripDashes && /[—–]|\s-{1,2}\s/.test(t)) return true;
   if (SITE.unhyphenate && /[\p{L}][\-‐‑][\p{L}]/u.test(t)) return true;
   return false;
 }
-/** The brand's banned phrases plus filler words, as regexes. */
 function bannedRes(subjectIsSearch) {
   return [...(SITE.noSearchTalk && !subjectIsSearch ? [/\bAEO\b/i, /answer engine/i, /AI is the new SEO/i] : []), /\bum\b/i, /\byou know,/i,
     ...SITE.bannedPhrases.filter((x) => typeof x === 'string' && x.trim()).map((x) => new RegExp(`(?<![\\w])${escRe(x.trim())}(?![\\w])`, 'i'))];
 }
-/** A line that is the article's credit line (the brand's own, or any "*Adapted from ...*" line). */
 export const isSourceLine = (line) => String(line).trim() === SITE.sourceLine || /^\*Adapted from [^\n]*\*\s*$/.test(String(line).trim());
 export const wordCount = (s) => String(s).trim().split(/\s+/).filter(Boolean).length;
 export const slugify = (s) => String(s).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -136,7 +122,6 @@ export function vttCues(text) {
 export function parseVtt(text) {
   const kept = [];
   for (const c of vttCues(text)) {
-    // Some captions repeat the previous line in the next cue.
     if (kept.at(-1) !== c.text) kept.push(c.text);
   }
   return kept.join(' ');
@@ -164,9 +149,6 @@ export function pickSources(question, coaching, episodes, max = 10) {
     .filter((r) => r.score > 0).sort((a, b) => b.score - a.score || a.order - b.order).slice(0, max).map(({ order, ...r }) => r);
 }
 
-// How much a question is worth writing next: the monthly US searches of its phrases, discounted by how hard
-// they are to rank for. volumes = { "<phrase lowercased>": { v, kd } } from articles-volumes.mjs. An unknown
-// difficulty counts as 20 (middling). Write what people actually search for first.
 export function questionWorth(q, volumes = {}) {
   return (q.phrases || []).reduce((sum, p) => {
     const row = volumes[String(p).toLowerCase()];
@@ -174,14 +156,8 @@ export function questionWorth(q, volumes = {}) {
   }, 0);
 }
 
-// ------------------------------------------------------------------ what the AI assistants quoted
-// The AEO module writes the ai-quoted store: the tracked prompts and, per assistant, whether its answer named
-// the brand. A topic map question whose words match a tracked prompt where an assistant did NOT name the brand
-// gets a modest lift in the pick order: at most AI_QUOTED_BOOST on top of its search worth, scaled by the share
-// of assistants that left the brand out. Hubs still come first.
 export const AI_QUOTED_BOOST = 0.3;
 export const AI_QUOTED_OVERLAP = 0.6;
-/** Tracked prompts where at least one assistant did not name the brand: [{ prompt, share }], share = assistants that left him out / assistants tracked. */
 export function aiQuotedGaps(aiQuoted) {
   return (Array.isArray(aiQuoted?.questions) ? aiQuoted.questions : []).flatMap((x) => {
     if (!x || typeof x.prompt !== 'string' || !x.prompt.trim()) return [];
@@ -190,12 +166,6 @@ export function aiQuotedGaps(aiQuoted) {
     return missing ? [{ prompt: x.prompt.trim(), share: missing / engines.length }] : [];
   });
 }
-/**
- * The word overlap match: the question (its text and search phrases) and the prompt share at least two
- * meaningful words (stems, stop words dropped) and at least AI_QUOTED_OVERLAP (60%) of the prompt's meaningful
- * words, so two generic words such as "buy a business" never match on their own.
- * Returns the best { prompt, shared, overlap, share, boost } or null.
- */
 export function aiQuotedMatch(q, aiQuoted) {
   const mine = stems([q?.q || '', ...(q?.phrases || [])]);
   let best = null;
@@ -212,31 +182,22 @@ export function pickNext(map, n, { existingSlugs = [], volumes = {}, aiQuoted = 
   const titles = existing.map((p) => (typeof p === 'string' ? p.replace(/-/g, ' ') : p.title || '').toLowerCase());
   const eligible = (q) => q.status === 'idea' && !(q.phrases?.length && titles.some((t) => q.phrases.every((p) => t.includes(p.toLowerCase()))));
   const qs = map.hubs.map((h) => h.questions.filter(eligible).map((q) => ({ ...q, hubId: h.id })));
-  // hub pages first: they are the pillars every question page links up to
   const out = qs.flatMap((rows) => rows.filter((q) => q.hub === true));
   const rest = qs.map((rows) => rows.filter((q) => q.hub !== true));
   const rotation = [];
   for (let i = 0; rest.some((r) => r[i]); i++) for (const row of rest) if (row[i]) rotation.push(row[i]);
-  // then the questions people search most (and can be won), highest worth first; questions with no volume
-  // data keep the old hub round robin order after them. Stable, so the same map always picks the same way.
-  // aiQuoted (optional): a question matching a tracked prompt where an assistant did not name the brand has its
-  // worth lifted by up to AI_QUOTED_BOOST; among questions with no volume data the matched ones go first.
   const scored = rotation.map((q, i) => {
     const gap = aiQuoted ? aiQuotedMatch(q, aiQuoted) : null;
     return { q: gap ? { ...q, aiGap: gap.prompt } : q, i, w: questionWorth(q, volumes) * (gap ? gap.boost : 1), gap: gap ? 1 : 0 };
   });
   scored.sort((a, b) => (b.w > 0) - (a.w > 0) || b.w - a.w || b.gap - a.gap || a.i - b.i);
   if (!balance) { out.push(...scored.map((s) => s.q)); return out.slice(0, Math.max(0, n)); }
-  // balance (search.balance_topics in brand.yaml): so the author is never pigeonholed in one topic, a topic's
-  // worth is divided by 1 + the articles it already has (live plus picked this run), so thin topics come up and
-  // no topic takes over; a big search phrase in a full topic can still win.
   const have = {};
   for (const p of existing) if (p && typeof p === 'object' && p.hub) have[p.hub] = (have[p.hub] || 0) + 1;
   for (const q of out) have[q.hubId] = (have[q.hubId] || 0) + 1;
-  const pool = scored.map((x, rank) => ({ ...x, rank })); // rank keeps worth, the AI gap lift and the old order
+  const pool = scored.map((x, rank) => ({ ...x, rank }));
   while (pool.length && out.length < n) {
     const key = (s) => ({ e: s.w / (1 + (have[s.q.hubId] || 0)), c: have[s.q.hubId] || 0, i: s.rank });
-    // better: has search worth, then higher balanced worth, then the thinner topic, then the unbalanced rank
     const better = (a, b) => (a.e > 0) !== (b.e > 0) ? a.e > 0 : a.e !== b.e ? a.e > b.e : a.c !== b.c ? a.c < b.c : a.i < b.i;
     let best = 0;
     for (let k = 1; k < pool.length; k++) if (better(key(pool[k]), key(pool[best]))) best = k;
@@ -251,10 +212,6 @@ export function overlapScore(a, b) {
   return union.size ? [...x].filter((w) => y.has(w)).length / union.size : 0;
 }
 
-// Keep link destinations opaque to punctuation and number checks.
-// Tables (2026-11-18): a GitHub style table row starts with "|"; its rule row ("|---|---:|") is markup, not prose.
-// Each cell reads as its own line, so the fact lock sees every number in every cell and never joins two cells
-// into one name or one amount.
 export const isTableRow = (line) => /^\s*\|/.test(line);
 export const isTableRule = (line) => /^\s*\|?(?:\s*:?-+:?\s*\|)+(?:\s*:?-+:?\s*)?$/.test(line);
 export function visibleText(s) {
@@ -270,7 +227,6 @@ export function proseRules(s) {
     .replace(/\u0000(\d+)\u0000/g, (_, i) => links[Number(i)]);
 }
 const tableCells = (line) => line.trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map((c) => c.trim());
-/** Every table in a body: runs of consecutive lines that start with "|". [{ lines, cells: [[...]], rule: boolean }] */
 export function tableBlocks(body) {
   const out = []; let cur = null;
   for (const line of String(body).split('\n')) {
@@ -278,13 +234,7 @@ export function tableBlocks(body) {
   }
   return out.map((t) => ({ lines: t.lines, rule: t.lines.length > 1 && isTableRule(t.lines[1]), cells: t.lines.filter((l, i) => !(i === 1 && isTableRule(l))).map(tableCells) }));
 }
-/** A table as the engine compares it before and after the voice, polish and repair passes: cell text only. */
 export const tableShape = (body) => tableBlocks(body).flatMap((t) => t.cells.map((row) => `|${row.join('|')}|`));
-/**
- * At most one table, and only a real comparison: a header, a rule row, at least two data rows, the same number
- * of cells in every row (two to five), no empty or dash only cell (a padded row), and a number in at least two
- * data rows. The numbers themselves are the fact lock's job (visibleText reads every cell).
- */
 export function tableProblems(body) {
   const tables = tableBlocks(body), problems = [];
   if (tables.length > 1) problems.push(`Table: ${tables.length} tables; an article may carry one`);
@@ -300,10 +250,6 @@ export function tableProblems(body) {
   return problems;
 }
 
-// ------------------------------------------------------------------ the answer block
-// Frontmatter `answer`: plain text, 40 to 60 words, a complete stand alone answer in the author's first person.
-// The site shows it under the title. Required on every article dated SITE.answerFrom or later; checked whenever
-// present. Every message starts with "Answer block" so the engine can tell these problems from the others.
 export const isAnswerProblem = (p) => /^Answer block/.test(String(p));
 const sameNumber = (x, n) => Math.abs(x.value - n.value) < 1e-9 && (x.kind === n.kind || ['money', 'num'].includes(x.kind) && ['money', 'num'].includes(n.kind));
 const plainWords = (s) => visibleText(s).toLowerCase().replace(/[‘’]/g, "'").match(/[a-z0-9$%']+/g) || [];
@@ -317,12 +263,10 @@ export function answerProblems({ answer, body = '' }) {
   if (SITE.firstName && new RegExp(`\\b${escRe(SITE.firstName)}\\b`).test(a)) out.push(`Answer block names ${SITE.firstName}; it must be first person`);
   const bodyNumbers = extractNumbers(visibleText(body));
   for (const x of extractNumbers(a)) if (!bodyNumbers.some((b) => sameNumber(b, x))) out.push(`Answer block number ${x.raw} is not in the article body`);
-  // the site prints the answer right above the body, so the opening may not say it again word for word
   const opening = plainWords(body).slice(0, 150).join(' '), words = plainWords(a);
   for (let i = 0; i + 12 <= words.length; i++) if (opening.includes(words.slice(i, i + 12).join(' '))) { out.push('Answer block repeats the opening of the body word for word'); break; }
   return [...new Set(out)];
 }
-/** Put a new answer into a built post: replace its `answer:` line, or add one after the excerpt. */
 export function setAnswer(markdown, answer) {
   const line = `answer: ${JSON.stringify(answer)}`, text = String(markdown), end = text.indexOf('\n---\n', 4);
   if (!text.startsWith('---\n') || end < 0) throw new Error('Draft has no frontmatter');
@@ -331,15 +275,8 @@ export function setAnswer(markdown, answer) {
   return head.join('\n') + text.slice(end);
 }
 
-/**
- * SEO and AEO are the brand's own strategy for getting found, so a piece never brings them up on its own
- * (search.style.no_search_talk, on by default). A piece whose own subject is search (its title, question or
- * episode says so) may name them like any other topic.
- */
 export const searchIsTheSubject = (...texts) => texts.some((t) => /\b(?:SEO|AEO|GEO)\b|search engines?|answer engines?|organic search|AI search/i.test(String(t || '')));
 
-// primaryPhrase (optional): the question's main search phrase; when given, it must sit in the title, slug,
-// first 120 words, an H2 and the excerpt (keywordPlacement below, 2026-11-17).
 export function checkArticle({ frontmatter: f = {}, body = '', existingPosts = [], hubSlugs = [], primaryPhrase: phrase = '' }) {
   const problems = [];
   const faq = Array.isArray(f.faq) ? f.faq : [];
@@ -361,7 +298,6 @@ export function checkArticle({ frontmatter: f = {}, body = '', existingPosts = [
   problems.push(...tableProblems(body));
   const prose = visibleText([f.title, f.excerpt, typeof f.answer === 'string' ? f.answer : '', ...faq.flatMap((x) => [x?.q, x?.a]), body].join('\n'));
   if (hasBannedDash(prose) || (SITE.stripDashes && /[—–]/.test(body))) problems.push('Dash in article prose');
-  // houseRules also catches separated dash punctuation; whitespace changes alone are irrelevant.
   if (house(prose).replace(/\s+/g, ' ') !== prose.trim().replace(/\s+/g, ' ') && !problems.includes('Dash in article prose') && /[—–-]/.test(prose)) problems.push('House rules punctuation');
   for (const re of bannedRes(searchIsTheSubject(f.title, phrase))) if (re.test(prose)) problems.push(`Banned phrase: ${prose.match(re)[0]}`);
   for (const t of SITE.titleNever) {
@@ -379,16 +315,10 @@ export function checkArticle({ frontmatter: f = {}, body = '', existingPosts = [
   return { ok: problems.length === 0, problems };
 }
 
-/** Ordinary sentence starters: a capitalized pair that begins with one of these is sentence case, not a name. */
 export const EVERYDAY = new Set(['And', 'But', 'So', 'Or', 'The', 'This', 'That', 'These', 'Those', 'If', 'When', 'Then', 'Here', 'There', 'It', 'Its', 'You', 'Your', 'We', 'Our', 'They', 'Their', 'Most', 'Many', 'Some', 'Every', 'Each', 'Treat', 'Use', 'Keep', 'Start', 'Pick', 'Make', 'Build', 'Get', 'Run', 'Ask', 'Think', 'Look', 'Let', 'Take', 'Put', 'Say', 'Do', 'Why', 'What', 'How', 'Who', 'Where', 'Which', 'In', 'On', 'At', 'For', 'With', 'From', 'By', 'To', 'Of', 'As', 'Is', 'Are', 'Was', 'Were', 'Not', 'No', 'Yes', 'Now', 'Today', 'First', 'Second', 'Third', 'Next', 'Last', 'Before', 'After', 'Because', 'Once', 'While', 'Until', 'Even', 'Just', 'Only', 'Also', 'Instead', 'Rather', 'Buyers', 'Sellers', 'Owners', 'Founders', 'Private', 'Revenue', 'Cash', 'Equity', 'Deal', 'Deals', 'Business', 'Consulting', 'Selling', 'Growth', 'Here', 'Two', 'Three', 'Four', 'Five', 'One', 'Ten']);
 const isEveryday = (w) => EVERYDAY.has(w) || SITE.everyday.includes(w);
 export const isEverydayName = (name) => isEveryday(String(name).replace(/^name\s+/, '').split(/\s+/)[0]);
 
-/**
- * Which brief sources did the finished article actually draw from? Counts shared five word runs between
- * the article and each "## Source:" section. The credit line may only name an episode that is among the
- * real contributors (at least 30% of the strongest source's share).
- */
 export function sourceContribution(article, briefText) {
   const norm = (t) => String(t).toLowerCase().replace(/[^a-z0-9$%' ]+/g, ' ').replace(/\s+/g, ' ').trim().split(' ');
   const shingles = (words) => { const out = new Set(); for (let i = 0; i + 5 <= words.length; i++) out.add(words.slice(i, i + 5).join(' ')); return out; };
@@ -404,24 +334,16 @@ export function sourceContribution(article, briefText) {
 }
 
 export function factLockReport(briefText, articleText) {
-  // Rules, source dates, ids and link URLs cannot authorize an invented numerical claim.
   const brief = visibleText(String(briefText).split(/^## Rules\s*$/m)[0].replace(/^## Source:.*$/gm, ''));
   const article = visibleText(articleText);
   const nums = extractNumbers(brief), missing = [];
   for (const n of extractNumbers(article)) if (!nums.some((x) => Math.abs(x.value - n.value) < 1e-9 && (x.kind === n.kind || ['money', 'num'].includes(x.kind) && ['money', 'num'].includes(n.kind)))) missing.push(`number ${n.raw}`);
   const allow = ['Google', ...SITE.allowNames].map((x) => String(x).toLowerCase());
-  // a sentence that starts with an ordinary word followed by a capitalized one ("And Attribution", "Treat AI")
-  // is sentence case, not a name; real names start with a word that is not in everyday use
   const names = (article.match(/\b[A-Z][a-zA-Z’']+(?:[ \t]+[A-Z][a-zA-Z’']+)+\b/g) || []).filter((n) => !isEveryday(n.split(/\s+/)[0]));
   for (const name of names) if (!brief.toLowerCase().includes(name.toLowerCase()) && !allow.includes(name.toLowerCase())) missing.push(`name ${name}`);
   return { ok: missing.length === 0, missing: [...new Set(missing)] };
 }
 
-/**
- * Quotation marks are a claim that the words are verbatim. A span of four or more words inside quotes that
- * does not appear word for word in the brief (catalog summaries are paraphrases) loses its quote marks and
- * stays as plain prose. Short quoted terms ("value killers") are left alone.
- */
 export function stripUnverifiedQuotes(article, briefText) {
   const norm = (t) => String(t).toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[^a-z0-9'$%]+/g, ' ').trim();
   const brief = norm(briefText);
@@ -434,8 +356,6 @@ export function stripUnverifiedQuotes(article, briefText) {
   return { text: out, removed };
 }
 
-// The credit line is general on purpose: naming one matched video or episode got most drafts rejected,
-// because an article really draws on several sources and the named one was often not among them.
 export function sourceLine(_media = {}) { return SITE.sourceLine; }
 export function buildPostMarkdown({ question, hub, title, excerpt, answer, faq, body, media = {}, date }) {
   const hubId = typeof hub === 'string' ? hub : hub.id;
@@ -452,8 +372,6 @@ export function buildPostMarkdown({ question, hub, title, excerpt, answer, faq, 
   return `---\n${lines.join('\n')}\n---\n\n${cleanBody}\n\n${sourceLine(media)}\n`;
 }
 
-// This reader deliberately supports the site's scalar fields and FAQ YAML subset only.
-// Unsupported input is rejected, not silently interpreted as a different post.
 export function parsePostMarkdown(md) {
   const m = md.replace(/\r/g, '').match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/);
   if (!m) throw new Error('Missing post frontmatter');
@@ -543,16 +461,13 @@ export function matchingStretches(text, hints, limit = 1500) {
 
 export function coachingTeaching(vtt, moments, hints) {
   const cues = vttCues(vtt);
-  // Never join the end of one teaching window to the beginning of a different window.
   const sentences = moments.flatMap((m) => cues.filter((c) => c.start >= seconds(m.start) && c.end <= seconds(m.end))
     .map((c) => c.text).join(' ').match(/[^.!?]+[.!?]+(?:\s|$)/g) || []);
   const safe = sentences.filter((sentence) => {
     const s = sentence.trim();
-    // Unlabelled private calls are not a safe source of anecdotes or case math.
     if (!/^(?:And |So |But |Now |If |When |You |The |That |This |It |A |An |For |To |What |I recommend )/.test(s)) return false;
     if (/[?@$]|\d|\b(?:I|I'm|I've|I'll|I'd|me|my|we|we're|we've|our|us|they|they're|they've|them|their|he|him|his|she|her|client\w*|member\w*|wife|husband|daughter|son|health|lawsuit|bankrupt|divorce|coached|uploaded|portal)\b/i.test(s)) return false;
     if (/\b(?:was|were|had|went|came|ago|yesterday|last week|last month|last year)\b/i.test(s)) return false;
-    // Sentence fragments at a window boundary and quoted member requests are not teaching.
     if (/["“”]|\.{2,}/.test(s)) return false;
     const remaining = s.replace(/^(?:[A-Z][a-z]*|I)\b/, '').replace(/\b(?:I|I'm|I've|I'll|I'd|CEO|COO|EBITDA|SBA|AI)\b/g, '');
     if (/\b[A-Z][a-z]+\b/.test(remaining)) return false;
@@ -568,12 +483,8 @@ export function coachingSummaries(moments) {
   }).map((m) => `${m.moment}. ${m.why}`).join('\n\n');
 }
 
-// The voice runner only recognizes spoken blocks after these script headings.
 export function wrapForVoice(body) {
   const headings = [];
-  // The voice runner's houseRules operates on complete paragraphs, including URLs.
-  // Preserve link-bearing lines as raw cues so it cannot turn a URL's hyphens into spaces.
-  // A table row is kept the same way, so the writing model never rewrites a cell.
   const protectedBody = body.split('\n').map((line) => /\[[^\]]*\]\([^)]*\)/.test(line) || isTableRow(line)
     ? `[ARTICLE PRESERVE ${Buffer.from(line).toString('base64')}]` : line).join('\n');
   const wrapped = protectedBody.replace(/^(#{2,6})\s+(.+)$/gm, (h) => { headings.push(h); return `## SECTION ARTICLE${headings.length}`; });
@@ -589,9 +500,6 @@ export function unwrapVoice(body, headings) {
   return result.replace(/^\[ARTICLE PRESERVE ([A-Za-z0-9+/=]+)\]$/gm, (_, encoded) => Buffer.from(encoded, 'base64').toString('utf8')).trim();
 }
 
-// What the reviewer should know about an article beyond its checks: sentences the repair step cut or swapped
-// for the author's own words, small keyword placement edits, and the existing posts that now link to it.
-// Sentences are shown as written (escaped, no house rules) so the reviewer reads exactly what was removed.
 export function readingNotes(a) {
   const out = [];
   for (const c of a.repair?.ok ? a.repair.cut || [] : []) {
@@ -602,9 +510,6 @@ export function readingNotes(a) {
   return out.join('');
 }
 
-// ------------------------------------------------------------------ keyword placement
-// The primary phrase is the question's phrase with the most monthly searches in volumes.json; no data means
-// the first phrase. A close variant is the same words in the same order, singular or plural.
 export function primaryPhrase(q, volumes = {}) {
   const phrases = (q?.phrases || []).filter((p) => typeof p === 'string' && p.trim());
   let best = null;
@@ -632,15 +537,11 @@ export function keywordPlacement({ frontmatter: f = {}, body = '' }, phrase) {
   return problems;
 }
 
-// ------------------------------------------------------------------ search research
-// One OpenSEO get_serp_results call per question (cached 30 days by the engine). It goes into the brief AFTER
-// "## Rules", so the fact lock (which reads only what comes before Rules) never counts it as evidence.
 export const SEARCH_HEADING = '## Search research';
 export function serpSummary(row = {}) {
   const items = Array.isArray(row.items) ? row.items : [];
   const top = items.filter((i) => i.type === 'organic' && i.title).slice(0, 5).map((i) => ({
     title: String(i.title).trim(), domain: i.domain || '', ...(Array.isArray(i.h2s || i.headings) ? { h2s: (i.h2s || i.headings).map(String) } : {}) }));
-  // OpenSEO marks a People also ask box; when it carries the questions (items, questions or a title) keep them
   const paa = [];
   for (const i of items.filter((i) => i.type === 'people_also_ask')) {
     for (const x of [...(Array.isArray(i.items) ? i.items : []), ...(Array.isArray(i.questions) ? i.questions : []), i]) {
@@ -663,17 +564,11 @@ export function withoutSearchResearch(brief) {
   return text.slice(0, at + 1) + (next < 0 ? '' : rest.slice(SEARCH_HEADING.length + next));
 }
 
-// ------------------------------------------------------------------ repair instead of reject
-// When the fact lock or the privacy and attribution review flags at most MAX_REPAIR_SENTENCES sentences, cut
-// them. When a cut leaves its paragraph broken (an empty list item, FAQ answer or section, a following sentence
-// that points back with "That" or "It", or a sentence ending in a colon with nothing after it), the cut is
-// replaced by the closest sentence the author actually said in the brief, verbatim. No new prose is ever written.
-export const MAX_REPAIR_SENTENCES = 4; // most rejects list 3 or 4 invented lines
+export const MAX_REPAIR_SENTENCES = 4;
 export const splitSentences = (text) => String(text).trim().split(/(?<=[.!?]["”’)*_]*)\s+(?=["“(*_[]*[A-Z0-9$])/).filter((s) => s.trim());
 const BACK_REFERENCE = /^["“(*_]*(?:That|That's|This|These|Those|It|It's|Its|They|They're|Them|Which|Such|He|She|Both)\b/;
 const normSentence = (t) => visibleText(t).toLowerCase().replace(/[‘’]/g, "'").replace(/[^a-z0-9$%']+/g, ' ').trim();
 
-/** Sentences from the parts of the brief that are the author's own recorded words (never catalog summaries). */
 export function authorSentences(brief) {
   const evidence = String(brief).split(/^## Rules\s*$/m)[0], out = [];
   const marker = /^(?:Transcript stretches:|Teaching excerpts, private examples omitted:|Teaching, the author's own words from the recording:)\s*$/m;
@@ -700,12 +595,6 @@ export function closestAuthorSentence(flagged, brief, articleText = '', minShare
   return best?.text || null;
 }
 
-/**
- * repairDraft({ markdown, brief, lockMissing, reviewProblems, otherProblems }) for a built post (buildPostMarkdown
- * layout). lockMissing are fact lock items ("number $5", "name Jane Doe"); reviewProblems are the privacy review's
- * problems, which quote the offending sentence. Anything not tied to a sentence refuses the repair.
- * Returns { ok: true, markdown, cut: [{ where, sentence, replacedWith? }] } or { ok: false, reason }.
- */
 export function repairDraft({ markdown, brief, lockMissing = [], reviewProblems = [], otherProblems = [], max = MAX_REPAIR_SENTENCES }) {
   const fail = (reason) => ({ ok: false, reason });
   if (otherProblems.length) return fail(`Problems not tied to one sentence: ${otherProblems.join('; ')}`);
@@ -718,7 +607,7 @@ export function repairDraft({ markdown, brief, lockMissing = [], reviewProblems 
     try {
       if (a) units.push({ kind: 'faq', i, prefix: a[1], sentences: splitSentences(JSON.parse(a[2])) });
       else if (fixed) units.push({ kind: 'fixed', i, sentences: splitSentences(JSON.parse(fixed[1] || fixed[2])), where: line.trim().split(':')[0].replace(/^- /, 'FAQ ') });
-    } catch { /* an unusual line is never edited */ }
+    } catch { }
   });
   body.forEach((line, i) => {
     if (!line.trim() || /^\s*#/.test(line) || isSourceLine(line) || /^\s*[|<>`]/.test(line)) return;
@@ -726,9 +615,8 @@ export function repairDraft({ markdown, brief, lockMissing = [], reviewProblems 
     units.push({ kind: 'body', i, prefix, sentences: splitSentences(line.slice(prefix.length)) });
   });
   const all = units.flatMap((u) => u.sentences.map((text, k) => ({ u, k, text })));
-  // the answer block is never cut sentence by sentence: a flag sends it to the engine's one answer rewrite
   let answerText = '', answerFlag = false;
-  for (const line of head) { const a = line.match(/^answer: (".*")\s*$/); if (a) { try { answerText = JSON.parse(a[1]); } catch { /* left alone */ } } }
+  for (const line of head) { const a = line.match(/^answer: (".*")\s*$/); if (a) { try { answerText = JSON.parse(a[1]); } catch { } } }
   const answerSentences = answerText ? splitSentences(answerText) : [];
   const flagged = new Set();
   for (const item of lockMissing) {
@@ -741,8 +629,6 @@ export function repairDraft({ markdown, brief, lockMissing = [], reviewProblems 
     hits.forEach((h) => flagged.add(h));
   }
   for (const problem of reviewProblems) {
-    // double quotes, or single quotes that open after a space and close before punctuation (the review uses both;
-    // an apostrophe inside a word like author's never opens or closes a span)
     const spans = [...String(problem).matchAll(/["“]([^"“”]{12,})["”]|(?<=^|[\s(:])['‘]([^'‘’]{12,}?)['’](?=[\s.,;:)]|$)/g)].map((x) => normSentence(x[1] || x[2])).filter(Boolean);
     const quoted = (text) => { const n = normSentence(text); return n.split(' ').length >= 4 && spans.some((sp) => sp.includes(n) || n.includes(sp)); };
     const hits = all.filter((s) => quoted(s.text)), inAnswer = answerSentences.some(quoted);
@@ -768,7 +654,6 @@ export function repairDraft({ markdown, brief, lockMissing = [], reviewProblems 
       if (!out.length && !next) {
         if (u.kind === 'faq' || u.prefix) broken = true;
         else {
-          // a paragraph that disappears leaves its section empty, or the next paragraph pointing back at nothing
           const prevLine = body.slice(0, u.i).reverse().find((l) => l.trim());
           const nextLine = body.slice(u.i + 1).find((l) => l.trim());
           if ((!prevLine || /^\s*#/.test(prevLine)) && (!nextLine || /^\s*#/.test(nextLine) || isSourceLine(nextLine))) broken = true;
@@ -790,13 +675,8 @@ export function repairDraft({ markdown, brief, lockMissing = [], reviewProblems 
   return { ok: true, markdown: head.join('\n') + newBody, cut, ...(answerFlag ? { answer: true } : {}) };
 }
 
-/** A failed draft goes back to idea so the next run redrafts it; from the third failed attempt it parks in
- * needs-review so it stops taking weekly slots. */
 export const failedDraftStatus = (failedAttempts) => (failedAttempts >= 3 ? 'needs-review' : 'idea');
 
-// ------------------------------------------------------------------ links into a new post
-// Phrases that mean "this sentence is about the new post's topic": the question's phrases by search volume,
-// plus each phrase without its question lead ("how to acquire a business" -> "acquire a business").
 export function linkPhrases(q, volumes = {}) {
   const primary = primaryPhrase(q, volumes);
   const rest = (q?.phrases || []).filter((p) => p !== primary).map((p, i) => ({ p, i, v: Number(volumes[p.toLowerCase()]?.v) || 0 }))
@@ -815,11 +695,6 @@ function phraseRegex(phrase) {
   const word = (w) => `(?:${escapeRe(w)}|${escapeRe(w)}s|${escapeRe(w)}es${/y$/.test(w) ? `|${escapeRe(w.slice(0, -1))}ies` : ''}${/s$/.test(w) ? `|${escapeRe(w.slice(0, -1))}` : ''})`;
   return new RegExp(`(?<![\\w&])${parts.map(word).join('[ \\t]+')}(?![\\w&])`, 'i');
 }
-/**
- * Wrap one existing mention of the topic in an existing post's body with a link to the new post. Only a sentence
- * that already says the phrase and has no link of its own; never a heading, list marker, table, quote or the
- * source line; nothing else in the file changes. Returns { markdown, phrase, sentence } or null.
- */
 export function addInboundLink(postMarkdown, { slug, phrases = [] }) {
   const text = String(postMarkdown), m = text.match(/^(---\n[\s\S]*?\n---\n?)([\s\S]*)$/), href = `${SITE.blogPath.replace(/\/$/, '')}/${slug}`;
   if (!m || !slug || text.includes(`](${href})`)) return null;
@@ -848,20 +723,14 @@ export function addInboundLink(postMarkdown, { slug, phrases = [] }) {
   }
   return null;
 }
-/** True when `after` is `before` plus link markup to the given slugs and nothing else. */
 export function isLinkOnlyEdit(before, after, slugs = []) {
   let stripped = String(after);
   for (const s of slugs) stripped = stripped.replace(new RegExp(`\\[([^\\]]+)\\]\\(${blogRe()}/${escapeRe(s)}\\)`, 'g'), '$1');
   return stripped.trim() === String(before).trim() && String(after).trim() !== String(before).trim();
 }
 
-// ------------------------------------------------------------------ the model review
-// Before a person sees an article, a headless Claude review (rubric in modules/search/rules/review-rubric.md)
-// approves it, asks for a few small fixes, or rejects it. The fixes may only cut, rename or swap in the author's
-// own sentences. The person's approval on the review page is still what lets an article go out.
 export const REVIEW_VERDICTS = Object.freeze(['approve', 'fix', 'reject']);
-export const MAX_REVIEW_FIXES = 8; // small fixes beat rejecting a good article
-/** The reviewer's answer, strictly: {verdict, reasons:[string], fixes:[{old,new}]}. Throws on anything else. */
+export const MAX_REVIEW_FIXES = 8;
 export function parseReview(text) {
   const clean = String(text ?? '').trim().replace(/^```(?:json)?\s*/, '').replace(/\s*```$/, '');
   let data;
@@ -882,18 +751,9 @@ export function parseReview(text) {
 }
 const reviewWords = (s) => String(s).toLowerCase().replace(/[‘’]/g, "'").match(/[\p{L}\p{N}$%]+(?:'[\p{L}]+)?/gu) || [];
 const squash = (s) => String(s).replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, ' ').trim().toLowerCase();
-// characters that build links, headings, emphasis, quotes, tables and dashes: a fix may drop them, never add them
 const STRUCTURE = ['[', ']', '(', ')', '#', '|', '`', '*', '_', '<', '>', '/', '"', '“', '”', '\\', '-', '—', '–', ':'];
 const FIXABLE_FRONTMATTER = /^(?:title|excerpt|answer): "|^\s+- q: "|^\s+a: "/;
 const linkTargets = (md) => [...String(md).matchAll(/\]\(([^)]*)\)/g)].map((m) => m[1]);
-/**
- * applyReviewFixes({ markdown, fixes, brief }) applies the reviewer's small edits to a built post, or refuses them all.
- * Refused: more than MAX_REVIEW_FIXES; an `old` that is not in the article exactly once or spans a line; any word in
- * `new` that is in neither the article nor the brief's evidence; more than 4 words new to the edited span unless `new`
- * is a sentence copied verbatim from the brief; added link, heading, quote, dash or emphasis characters; edits to the
- * slug, date, source, hub or any other fixed field; a changed link or source line.
- * Returns { ok: true, markdown, applied } or { ok: false, reason }.
- */
 export function applyReviewFixes({ markdown, fixes, brief, max = MAX_REVIEW_FIXES }) {
   const fail = (reason) => ({ ok: false, reason });
   if (!Array.isArray(fixes) || !fixes.length) return fail('No fixes');
@@ -919,7 +779,6 @@ export function applyReviewFixes({ markdown, fixes, brief, max = MAX_REVIEW_FIXE
     for (const c of STRUCTURE) {
       if (f.new.split(c).length > f.old.split(c).length) return fail(`${label} adds "${c}"; a fix may not add links, headings, quotes, dashes or emphasis`);
     }
-    // where the edit lands: a frontmatter line only inside the title, excerpt or an FAQ string
     const fmEnd = text.indexOf('\n---\n', 4), lineStart = text.lastIndexOf('\n', at) + 1, lineEnd = text.indexOf('\n', at), line = text.slice(lineStart, lineEnd < 0 ? undefined : lineEnd);
     if (at < fmEnd + 4) {
       if (!FIXABLE_FRONTMATTER.test(line)) return fail(`${label} edits a fixed frontmatter field`);
@@ -940,24 +799,15 @@ export function applyReviewFixes({ markdown, fixes, brief, max = MAX_REVIEW_FIXE
   if (sourceOf(before.body) !== sourceOf(after.body)) return fail('Fixes changed the source line');
   return { ok: true, markdown: text, applied };
 }
-/** Every <loc> in a sitemap, entities decoded. */
 export function sitemapLocs(xml) {
   return [...String(xml).matchAll(/<loc>\s*([^<]+?)\s*<\/loc>/g)].map((m) => m[1].replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'"));
 }
-/** The sitemap guard: URLs in the sitemap before a publish that are missing after it (trailing slash and case of the host ignored). */
 export function sitemapRemoved(before = [], after = []) {
   const norm = (u) => { const s = String(u).trim().replace(/\/+$/, ''); try { const p = new URL(s); return `${p.protocol}//${p.host.toLowerCase()}${p.pathname.replace(/\/+$/, '')}${p.search}`; } catch { return s; } };
   const now = new Set(after.map(norm));
   return [...new Set(before)].filter((u) => !now.has(norm(u)));
 }
 
-// ------------------------------------------------------------------ the answer rewrite
-/**
- * The engine may ask once for a new answer block when the first one fails. The rewrite is accepted only when it
- * passes answerProblems, carries no dash or banned phrase, passes the fact lock against the brief, and uses no
- * word that is in neither the article (title, excerpt, FAQ, body) nor the brief's evidence: a condensation of
- * what is already there, never new prose. Returns { ok: true, answer } or { ok: false, reason }.
- */
 export function acceptAnswerRewrite({ answer, markdown, brief }) {
   const fail = (reason) => ({ ok: false, reason });
   const a = String(answer ?? '').replace(/\s+/g, ' ').trim();
@@ -976,16 +826,9 @@ export function acceptAnswerRewrite({ answer, markdown, brief }) {
   return { ok: true, answer: a };
 }
 
-// ------------------------------------------------------------------ comparison articles
-// A topic map question with kind "comparison" names its sides: [{ name, terms: [...] }]. The first side is the
-// choice the author usually teaches; the rest are "the other choice". The engine drafts one only when the
-// author's own recorded sentences in the brief speak to every side, and the review rejects one that never
-// plainly says when the other choice is the better one.
 export const COMPARISON_MIN_SENTENCES = 3;
 export const isComparison = (q) => q?.kind === 'comparison';
-/** Per side: how many of the author's own sentences in the brief (transcripts, never catalog summaries) mention it. */
 export function comparisonCoverage(brief, sides = []) {
-  // "roll-up" and "earn-out" in a transcript count as "roll up" and "earn out"
   const sentences = authorSentences(brief).map((s) => s.replace(/(?<=\p{L})[-‐‑](?=\p{L})/gu, ' '));
   return (Array.isArray(sides) ? sides : []).map((side) => {
     const res = [side?.name, ...(side?.terms || [])].filter(Boolean).map(phraseRegex).filter(Boolean);
@@ -994,13 +837,11 @@ export function comparisonCoverage(brief, sides = []) {
   });
 }
 const sideNames = (q) => (q?.sides || []).map((s) => s.name).filter(Boolean);
-/** The extra drafting instruction for a comparison question ('' for every other kind). */
 export function comparisonDraftNote(q) {
   if (!isComparison(q)) return '';
   const [first, ...others] = sideNames(q);
   return `This is a comparison article: ${first} compared with ${others.join(' and ')}. Lay out each choice honestly, only from what the brief records the author teaching about it. One H2 section must plainly say when the other choice (${others.join(' or ')}) is the better one, in the author's own words or teaching from the brief. Never invent a case, a number or a drawback for either side; where the brief is silent on a point, leave the point out. When the brief holds numbers that compare the choices row by row, the one table may show them.`;
 }
-/** The line the review prompt carries for a comparison question ('' for every other kind). */
 export function comparisonReviewNote(q) {
   if (!isComparison(q)) return '';
   const [first, ...others] = sideNames(q);

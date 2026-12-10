@@ -1,17 +1,4 @@
 #!/usr/bin/env node
-/**
- * cutout-video.mjs: the person as a transparent video layer (VP9 WebM with alpha) from a clip and its matte.
- *
- * The studio plays this ABOVE a web card or photo so the picture sits behind the person, with a shoulder over it.
- * The matte comes from matte.mjs (SAM 3 on the GPU box, or MediaPipe on this computer).
- *
- * Usage: node cutout-video.mjs <base.mp4> <alpha.mp4> --out <name>.cutout.webm [--crf 28]
- *        node cutout-video.mjs --check <alpha.mp4>   prints {frames, empty, spans} and exits 3 when the person goes missing
- *
- * The coverage check: a matte tracked from frame 1 can lose the person at the first jump cut and stay empty for the rest
- * of the clip; the cards then render ON the person while everything reports "behind". Any stretch over 0.5 s where the
- * matte holds under 1% of the frame is refused, so the caller redoes it frame by frame (matte.mjs --engine local).
- */
 import fs from 'node:fs';
 import { wantsHelp } from '../../lib/env.mjs';
 import { matteGaps, mergeAlpha } from './lib/matte.mjs';

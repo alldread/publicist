@@ -1,17 +1,3 @@
-/**
- * lib.mjs: the pure parts of the writing model (no network), so they can be tested.
- *   - numbers: find every number, amount and percentage in text, written or spoken
- *     ("$2M", "2 million", "two million dollars", "a million five", "30 percent", "18%")
- *   - names: proper nouns and acronyms
- *   - factLock(input, output): what is missing, changed or added; plus restoreNumberForms() so money
- *     stays written exactly as the input wrote it ($2M stays $2M)
- *   - houseRules(): the brand's punctuation settings (by default: no em dashes, no hyphen used as a dash)
- *   - parseScript()/rebuildParagraph(): which lines of a script are spoken, which are cue/meta lines
- *     that must pass through byte for byte, and where the [EDITOR: ...] cues land again after a rewrite
- * Tests: node --test modules/voice/tests/
- */
-
-// ------------------------------------------------------------------ numbers
 const SMALL = Object.assign(Object.create(null), {
   zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
   eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19,
@@ -30,11 +16,6 @@ function tokenize(text) {
 
 const isWordNum = (w) => w in SMALL || w in TENS || w in SCALE;
 
-/**
- * Every number mention: { raw, s, e, value, kind: money|percent|num, digits, significant }.
- * significant = worth locking: anything written in digits, or a spoken number of 11 and up, or any amount
- * or percentage. Small spoken counts ("one thing", "three layers") are matched but never required.
- */
 export function extractNumbers(text) {
   const toks = tokenize(text);
   const out = [];
@@ -52,8 +33,7 @@ export function extractNumbers(text) {
       value = Number(mm[1].replace(/,/g, ''));
       const suf = mm[2].toLowerCase();
       if (suf && SUFFIX[suf]) value *= SUFFIX[suf];
-      else if (suf === 'x') { /* multiple */ } else if (suf) continue;
-      // following scale words: "2 million", "1.5 billion", "600 thousand"
+      else if (suf === 'x') { } else if (suf) continue;
       while (j + 1 < toks.length && toks[j + 1].t.toLowerCase() in SCALE && toks[j + 1].t.toLowerCase() !== 'hundred') {
         const sw = toks[j + 1].t.toLowerCase();
         value *= SCALE[sw];
@@ -61,7 +41,6 @@ export function extractNumbers(text) {
         j++;
       }
     } else if (isWordNum(lw) || (lw === 'a' && i + 1 < toks.length && toks[i + 1].t.toLowerCase() in SCALE)) {
-      // spoken number: "two million", "a hundred and twenty", "twenty five", "a million five", "one point five million"
       let total = 0, cur = 0, k = i, lastScale = 0, used = false;
       if (lw === 'a') { cur = 1; k = i + 1; }
       for (; k < toks.length; k++) {
@@ -75,7 +54,6 @@ export function extractNumbers(text) {
           k += 2;
         } else if (w === 'and' && k + 1 < toks.length && isWordNum(toks[k + 1].t.toLowerCase()) && used) continue;
         else if (w === 'point' && k + 1 < toks.length && toks[k + 1].t.toLowerCase() in SMALL) {
-          // "one point five million": decimals read digit by digit
           let dec = '', q = k + 1;
           while (q < toks.length && toks[q].t.toLowerCase() in SMALL && SMALL[toks[q].t.toLowerCase()] < 10) { dec += SMALL[toks[q].t.toLowerCase()]; q++; }
           cur = Number(`${cur}.${dec}`); k = q - 1; used = true;
@@ -83,7 +61,6 @@ export function extractNumbers(text) {
       }
       if (!used) continue;
       j = k - 1;
-      // "a million five" = 1.5 million (a trailing single digit after million/billion and nothing else)
       if (lastScale >= 1e6 && cur > 0 && cur < 10 && Number.isInteger(cur)) {
         const prevTok = toks[j - 1]?.t.toLowerCase();
         if (prevTok in SCALE) { total += cur * (lastScale / 10); cur = 0; }
@@ -105,10 +82,8 @@ export function extractNumbers(text) {
 
 const sameValue = (a, b) => Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.abs(b));
 
-// ------------------------------------------------------------------ names
 const NOT_NAMES = new Set(['I', "I'm", "I've", "I'll", "I'd", 'OK', 'Okay', 'Mr', 'Mrs', 'Ms', 'Dr', 'TV', 'A', 'Oh', 'Yes', 'No']);
 
-/** Proper nouns: capitalized words that are not at a sentence start, plus acronyms anywhere. */
 export function extractNames(text, { includeSentenceStart = false } = {}) {
   const out = [];
   const re = /(?<![A-Za-z0-9$])(?:[A-Za-z][A-Za-z'’.&-]*[A-Za-z]|[A-Z])(?![A-Za-z0-9])/g;
@@ -116,7 +91,7 @@ export function extractNames(text, { includeSentenceStart = false } = {}) {
   while ((m = re.exec(text))) {
     let w = m[0].replace(/['’]s$/, '').replace(/\.$/, '');
     if (!/^[A-Z]/.test(w) || NOT_NAMES.has(w)) continue;
-    const acronym = /^[A-Z]{2,}s?$/.test(w) || /[a-z][A-Z]/.test(w); // EBITDA, LLCs, YouTube
+    const acronym = /^[A-Z]{2,}s?$/.test(w) || /[a-z][A-Z]/.test(w);
     const before = text.slice(0, m.index).replace(/[\s"“”'‘’(\[]+$/, '');
     const sentenceStart = before === '' || /[.!?:;\n]$/.test(before) || /(^|\n)\s*([-*•]|\d+[.)])$/.test(before);
     if (sentenceStart && !acronym && !includeSentenceStart) continue;
@@ -127,10 +102,6 @@ export function extractNames(text, { includeSentenceStart = false } = {}) {
 
 const hasWord = (text, w, ci = false) => new RegExp(`(^|[^A-Za-z0-9])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=$|[^A-Za-z0-9])`, ci ? 'i' : '').test(text);
 
-/**
- * Compare the facts of a rewrite with its input.
- * Returns { ok, missing: [..], added: [..] } where entries read like "number $2M" or "name Acme".
- */
 export function factLock(input, output) {
   const inN = extractNumbers(input), outN = extractNumbers(output);
   const missing = [], added = [];
@@ -151,13 +122,12 @@ export function factLock(input, output) {
   return { ok: missing.length === 0 && added.length === 0, missing, added };
 }
 
-/** Put every number back the way the input wrote it ("two million dollars" -> "$2M" when the input said $2M). */
 export function restoreNumberForms(input, output) {
   const inN = extractNumbers(input).filter((n) => n.significant || n.digits);
   const outN = extractNumbers(output);
   let res = '', last = 0;
   for (const o of outN) {
-    if (inN.some((n) => n.raw === o.raw)) continue; // the input already writes it this way somewhere
+    if (inN.some((n) => n.raw === o.raw)) continue;
     const same = inN.filter((n) => sameValue(n.value, o.value));
     const match = same.find((n) => n.kind === o.kind) || same.find((n) => o.kind === 'num' || n.kind === 'num');
     if (!match || match.raw === o.raw) continue;
@@ -168,14 +138,6 @@ export function restoreNumberForms(input, output) {
   return res + output.slice(last);
 }
 
-// ------------------------------------------------------------------ house rules
-/**
- * The brand's punctuation settings (voice.writing_model in brand.yaml):
- *   strip_dashes  (default true)  em and en dashes, and a hyphen used as a dash, become a comma
- *   unhyphenate   (default false) hyphenated words lose the hyphen ("zero-down" -> "zero down")
- * A rewrite of spoken words reads better with commas than with dashes; whether a brand also bans
- * hyphenated words is taste, so it is off unless the brand turns it on.
- */
 export function houseRules(text, { stripDashes = true, unhyphenate = false } = {}) {
   let t = String(text);
   if (stripDashes) t = t.replace(/\s*[—–]\s*/g, ', ').replace(/\s+-{1,2}\s+/g, ', ');
@@ -187,31 +149,23 @@ export function houseRules(text, { stripDashes = true, unhyphenate = false } = {
     .trim();
 }
 
-/** The houseRules options a project sets (voice.no_dashes / voice.no_hyphens). */
 export function houseOptions(project) {
   const v = (project && project.data && project.data.voice) || {}, wm = v.writing_model || {};
   return { stripDashes: (v.no_dashes ?? wm.strip_dashes) !== false, unhyphenate: (v.no_hyphens ?? wm.unhyphenate) === true };
 }
 
-// ------------------------------------------------------------------ scripts
 const SPOKEN_START = /^##\s+(HOOK|INTRO|SECTION\b|CLOSE|OUTRO)/i;
 const SPOKEN_END = /^##\s+(SKELETON|DESCRIPTION|Editor Notes|Status|Platform|Format)/i;
 
-/** A line that is never spoken: a cue, a note, a heading, a rule, a quote, a list item, a table, a tag line. */
 export function isPassthroughLine(line) {
   const t = line.trim();
   return t === '' || /^\[.*\]$/.test(t) || /^\[(EDITOR|HOST|TALENT|NOTE|B-?ROLL|VO|SFX|CUE|GFX)\b/i.test(t) || /^\[[A-Z][A-Z0-9 _-]{1,30}:/.test(t) || /^#/.test(t) || /^(-{3,}|\*{3,}|_{3,})$/.test(t)
     || /^>/.test(t) || /^([-*+]|\d+[.)])\s/.test(t) || /^\|/.test(t) || /^```/.test(t) || /^<!--/.test(t) || /^\*\*[^*]+:\*\*\s*$/.test(t);
 }
 
-/**
- * Split a script into blocks. Each block is either { kind: 'raw', lines } (kept byte for byte)
- * or { kind: 'para', lines } (a paragraph inside a spoken section: spoken lines with their cue lines).
- */
 export function parseScript(md) {
   const lines = md.split('\n');
   const blocks = [];
-  // a script with no spoken section headings at all (a caption, a post, a plain draft) is spoken throughout
   const hasSpokenHeads = lines.some((l) => SPOKEN_START.test(l.trim()));
   let spoken = !hasSpokenHeads, cur = null;
   const flush = () => { if (cur) { blocks.push(cur); cur = null; } };
@@ -231,14 +185,12 @@ export function parseScript(md) {
     cur.lines.push(line);
   }
   flush();
-  // a paragraph with no spoken line at all is raw
   return blocks.map((b) => (b.kind === 'para' && !b.lines.some((l) => !isPassthroughLine(l)) ? { kind: 'raw', lines: b.lines } : b));
 }
 
 const normWord = (w) => String(w).toLowerCase().replace(/[^a-z0-9$%]/g, '');
 export const normWords = (s) => String(s).split(/\s+/).map(normWord).filter(Boolean);
 
-/** Cue anchors: on "phrase" and item ~"word" anchors inside an [EDITOR: ...] line. */
 export function cueAnchors(line) {
   const t = line.trim();
   const out = [];
@@ -248,7 +200,6 @@ export function cueAnchors(line) {
   return out;
 }
 
-/** The spoken text of a paragraph block, the cue lines with their word offsets, and the anchors it must keep. */
 export function paragraphParts(block) {
   const spokenLines = [], cues = [];
   let words = 0;
@@ -269,7 +220,6 @@ function findPhraseIdx(ws, phrase, from = 0) {
   return -1;
 }
 
-/** Anchors that must survive the rewrite of this paragraph (the ones found in its own spoken text). */
 export function requiredPhrases(block) {
   const { text, cues } = paragraphParts(block);
   const ws = normWords(text);
@@ -283,12 +233,6 @@ export function phrasesPresent(text, phrases) {
   return phrases.filter((p) => findPhraseIdx(ws, p, 0) < 0);
 }
 
-/**
- * Put the cue lines back into a rewritten paragraph. A cue with an anchor goes right before the sentence that
- * holds its anchor (or right before the anchor when that sentence started before the previous cue). A cue
- * without an anchor keeps its relative position. Spoken text is re-broken only where cues sit.
- * Returns { lines, ok, problems }.
- */
 export function rebuildParagraph(block, newText) {
   const { cues, totalWords } = paragraphParts(block);
   const toks = newText.split(/\s+/).filter(Boolean);
@@ -303,7 +247,6 @@ export function rebuildParagraph(block, newText) {
     const firstAnchor = anchors.find((a) => findPhraseIdx(ws, a.phrase, floor) >= 0);
     if (anchors.length && anchors.some((a) => a.main) && findPhraseIdx(normWords(paragraphParts(block).text), anchors.find((a) => a.main).phrase) >= 0) {
       const a = anchors.find((x) => x.main);
-      // the same occurrence of the anchor as in the original (the first one at or after the cue line there)
       const ows = normWords(paragraphParts(block).text);
       const oHit = findPhraseIdx(ows, a.phrase, c.at);
       let occ = 0;
@@ -323,10 +266,8 @@ export function rebuildParagraph(block, newText) {
       while (s > floor && !sentStart[s]) s--;
       pos = sentStart[s] ? s : hit;
     } else if (c.next && findPhraseIdx(ws, c.next, floor) >= 0 && findPhraseIdx(ws, c.next, floor) - floor < 60) {
-      // positional cue whose following words survived: keep it right before them
       pos = findPhraseIdx(ws, c.next, floor);
     } else {
-      // positional cue: same relative spot, snapped to the nearest sentence start at or after the floor
       const target = totalWords ? Math.round((c.at / totalWords) * toks.length) : 0;
       let best = Math.max(floor, Math.min(toks.length, target));
       for (let d = 0; d <= 6; d++) {
@@ -350,8 +291,6 @@ export function rebuildParagraph(block, newText) {
   return { lines, ok: problems.length === 0, problems };
 }
 
-// ------------------------------------------------------------------ prompt format (must match training)
-/** The system prompt the model is trained and served with. The persona is the brand's person (voice.writing_model.persona, else name). */
 export function systemPrompt(persona = 'the speaker') {
   return `You are ${persona}. Turn the notes or the script draft into exactly what you would say on camera, in your own words and rhythm. Keep every fact, number, amount and name exactly as given. Never add a fact, a number, a name or a story that is not in the input.`;
 }
@@ -362,12 +301,6 @@ export function userPrompt({ text, mode = 'draft', keep = [] }) {
   return `${head}\n\n${text}${keepLine}`;
 }
 
-/**
- * The raw prompt text, identical to the training text. Templates:
- *   chatml-nothink  ChatML with an empty think block (Qwen3 family, thinking switched off). The default.
- *   chatml          plain ChatML (Qwen2.5 and other ChatML models).
- * A model served with an OpenAI style chat endpoint (VOICE_MODEL_API=chat) applies its own template instead.
- */
 export const TEMPLATES = {
   'chatml-nothink': { head: (sys, user) => `<|im_start|>system\n${sys}<|im_end|>\n<|im_start|>user\n${user}<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n`, end: '<|im_end|>', stop: ['<|im_end|>', '<|im_start|>'], user: '<|im_start|>user\n', answer: '<|im_start|>assistant\n<think>\n\n</think>\n\n' },
   chatml: { head: (sys, user) => `<|im_start|>system\n${sys}<|im_end|>\n<|im_start|>user\n${user}<|im_end|>\n<|im_start|>assistant\n`, end: '<|im_end|>', stop: ['<|im_end|>', '<|im_start|>'], user: '<|im_start|>user\n', answer: '<|im_start|>assistant\n' },
@@ -380,18 +313,11 @@ export function template(name = 'chatml-nothink') {
 export function chatPrompt(user, { persona, templateName = 'chatml-nothink' } = {}) {
   return template(templateName).head(systemPrompt(persona), user);
 }
-/** One full training example: the prompt plus the person's real words and the end marker. */
 export function trainingText(user, answer, { persona, templateName = 'chatml-nothink' } = {}) {
   const t = template(templateName);
   return `${t.head(systemPrompt(persona), user)}${answer}${t.end}\n`;
 }
 
-/**
- * Move the graphics to the person's words, never the words to the graphics. For each cue phrase the rewrite no longer
- * says, find the rewritten sentence that carries the
- * same idea (most shared words with the original sentence that held the phrase, near the same relative spot) and point
- * the cue at the opening words of that sentence. Returns a block whose cue lines name phrases the rewrite says.
- */
 export function relocateCues(block, newText, lost) {
   const { text } = paragraphParts(block);
   const sentences = (s) => {
@@ -417,7 +343,6 @@ export function relocateCues(block, newText, lost) {
       const score = shared + 0.35 * near;
       if (score > bestScore) { bestScore = score; best = j; }
     });
-    // the shortest opening of that sentence (3 to 8 words) that appears once in the rewrite
     const s = nS[best];
     let anchor = null;
     for (let k = Math.min(3, s.length); k <= Math.min(8, s.length); k++) {

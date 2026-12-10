@@ -1,30 +1,4 @@
 #!/usr/bin/env node
-/**
- * ig-metrics.mjs: the brand's Instagram numbers for the funnel (read only on Instagram, safe to rerun).
- *
- * Uses the Instagram API with Facebook Login (graph.facebook.com): the Instagram business account
- * connected to the brand's Facebook Page, and a token from a Meta app with instagram_basic,
- * instagram_manage_comments, instagram_manage_insights, pages_show_list and pages_read_engagement.
- * docs/funnel.md walks through making one.
- *
- *   refresh              checks the token; tells the owner a week before it stops working
- *   pull [--days 14]     posts of the last 35 days, numbers for the young ones -> the daily table
- *   comments [--days 14] comments on young posts -> keyword counts per post (the account's own
- *                        comments and the test users never count)
- *   account [--days 7]   account numbers per day and the follower count
- *   match                pins each registered post to its Instagram post (through Buffer)
- *   match --set <creative_id> <shortcode or link>
- *   attribution [--days 35] [--recompute]   pins DMs, taps and leads to the post that caused them
- *   prune                drops stored comments older than 90 days
- *   all                  refresh pull comments account match attribution prune
- *
- *   --dry-run   reads happen, nothing is written or sent; with no token it says what it would do
- *   --client <slug>
- *
- * Keys (names from brand.yaml publish.instagram): token_env and user_id_env (the Instagram
- * business account id). Never printed.
- * Exit codes: 0 ok, 1 error, 2 setup missing, 3 partial (no token yet, or one of several steps failed).
- */
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getKey, projectGet, bufferCmd, wantsHelp } from '../../lib/env.mjs';
@@ -42,8 +16,6 @@ const log = mkLog('ig-metrics'), warn = mkWarn('ig-metrics');
 export const GRAPH = 'https://graph.facebook.com/v25.0';
 const MEDIA_FIELDS = 'id,caption,media_type,media_product_type,permalink,shortcode,timestamp,like_count,comments_count';
 const FEED_METRICS = ['views', 'reach', 'likes', 'comments', 'saved', 'shares', 'total_interactions', 'profile_visits', 'follows'];
-// Reels do not take profile_visits or follows; they add watch time and the skip rate (the share of views
-// skipped in the first 3 seconds, Instagram's own read of how well the hook held).
 const REELS_METRICS = ['views', 'reach', 'likes', 'comments', 'saved', 'shares', 'total_interactions', 'ig_reels_avg_watch_time', 'reels_skip_rate'];
 const OPTIONAL_METRICS = ['ig_reels_avg_watch_time', 'reels_skip_rate', 'profile_visits', 'follows'];
 const ACCOUNT_METRICS = ['reach', 'profile_views', 'profile_links_taps', 'follows_and_unfollows'];
@@ -55,7 +27,6 @@ const COMMENT_RETENTION_DAYS = 90;
 const ALERT_DAYS_LEFT = 7;
 const GAP_MS = 100;
 
-/** Account numbers from one day of insights. Pure (tested). */
 export function parseAccountInsights(data) {
   const out = { reach: null, profile_views: null, profile_links_taps: null, follows: null, unfollows: null };
   for (const row of data || []) {
@@ -73,7 +44,6 @@ export function parseAccountInsights(data) {
   return out;
 }
 
-/** Keyword counts for one post's comments. The brand's own comments and test users never count. Pure (tested). */
 export function countKeywordComments(comments, magnets, excluded) {
   const byKw = {};
   const rows = comments.map((c) => {
@@ -184,7 +154,6 @@ async function main() {
             catch (e) {
               error = e.message;
               if (isPermissionError(e)) { missingPermission = true; break; }
-              // Meta renames or drops metrics now and then: drop the ones it names (or the optional ones) and retry once
               let bad = metrics.filter((n) => new RegExp(`(^|[^a-z_])${n}([^a-z_]|$)`, 'i').test(e.graphMessage || ''));
               if (!bad.length) bad = metrics.filter((n) => OPTIONAL_METRICS.includes(n));
               if (attempt === 1 || !bad.length) break;
@@ -269,7 +238,6 @@ async function main() {
         }
         const sc = shortcodeFrom(bp.externalLink);
         if (sc && bySc.get(sc)) { await setMatch(r.creative_id, bySc.get(sc), 'buffer_link'); continue; }
-        // a post Instagram made from a reminder has no link in Buffer: match on the caption and the time
         const head = normCaption(r.caption || bp.text);
         const anchor = Date.parse(r.scheduled_at || bp.sentAt || bp.dueAt || '');
         const cands = media.filter((m) => head && normCaption(m.caption) === head && (!Number.isFinite(anchor) || Math.abs(Date.parse(m.timestamp) - anchor) <= 12 * 3600000));

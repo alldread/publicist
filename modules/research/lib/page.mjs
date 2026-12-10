@@ -1,15 +1,3 @@
-/**
- * page.mjs: the one standalone HTML page shell the radar, the podcast radar, the ideas bank and
- * the scripts shelf all render into. No server, no build step: one file you open in a browser
- * (or attach to a message). It takes the brand's own colors and fonts from brand.yaml
- * (brand.colors.ink / paper / accent, brand.fonts.hook / body) and follows the reader's light
- * or dark setting.
- *
- *   import { brandTheme, renderPage, esc, pill, card } from '../research/lib/page.mjs';
- *   const html = renderPage({ theme: brandTheme(project), title, kicker, intro, updated, sections });
- *
- * sections: [{ id, title, note, html, count, wide }]. wide: true gives long reading cards a wider column. Each section's html is usually a run of card(...) calls.
- */
 import { projectGet } from '../../../lib/env.mjs';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -41,7 +29,6 @@ export function pill(text, tone = 'plain') {
   return `<span class="pill" data-tone="${esc(tone)}">${esc(text)}</span>`;
 }
 
-/** A card: title, an optional line of pills, an optional body (already HTML), optional footer HTML. */
 export function card({ title, href, pills = [], meta = '', body = '', footer = '', tone = '' }) {
   const head = href ? `<a href="${esc(href)}" rel="noopener">${esc(title)}</a>` : esc(title);
   return `<article class="card"${tone ? ` data-tone="${esc(tone)}"` : ''}>
@@ -51,7 +38,6 @@ ${footer ? `<footer>${footer}</footer>` : ''}
 </article>`;
 }
 
-/** A copy button for a take or a hook: the text rides in a data attribute. */
 export function copyButton(text, label = 'Copy') {
   return `<button type="button" class="copy" data-copy="${esc(text)}">${esc(label)}</button>`;
 }

@@ -1,4 +1,3 @@
-// py.mjs: run one of this module's python helpers with the publicist python, with a plain reason when it fails.
 import { spawnSync } from 'node:child_process';
 import { pythonBin } from '../../../lib/env.mjs';
 

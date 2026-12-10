@@ -1,34 +1,4 @@
 #!/usr/bin/env node
-/**
- * ig-render.mjs: turn a batch page of designed posts into the files that get posted.
- *
- * The weekly run writes ONE self contained HTML page per batch (start from
- * templates/ig-batch.html). This script opens it in a headless browser, checks it, and
- * writes one PNG per still, one PNG per carousel slide and one silent MP4 per animated reel.
- *
- * The page contract:
- *   <section class="creative" data-id="s-discount" data-kind="static|carousel|reel" [data-duration="12"]>
- *     <div class="canvas" style="--w:1080px;--h:1350px"> ... </div>     one canvas, or one per carousel slide
- *   </section>
- *   Canvas sizes: 1080x1350 (portrait), 1080x1080 (square), 1080x1920 (reel). Nothing may scale a canvas.
- *   A reel registers itself:  window.REELS['<id>'] = { duration: 12, seek(t) { ...draw the frame at t seconds... } }
- *   seek must be a pure function of t (no timers); it may return a promise (it is awaited). Optional:
- *   coverAt (seconds: the frame saved as the cover, default 0) and checkpoints (seconds at which the
- *   reel is checked against the Instagram Reels safe zone, default: the cover frame).
- *   The page may set window.SM_READY (a promise) when it needs time to lay itself out; it is awaited.
- *   Watermark: every still canvas carries exactly one element with class "watermark" and a reel at
- *   most one. With --client the brand decides: design.watermark: false means none anywhere, and
- *   design.watermark_on_reels: true means exactly one on reels too.
- *
- * Usage:
- *   ig-render.mjs <index.html> [--client <slug>] [--out <dir>] [--only id1,id2] [--fps 30] [--check] [--chrome]
- *   --check   run the checks only and write nothing.
- *   --client  also checks the watermark text and the banned phrases from that project.
- *   --chrome  render in the installed Google Chrome instead of Playwright's own browser (needed when a
- *             reel plays an H.264 .mp4 background; the design build turns those into .webm by itself).
- * Output: <out>/<id>.png | <id>-01.png ... | <id>.mp4, and <out>/manifest.json. Default out: <page folder>/render.
- * Exit code 1 when a check fails; nothing is written for a failing creative.
- */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -57,7 +27,6 @@ let project = null;
 if (clientSlug(argv)) { try { project = await loadProject(clientSlug(argv)); } catch (e) { die(e.message); } }
 const watermark = project ? String(projectGet(project, 'watermark', '')) : '';
 const banned = project ? (projectGet(project, 'voice.banned_phrases', []) || []).map(s => String(s).toLowerCase()) : [];
-// the brand's taste settings (design: and voice.no_dashes in brand.yaml); without --client the old fixed rules hold
 const marksOn = project ? projectGet(project, 'design.watermark', true) !== false : true;
 const reelMarks = project ? (marksOn && projectGet(project, 'design.watermark_on_reels', false) === true ? 'one' : 'none') : 'any';
 const dashOk = project ? (projectGet(project, 'voice.no_dashes') !== undefined ? projectGet(project, 'voice.no_dashes') === false : projectGet(project, 'design.punctuation.long_dash', false) === true) : false;
@@ -78,7 +47,6 @@ try {
   await page.evaluate(async () => { await document.fonts.ready; if (window.SM_READY) await window.SM_READY; });
   if (pageErrors.length) problems.push(`the page has script errors: ${pageErrors.slice(0, 3).join(' | ')}`);
 
-  // read the page: every creative, its canvases, and what the checks need
   const creatives = await page.evaluate(() => [...document.querySelectorAll('.creative')].map(sec => ({
     id: sec.dataset.id || '', kind: sec.dataset.kind || '', duration: Number(sec.dataset.duration || 0),
     hasReel: !!(window.REELS && window.REELS[sec.dataset.id] && typeof window.REELS[sec.dataset.id].seek === 'function'),
@@ -88,8 +56,6 @@ try {
     canvases: [...sec.querySelectorAll('.canvas')].map(c => {
       const r = c.getBoundingClientRect();
       const marks = [...c.querySelectorAll('.watermark')];
-      // text that runs out of its own box, or out of the canvas
-      // measured on the text itself (a Range), so a nowrap line that overflows its box is caught too
       const spill = [];
       const walk = document.createTreeWalker(c, NodeFilter.SHOW_TEXT);
       for (let n = walk.nextNode(); n; n = walk.nextNode()) {
@@ -130,7 +96,7 @@ try {
       else if (want === 'none' && cv.marks.length) errs.push(`${where}${cv.marks.length} watermark element(s); this brand puts none here (design.watermark${c.kind === 'reel' ? '_on_reels' : ''})`);
       else if (want === 'any' && cv.marks.length > 1) errs.push(`${where}${cv.marks.length} watermark elements; at most one`);
       else if (watermark && cv.marks.length && cv.marks[0] !== watermark) errs.push(`${where}the watermark reads "${cv.marks[0]}"; the project's is "${watermark}"`);
-      const words = c.kind === 'reel' ? cv.all : cv.text;   // a reel's later scenes are hidden at load; read them all
+      const words = c.kind === 'reel' ? cv.all : cv.text;
       if (!dashOk && /[—–]/.test(words)) errs.push(`${where}a long dash in the text; the house rule is none (design.punctuation.long_dash)`);
       for (const b of banned) if (b && words.toLowerCase().includes(b)) errs.push(`${where}banned phrase "${b}"`);
       if (cv.spill.length) errs.push(`${where}text runs outside the canvas: "${cv.spill[0]}"`);
@@ -142,7 +108,6 @@ try {
     c.ok = !errs.length;
   }
 
-  // reels: nothing that matters may sit under Instagram's own buttons, header or caption (checked at each checkpoint)
   for (const c of creatives) {
     if (c.kind !== 'reel' || !c.hasReel || !c.ok) continue;
     const times = [...new Set([c.coverAt, ...(Array.isArray(c.checkpoints) ? c.checkpoints : [])].map(Number).filter(t => t >= 0))];

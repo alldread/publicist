@@ -1,11 +1,6 @@
-/**
- * intake-lib.mjs: the pure rules behind intake.mjs (new recordings in) and archive.mjs (finals out, disk freed).
- * Nothing here touches a disk or a network, so every rule is tested (tests/intake.test.mjs).
- */
 import path from 'node:path';
 import { makeClock } from '../../lib/clock.mjs';
 
-/** OBS names a take by its start time: "2030-01-04 10-31-28.mp4" (an underscore also works). */
 export const TAKE_RE = /^(\d{4})-(\d{2})-(\d{2})[ _](\d{2})-(\d{2})-(\d{2})\.(mp4|mkv|mov)$/i;
 export const VIDEO_RE = /\.(mp4|mkv|mov|m4v)$/i;
 
@@ -19,14 +14,6 @@ export function parseTakeName(name) {
 
 export const RULES = { minMinutes: 4, minMbPerMin: 100, settleSeconds: 120 };
 
-/**
- * The folder listing -> takes. rows: [{name, size, mtime (seconds), seconds? (length from ffprobe)}].
- *   recording  still being written (an OBS .mkv with no .mp4 yet, or changed in the last settleSeconds)
- *   skipped    shorter than minMinutes, or tiny for its length (a test, or a blank picture)
- *   ready      everything else
- * The start is the time in an OBS style name (in the brand's zone), else the file's change time minus its length.
- * A file whose length is unknown and whose name has no time is "waiting" until the caller measures it.
- */
 export function describeTakes(rows, { now, tz, rules = RULES }) {
   const clock = makeClock(tz);
   const groups = new Map();
@@ -58,13 +45,11 @@ export function describeTakes(rows, { now, tz, rules = RULES }) {
   return out.sort((a, b) => (a.start ?? 0) - (b.start ?? 0));
 }
 
-/** Only takes that started after the high water mark, so the old recordings in a folder are never sent. */
 export function newTakes(takes, highWater) {
   if (!Number.isFinite(highWater)) throw new Error('no high water mark: refusing to treat every old recording as new');
   return takes.filter(t => t.start != null && t.start > highWater);
 }
 
-/** Where to carry on a copy: have = bytes already at the far end, total = the full size. */
 export function resumeOffset(have, total) {
   if (!Number.isInteger(total) || total <= 0) throw new Error(`bad total size: ${total}`);
   const h = Number.isFinite(have) && have > 0 ? Math.floor(have) : 0;
@@ -72,7 +57,6 @@ export function resumeOffset(have, total) {
   return { offset: h, remaining: total - h, done: h === total };
 }
 
-/** Is `date` inside the window? "HH:MM" in tz; a window may wrap past midnight (21:00 to 07:00). Same start and end means all day. */
 export function inWindow(date, { start = '21:00', end = '07:00', tz }) {
   const mins = s => { const m = /^(\d{1,2}):(\d{2})$/.exec(s); if (!m || Number(m[1]) > 24 || Number(m[2]) > 59) throw new Error(`bad time "${s}", use HH:MM`); return Number(m[1]) * 60 + Number(m[2]); };
   const p = makeClock(tz).parts(date);
@@ -88,17 +72,10 @@ export function parseWindow(str) {
 
 export const gb = n => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n >= 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(0, Math.round(n / 1e3))} KB`);
 
-/** A folder name every computer accepts. */
 export function safeTitle(s) {
   return String(s || '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').replace(/^[. ]+|[. ]+$/g, '').slice(0, 120) || 'Untitled';
 }
 
-/**
- * The archive plan for one published long video. item: the approved gate item. It may carry
- *   clips: ["/path/vert-a.mp4", ...]  the short clips made from it (kept with it)
- *   work:  ["/path/to/working/folder", ...]  heavy working files to delete once the finals are safe
- * Only paths under one of `deletableRoots` are ever deleted; anything else is listed as kept, with why.
- */
 export function archivePlan(item, { gateDir, finalsDir, date, deletableRoots = [] }) {
   const abs = f => (path.isAbsolute(f) ? f : path.join(gateDir, String(f).split('#')[0]));
   const long = item.fullFile ? abs(item.fullFile) : item.assets && item.assets[0] ? abs(item.assets[0]) : null;

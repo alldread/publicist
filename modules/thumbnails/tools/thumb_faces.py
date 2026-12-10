@@ -1,11 +1,3 @@
-"""thumb_faces.py: find the speaker's best thumbnail faces in a scan of the video.
-Usage: python thumb_faces.py <scan.mp4> <fps of the scan> <out.json> [--sheet sheet.jpg]
-The scan is a small copy of the edit's base (no graphics), a few frames a second. Every frame is scored with MediaPipe's
-face landmarker (blendshapes): eyes open, looking at the camera, how sharp the face is, and what the face is doing.
-Out: {"picks": {"shock": [...], "grin": [...], "doubt": [...], "serious": [...]}, each [{t, score, ...}] best first,
-at least 4 s apart}. A thumbnail face is never mid blink, and the mouth is either closed, smiling or wide open on purpose.
-Model: Google's face_landmarker.task (3.6 MB), at FACE_LANDMARKER_MODEL; thumbs.mjs downloads it once (cutout/lib/models.mjs).
-"""
 import json, os, sys
 import cv2, numpy as np
 import mediapipe as mp
@@ -16,9 +8,7 @@ MODEL = os.environ.get('FACE_LANDMARKER_MODEL', '')
 if not os.path.exists(MODEL): sys.exit('no face landmarker model: set FACE_LANDMARKER_MODEL (thumbs.mjs downloads it)')
 EMOTIONS = ('shock', 'grin', 'doubt', 'serious')
 
-
 def emotions(b):
-    """Blendshapes -> a score per emotion, 0 to 1."""
     g = lambda *k: float(np.mean([b.get(x, 0.0) for x in k]))
     smile = g('mouthSmileLeft', 'mouthSmileRight'); jaw = b.get('jawOpen', 0.0)
     brow_up = max(b.get('browInnerUp', 0.0), g('browOuterUpLeft', 'browOuterUpRight')); brow_down = g('browDownLeft', 'browDownRight')
@@ -33,9 +23,7 @@ def emotions(b):
         'serious': min(1.0, 0.6 * (1 - min(1.0, jaw * 3)) + 0.25 * brow_down + 0.15 * press - 0.6 * smile),
     }
 
-
-GAP_OPEN = 0.03   # lips this far apart (in face heights) is an open mouth
-
+GAP_OPEN = 0.03
 
 def main():
     scan, fps, out = sys.argv[1], float(sys.argv[2]), sys.argv[3]
@@ -58,14 +46,13 @@ def main():
         m = np.array(res.facial_transformation_matrixes[0])[:3, :3]
         yaw = float(np.degrees(np.arctan2(-m[2, 0], np.hypot(m[0, 0], m[1, 0])))); roll = float(np.degrees(np.arctan2(m[1, 0], m[0, 0])))
         pitch = float(np.degrees(np.arctan2(m[2, 1], m[2, 2])))
-        gap = float(np.hypot(*(pts[13] - pts[14])) / max(1.0, y1 - y0))   # inner lips apart, in face heights: the blendshape misses a smiling open mouth
+        gap = float(np.hypot(*(pts[13] - pts[14])) / max(1.0, y1 - y0))
         rows.append({'t': round(t, 4), 'gap': gap, 'sharp': float(cv2.Laplacian(face, cv2.CV_64F).var()), 'blink': max(b.get('eyeBlinkLeft', 0), b.get('eyeBlinkRight', 0)),
                      'away': max(b.get('eyeLookOutLeft', 0), b.get('eyeLookOutRight', 0), b.get('eyeLookUpLeft', 0), b.get('eyeLookDownLeft', 0)),
                      'jaw': b.get('jawOpen', 0.0), 'smile': (b.get('mouthSmileLeft', 0) + b.get('mouthSmileRight', 0)) / 2,
                      'yaw': yaw, 'roll': roll, 'pitch': pitch, 'box': [float(x0), float(y0), float(x1 - x0), float(y1 - y0)], 'emo': emotions(b)})
     if not rows: raise SystemExit('no face found in the scan')
     if '--refine' in sys.argv:
-        # a short full size clip around a pick: the single best frame for that emotion (sharp, eyes open, not mid word)
         e = sys.argv[sys.argv.index('--refine') + 1]; smax = max(r['sharp'] for r in rows) or 1.0
         def q(r):
             midword = (0.12 < r['jaw'] < 0.45 and r['smile'] < 0.35) or (e in ('doubt', 'serious') and r['gap'] > GAP_OPEN)
@@ -79,7 +66,6 @@ def main():
         cand = []
         for r in rows:
             if r['blink'] > 0.45 or r['sharp'] < lo or abs(r['yaw']) > 22 or abs(r['pitch']) > 22: continue
-            # mid word: the jaw half open with no smile. Shock is the one face that may be wide open.
             midword = (0.12 < r['jaw'] < 0.45 and r['smile'] < 0.35) or (e in ('doubt', 'serious') and r['gap'] > GAP_OPEN)
             if midword and e != 'shock': continue
             if e == 'shock' and r['jaw'] < 0.25 and r['emo']['shock'] < 0.5: continue
@@ -103,6 +89,5 @@ def main():
             while len(tiles) % 6: tiles.append(np.zeros((260, 260, 3), np.uint8))
         cv2.imwrite(sheet, np.vstack([np.hstack(tiles[i:i + 6]) for i in range(0, len(tiles), 6)]))
     print(json.dumps({e: [r['t'] for r in picks[e][:3]] for e in EMOTIONS}))
-
 
 main()

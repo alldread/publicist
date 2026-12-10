@@ -1,33 +1,22 @@
-// vert-plan-rules.mjs: what the vertical clip planner (vert-plan.mjs) asks the model and how code checks the answers
-// Two jobs: pick the clips out of a finished long video, and write each clip's graphics list. The model
-// proposes; everything here decides. Timing never leaves lib/vert-rules.mjs, the maths vert.mjs itself cuts with.
-//   node --test test/vert-plan.test.mjs
 import { norm, normWords, findPhrase, rangeSeg, clipFinder, placeVisuals, readNeed, visualWordCount, BUSY_PER_MIN } from './vert-rules.mjs';
 
-export const LEN = { min: 35, max: 60 };                    // a clip's seconds
-export const GATE = { hook: 4, completeness: 4, understandability: 4, editing: 4, confidence: 75 };   // speaker-week.md, the scorecard gates, plus the first line
-export const GRAPHICS = { min: 5, max: 7 };                 //: calm, but not two slides and captions
+export const LEN = { min: 35, max: 60 };
+export const GATE = { hook: 4, completeness: 4, understandability: 4, editing: 4, confidence: 75 };
+export const GRAPHICS = { min: 5, max: 7 };
 export const STYLES = ['stack', 'letterbox', 'room', 'push', 'cutout'];
 export const KINDS = ['number', 'stamp', 'line', 'list', 'versus', 'bars'];
 export const TONES = ['navy', 'cream', 'rust'];
 export const MAX_PIECES = 2;
-const BARE_MAX = 14;       // seconds with nothing on the board before it reads as "all captions"
-const DENSE_SLIDE = 12;   // words on a slide of the long video before its type is too small for a phone
-const OPEN_PULL = 3;       // a first graphic this close to the start is shown from the first frame
-const FLASH = 1.5;         // a slide of the long video seen for less than this between two graphics is a flicker
+const BARE_MAX = 14;
+const DENSE_SLIDE = 12;
+const OPEN_PULL = 3;
+const FLASH = 1.5;
 
-// ---------- sentences ----------
 const SENT_END = /[.?!]["')\]]?$/;
 const LEAD_INS = new Set(['so', 'and', 'but', 'now', 'well', 'okay', 'ok', 'right', 'look', 'because', 'then', 'or']);
-// words a sentence never ends on, and a clip never starts just after (used only where the transcript has no full stops)
 const DANGLERS = new Set(['a', 'an', 'the', 'to', 'of', 'and', 'or', 'but', 'so', 'then', 'that', 'if', 'is', 'are', 'was', 'were', 'be', 'for', 'in', 'on', 'at', 'with', 'from', 'by', 'as', 'than', 'your', 'our', 'their', 'my', 'his', 'its', 'we', 'i', 'you', 'they', 'it', 'he', 'more', 'very', 'because', 'which', 'who', 'when', 'while', 'into', 'about', "it's", "that's", "we're", "they're", "i'm", "you're", 'not', 'can', 'will', 'would', 'could', 'should', 'have', 'has', 'had', 'just', 'like']);
 const bare = (w) => String(w).toLowerCase().replace(/[^a-z0-9$%']/g, '');
 
-/**
- * Where sentences end in the punctuated words (words.long.json). Whisper drops every full stop over some stretches
- * (five of them in one real video, up to 112 words): a run of more than 30 words with no stop is `blind`, and an edge inside
- * one cannot be proven from the transcript.
- */
 export function sentenceMap(lw) {
   const end = lw.map((w) => SENT_END.test(w.word));
   const blind = new Array(lw.length).fill(false);
@@ -42,11 +31,6 @@ export function sentenceMap(lw) {
   return { end, blind, isStart: (i) => i === 0 || end[i - 1] };
 }
 
-/**
- * A clip piece's edges: it starts on a sentence start (a lead in word or two such as "So" may be skipped) and ends on a
- * sentence end. An edge a few words off is moved to the nearest one. Returns { start, end, moved[], unverified } or
- * { error }.
- */
 export function fixEdges(lw, map, start, end) {
   const moved = [];
   let unverified = false, s = start, e = end;
@@ -59,7 +43,7 @@ export function fixEdges(lw, map, start, end) {
     return false;
   };
   if (!startOk(s)) {
-    let b = s - 1;                                    // in a stretch with no full stops: step back over a lead in word or two
+    let b = s - 1;
     while (b > 0 && s - b < 3 && LEAD_INS.has(bare(lw[b].word))) b--;
     if (map.blind[s] && map.blind[b] && (map.end[b] || !DANGLERS.has(bare(lw[b].word)))) unverified = true;
     else {
@@ -81,15 +65,9 @@ export function fixEdges(lw, map, start, end) {
   return { start: s, end: e, moved, unverified };
 }
 
-// ---------- the words vert.mjs finds a range by ----------
 const firstAt = (W, phrase, from) => { try { return findPhrase(W, phrase, from); } catch { return -1; } };
 const say = (words, i, n) => words.slice(i, i + n).map((w) => w.word).join(' ');
 
-/**
- * The first and last words of a range, as vert.mjs needs them: the first phrase must be the FIRST place those words are
- * said in the whole video, and the last phrase the first place they are said after the start. Each grows from three
- * words until that is true. Returns { first, last } or null.
- */
 export function rangePhrases(words, i, j) {
   const W = normWords(words);
   let first = null, last = null;
@@ -104,7 +82,6 @@ export function rangePhrases(words, i, j) {
   return first && last ? { first, last } : null;
 }
 
-// ---------- what the speaker says, for checking a graphic's words against it ----------
 const NUM_WORDS = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90, hundred: 100, thousand: 1000, million: 1e6, billion: 1e9, half: 0.5, twice: 2, double: 2, first: 1, second: 2, third: 3, fourth: 4, fifth: 5, once: 1 };
 const UNITS = { k: 'thousand', m: 'million', mm: 'million', b: 'billion', bn: 'billion', x: 'times' };
 const MULT = { k: 1e3, m: 1e6, mm: 1e6, b: 1e9, bn: 1e9 };
@@ -117,7 +94,6 @@ const stem = (w) => {
 const sameStem = (a, b) => a === b || (a.length >= 4 && b.length >= 4 && (a.startsWith(b) || b.startsWith(a)));
 const numsIn = (s) => (String(s).match(/\d[\d,]*(?:\.\d+)?/g) || []).map((x) => Number(x.replace(/,/g, '')));
 
-/** Everything the speaker says in a stretch of words, ready to check a graphic against: word stems, the numbers, the plain words. */
 export function spokenIn(clipWords) {
   const raw = clipWords.map((w) => String(w.word));
   const low = raw.map(bare);
@@ -137,19 +113,13 @@ export function spokenIn(clipWords) {
     }
     if ((low[i] === 'a' || low[i] === 'one') && MULT[{ thousand: 'k', million: 'm', billion: 'b' }[low[i + 1]]]) nums.add(1);
   });
-  // two words said as one name ("Example Corp" for ExampleCorp)
   const joined = new Set(low);
   for (let i = 0; i + 1 < low.length; i++) joined.add(low[i] + low[i + 1]);
   return { stems, plain, nums, joined, text: low.join(' ') };
 }
 
-/** Every piece of text a viewer reads on a graphic. */
 export const textFields = (g) => [g.text, g.sub, g.label, g.kicker, g.value, g.title, ...(g.items || []), ...(g.bars || []).flatMap((b) => [b.label, b.show]), g.left?.label, g.left?.value, g.right?.label, g.right?.value].filter((x) => typeof x === 'string' && x.trim());
 
-/**
- * Is this text made of what the speaker says? Every number and every name must be in the speaker's words; of the other words, at most two
- * and at most four in ten may be the planner's own (a joining label such as "offered"). Returns a list of problems.
- */
 export function groundText(fields, spoken) {
   const problems = [];
   let total = 0, missed = [];
@@ -163,7 +133,7 @@ export function groundText(fields, spoken) {
     const tokens = [...field.matchAll(/[A-Za-z][A-Za-z']*/g)];
     tokens.forEach((m, k) => {
       const w = m[0], lw = w.toLowerCase().replace(/'s$/, '');
-      if (m.index > 0 && /\d/.test(field[m.index - 1])) return;   // a unit letter riding a number (3.35B, 2.5x)
+      if (m.index > 0 && /\d/.test(field[m.index - 1])) return;
       if (lw.length < 3 || STOP.has(lw) || NUM_WORDS[lw] != null) return;
       const said = [...spoken.stems].some((s) => sameStem(s, stem(lw))) || spoken.joined.has(lw.replace(/[^a-z0-9]/g, ''));
       const before = field.slice(0, m.index).trimEnd();
@@ -177,8 +147,6 @@ export function groundText(fields, spoken) {
   return problems;
 }
 
-// ---------- step 1: pick the clips ----------
-/** The transcript the model reads: word number and word, a new line at each sentence end, the time at each line start. */
 export function transcriptLines(lw, from = 0, to = lw.length - 1) {
   const lines = [];
   let cur = [];
@@ -191,7 +159,6 @@ export function transcriptLines(lw, from = 0, to = lw.length - 1) {
   return lines.join('\n');
 }
 
-/** One line about who is talking and to whom, from the brand (empty without one). */
 export function aboutLine(st = {}) {
   const bits = [st.speaker && st.speaker !== 'the speaker' ? `The speaker is ${st.speaker}` : '', st.about ? `(${st.about})` : '', st.audience ? `talking to ${st.audience}` : ''].filter(Boolean);
   return bits.length ? ` ${bits.join(' ')}.` : '';
@@ -239,11 +206,6 @@ ${transcriptLines(lw)}`;
 
 const overlap = (a, b) => a.pieces.some(([i, j]) => b.pieces.some(([p, q]) => i <= q && p <= j));
 
-/**
- * Check the model's candidates. `words` are plan.long.json's words (what vert.mjs searches), `lw` the same words with
- * punctuation (words.long.json). Returns { clips (the best `count`, best first), reserve (passed, but not in the best
- * `count`), errors (one plain line per rejected candidate) }.
- */
 export function checkPicks(ans, { words, lw, duration, count = 6, taken = [] }) {
   const errors = [], ok = [];
   const map = sentenceMap(lw);
@@ -267,7 +229,7 @@ export function checkPicks(ans, { words, lw, duration, count = 6, taken = [] }) 
     }
     for (let k = 1; k < pieces.length; k++) {
       if (pieces[k][0] <= pieces[k - 1][1]) return bad('the pieces must be in the video\'s order and must not overlap');
-      if (pieces[k][0] === pieces[k - 1][1] + 1) { pieces[k - 1][1] = pieces[k][1]; pieces.splice(k, 1); k--; }   // two pieces that touch are one
+      if (pieces[k][0] === pieces[k - 1][1] + 1) { pieces[k - 1][1] = pieces[k][1]; pieces.splice(k, 1); k--; }
     }
     const segs = pieces.map(([i, j], k) => rangeSeg(words, i, j, k === 0, duration).seg);
     const seconds = segs.reduce((t, [a, b]) => t + (b - a), 0);
@@ -309,8 +271,6 @@ export function checkPicks(ans, { words, lw, duration, count = 6, taken = [] }) 
 function firstSentence(lw, map, [i, j]) { let e = i; while (e < j && !map.end[e] && e - i < 24) e++; return lw.slice(i, e + 1).map((w) => w.word).join(' '); }
 function lastSentence(lw, map, [i, j]) { let s = j; while (s > i && !map.end[s - 1] && j - s < 24) s--; return lw.slice(s, j + 1).map((w) => w.word).join(' '); }
 
-// ---------- step 2: a clip's graphics ----------
-/** What the long video already puts on the board inside a clip: its slides and its definition and key line cards. */
 export function boardEvents(plan, segs, slideTexts = []) {
   const ev = [];
   const texts = new Map(slideTexts.map((t) => [Number(t.slide), String(t.text || '').replace(/&amp;/g, '&')]));
@@ -318,7 +278,6 @@ export function boardEvents(plan, segs, slideTexts = []) {
   for (const b of plan.beats || []) {
     const sl = (b.items || []).find((it) => it.kind === 'slide' && it.src);
     if (!sl) continue;
-    // a slide was drawn for a wide screen: with more than a dozen words on it the type is too small to read on a phone
     const text = texts.get(Number((String(sl.src).match(/g-(\d+)\.jpg$/) || [])[1])) || '';
     put(b.t0, b.t1, text ? `slide: ${text.slice(0, 160)}` : 'slide', text.split(/[\s|]+/).filter(Boolean).length > DENSE_SLIDE);
   }
@@ -399,7 +358,6 @@ const LIMITS = {
       req(b, 'label', 24, e, `bar ${k + 1}`); req(b, 'show', 6, e, `bar ${k + 1}`);
       if (!(Number(b.value) > 0)) e.push(`bar ${k + 1} needs a value above 0`);
     });
-    // drawn to scale: each bar's value must be its shown figure, in one shared unit
     const real = g.bars.map((b) => { const n = numsIn(b.show || '')[0]; const u = (String(b.show || '').match(/\d\s?(k|mm|m|bn|b)\b/i) || [])[1]; return n == null ? null : n * (u ? MULT[u.toLowerCase()] : 1); });
     if (real.every((r) => r != null && r > 0) && g.bars.every((b) => Number(b.value) > 0)) {
       const k0 = Number(g.bars[0].value) / real[0];
@@ -415,7 +373,6 @@ const logosOf = (g) => [g.logo, g.left?.logo, g.right?.logo, ...(g.bars || []).m
 const saysCompany = (spoken, name) => [...spoken.joined].some((w) => w.replace(/[^a-z0-9]/g, '') === name || (w.length >= 4 && (w.replace(/[^a-z0-9]/g, '').startsWith(name) || name.startsWith(w.replace(/[^a-z0-9]/g, '')))));
 const labelOf = (g) => `${g.kind} "${String(g.value || g.text || g.title || g.left?.value || g.bars?.[0]?.show || '').slice(0, 30)}"`;
 
-/** Keep only the fields the renderer reads, trimmed. */
 function tidy(g) {
   const s = (x) => (typeof x === 'string' ? x.replace(/\s+/g, ' ').trim() : x);
   const side = (x) => (x && typeof x === 'object' ? { ...(x.logo ? { logo: logoName(x.logo) } : {}), label: s(x.label), value: s(x.value) } : x);
@@ -429,17 +386,13 @@ function tidy(g) {
   return out;
 }
 
-/**
- * The graphics file vert.mjs reads, written from word numbers: each `at`, `end` and `ats` becomes the shortest run of
- * the words that vert.mjs finds at exactly that word (it searches forward from the graphic before).
- */
 export function toFile(items, words, segs) {
   const { findIn } = clipFinder(words, segs);
   const phrase = (target, from) => {
     for (let n = 2; n <= 9 && target + n <= words.length; n++) {
       const p = say(words, target, n);
       if (norm(p).split(' ').length !== n) continue;
-      try { if (findIn(p, from) === target) return p; } catch { /* longer */ }
+      try { if (findIn(p, from) === target) return p; } catch { }
     }
     throw new Error(`no words to find word ${target} by`);
   };
@@ -455,12 +408,6 @@ export function toFile(items, words, segs) {
   });
 }
 
-/**
- * Check a clip's graphics. `ans` is the model's answer ({graphics, companies}); `clip` has pieces and segs; `words`
- * are plan.long.json's words, `lw` the punctuated ones; `logos` the logo names on file; `events` from boardEvents.
- * Returns { items: [{ at, end|hold, ats, g, errors[], t0, t1 }], soft[] (worth one retry, never a reason to drop),
- * needLogos (names not on file yet), companies }.
- */
 export function checkGraphics(ans, { clip, words, lw, logos = new Set(), events = [] }) {
   const pieceOf = (i) => clip.pieces.findIndex(([a, b]) => i >= a && i <= b);
   const spoken = spokenIn(clip.pieces.flatMap(([i, j]) => lw.slice(i, j + 1)));
@@ -481,7 +428,7 @@ export function checkGraphics(ans, { clip, words, lw, logos = new Set(), events 
     if (raw.end != null) {
       const end = Number(raw.end);
       if (!Number.isInteger(end) || end <= at) errors.push(`"end" ${raw.end} must be a later word in the same piece (words ${clip.pieces[p][0]} to ${pEnd})`);
-      else if (end > pEnd) it.hold = +(words[pEnd].end - words[at].start + 0.5).toFixed(1);   // to the end of the piece
+      else if (end > pEnd) it.hold = +(words[pEnd].end - words[at].start + 0.5).toFixed(1);
       else it.end = end;
     }
     if (it.end == null && it.hold == null) {
@@ -504,18 +451,14 @@ export function checkGraphics(ans, { clip, words, lw, logos = new Set(), events 
     }
     items.push(it);
   }
-  // one graphic at a time: a graphic that would still be up when the next one starts leaves on the next one's word
   const live = items.filter((it) => !it.dead);
   live.forEach((it, k) => {
     const next = live[k + 1];
     if (!next || pieceOf(next.at) !== pieceOf(it.at)) return;
     if (it.end != null ? it.end > next.at : words[it.at].start + it.hold > words[next.at].start - 0.05) { delete it.hold; it.end = next.at; if (it.ats) { it.ats = it.ats.filter((a) => a < next.at); if (!it.ats.length) delete it.ats; } }
   });
-  // the first frame: a first graphic that starts inside the first 3 seconds is up from the clip's first word, so the
-  // clip opens on the hook and not on a bare board
   if (live[0] && pieceOf(live[0].at) === 0 && words[live[0].at].start - words[clip.pieces[0][0]].start <= OPEN_PULL) live[0].at = clip.pieces[0][0];
   place(live, { clip, words, events, soft });
-  // every company the speaker names should be on a graphic
   const used = new Set(live.flatMap((it) => logosOf(it.g)));
   for (const name of new Set([...logos, ...Object.keys(companies)])) if (!used.has(name) && saysCompany(spoken, name)) soft.push(`the speaker names ${companies[name] || name} in this clip but no graphic carries its logo ("logo": "${name}")`);
   if (live.length < GRAPHICS.min) soft.push(`only ${live.length} graphics; a clip needs ${GRAPHICS.min} to ${GRAPHICS.max}`);
@@ -523,15 +466,12 @@ export function checkGraphics(ans, { clip, words, lw, logos = new Set(), events 
   return { items, soft, needLogos: [...needLogos], companies };
 }
 
-/** Time every live graphic with vert.mjs's own maths, mark the ones that cannot be read, and look at the board as a whole. */
 function place(live, { clip, words, events, soft }) {
   if (!live.length) return;
   let placed;
   const time = () => { placed = placeVisuals(words, clip.segs, toFile(live, words, clip.segs)); placed.visuals.forEach((v, k) => { live[k].t0 = v.t0; live[k].t1 = v.t1; }); };
   try {
     time();
-    // a slide of the long video seen for a few frames beside a graphic is a flicker: the graphic starts a word earlier
-    // or stays a word longer so it covers the slide (code can fix this, so the model is never asked to)
     for (let pass = 0; pass < 4; pass++) if (healFlashes(live, clip, words, boardState(live, clip, events).flashes)) time(); else break;
   } catch (e) { soft.push(`the graphics could not be timed: ${e.message}`); return; }
   placed.visuals.forEach((v, k) => {
@@ -544,7 +484,6 @@ function place(live, { clip, words, events, soft }) {
   if (board.perMin > BUSY_PER_MIN) soft.push(`too busy: ${live.length} graphics plus ${board.shown} of the long video's own slides in ${board.total.toFixed(0)} s. Use fewer graphics or cover the slides`);
   if (board.bare > BARE_MAX) soft.push(`nothing is on the board for ${board.bare.toFixed(0)} s (from ${clipTime(clip, board.bareAt).toFixed(0)} s into the clip): put a graphic there`);
 }
-/** Move a graphic's first or last word so it covers a sliver of slide beside it. True when something moved. */
 function healFlashes(live, clip, words, flashes) {
   let moved = false;
   const pieceOf = (i) => clip.pieces.find(([a, b]) => i >= a && i <= b);
@@ -568,7 +507,6 @@ function healFlashes(live, clip, words, flashes) {
   }
   return moved;
 }
-/** Keep the graphic that ends at (or up to 2 s before) a small type slide up until the slide has gone or the next graphic starts. */
 function coverSmall(live, clip, words, small) {
   let moved = false;
   for (const d of small) {
@@ -585,7 +523,6 @@ function coverSmall(live, clip, words, small) {
 }
 const clipTime = (clip, t) => { let off = 0; for (const [a, b] of clip.segs) { if (t >= a - 0.001 && t <= b + 0.001) return off + t - a; off += b - a; } return off; };
 
-/** What the board carries through the clip: the graphics, plus the long video's slides and cards wherever no graphic covers them. */
 export function boardState(live, clip, events) {
   const total = clip.segs.reduce((n, [a, b]) => n + (b - a), 0);
   const vis = live.filter((it) => it.t0 != null).map((it) => [it.t0, it.t1]);
@@ -598,7 +535,6 @@ export function boardState(live, clip, events) {
     for (const [p, q] of parts) { if (q - p < FLASH) flashes.push({ t0: p, t1: q, what: e.what }); else if (e.dense) small.push({ t0: p, t1: q, what: e.what }); open.push([p, q]); }
     if (parts.some(([p, q]) => q - p >= FLASH)) shown++;
   }
-  // the longest stretch with nothing up, in the clip's own time
   const spans = [...vis, ...open].map(([a, b]) => [clipTime(clip, a), clipTime(clip, b)]).sort((x, y) => x[0] - y[0]);
   let bare = 0, bareAt = clip.segs[0][0], edge = 0, at = 0;
   for (const [a, b] of [...spans, [total, total]]) { if (a - edge > bare) { bare = a - edge; at = edge; } edge = Math.max(edge, b); }
@@ -607,16 +543,10 @@ export function boardState(live, clip, events) {
   return { total, shown, flashes, small, bare, bareAt, perMin: (live.length + shown) / (total / 60) };
 }
 
-/** One plain line per problem, for the retry. */
 export function problemsOf(res) {
   return [...res.items.flatMap((it, k) => it.errors.map((e) => `graphic ${k + 1} (${labelOf(it.g)}): ${e}`)), ...res.soft];
 }
 
-/**
- * The final list: graphics with a problem are dropped, a logo that is not on file is taken off its graphic, the count is
- * brought down to the limit, and the result goes through vert.mjs's own check once more. Returns { ok, why, file (what
- * to write), dropped[], notes[], count, perMin, logos[] }.
- */
 export function finalize(res, { clip, words, logos = new Set(), events = [] }) {
   const dropped = [], notes = [];
   let live = res.items.filter((it) => { if (it.dead || it.errors.length) { dropped.push(`${labelOf(it.g)}: ${it.errors[0]}`); return false; } return true; });
@@ -626,13 +556,11 @@ export function finalize(res, { clip, words, logos = new Set(), events = [] }) {
   }
   const check = () => { const soft = []; for (const it of live) { it.errors = []; } place(live, { clip, words, events, soft }); return soft; };
   let soft = check();
-  // a slide with small type still showing: the graphic just before it stays up until the slide has gone
   for (let pass = 0; pass < 3; pass++) {
     const small = boardState(live, clip, events).small;
     if (!small.length || !coverSmall(live, clip, words, small)) break;
     soft = check();
   }
-  // a graphic that lost its time to read when a neighbour went, or too many: drop the one with the least time on screen
   for (let guard = 0; guard < 12; guard++) {
     const bad = live.find((it) => it.errors.length);
     const board = boardState(live, clip, events);
@@ -647,11 +575,10 @@ export function finalize(res, { clip, words, logos = new Set(), events = [] }) {
   notes.push(...soft.filter((s) => !/^only \d/.test(s)));
   if (live.length < GRAPHICS.min) return { ok: false, why: `only ${live.length} graphics passed the checks (a clip needs ${GRAPHICS.min})`, dropped, notes, count: live.length };
   const file = toFile(live, words, clip.segs);
-  const final = placeVisuals(words, clip.segs, file);   // exactly what vert.mjs will do with the file
+  const final = placeVisuals(words, clip.segs, file);
   if (final.short.length) return { ok: false, why: `not enough time to read: ${final.short[0]}`, dropped, notes, count: live.length };
   if (final.perMin > BUSY_PER_MIN) return { ok: false, why: 'too busy', dropped, notes, count: live.length };
   return { ok: true, file, dropped, notes, count: live.length, perMin: +final.perMin.toFixed(1), onScreen: +final.visuals.reduce((n, v) => n + v.t1 - v.t0, 0).toFixed(1), logos: [...new Set(live.flatMap((it) => logosOf(it.g)))] };
 }
 
-/** The style each clip of a batch gets: the five in turn, or the one that was asked for. */
 export const styleFor = (k, forced) => (forced && STYLES.includes(forced) ? forced : STYLES[k % STYLES.length]);

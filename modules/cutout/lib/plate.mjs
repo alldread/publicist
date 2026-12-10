@@ -1,10 +1,3 @@
-// plate.mjs: the background layers behind a cut out person.
-//   roomPlate     the empty room behind the person, from one frame of the footage (the stage looks set the cutout on it)
-//   paintPicture  a painted picture from words (a thumbnail scene, a painted set, a parallax back layer)
-//   restyle       a photo redrawn in another style (a watercolor of the room for the animatic's parallax layer)
-//   gradient      two brand colours, top to bottom: the last fallback, always works
-// The GPU path is ComfyUI (Qwen Image edit and Z-Image Turbo, models already on the box). Without a GPU box each one
-// falls back: a picture you supply, OpenCV inpainting for the room, or the gradient. The result says which was used.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -19,7 +12,6 @@ export const ROOM_PROMPT = 'Remove the person and the microphone with its stand 
 
 const hex = (c, d) => { const m = /^#?([0-9a-f]{6})$/i.exec(String(c || '')); return m ? m[1] : d; };
 
-/** A vertical gradient between two colours, w x h, as a PNG (ffmpeg geq: works in every build). */
 export function gradient(out, { w = 1920, h = 1080, from = '#14201A', to = '#2A3A30' } = {}) {
   const a = hex(from, '14201a'), b = hex(to, '2a3a30');
   const ch = (s, i) => parseInt(s.slice(i, i + 2), 16);
@@ -29,14 +21,12 @@ export function gradient(out, { w = 1920, h = 1080, from = '#14201A', to = '#2A3
   return out;
 }
 
-/** Scale and centre crop a picture to exactly w x h. */
 export function fit(input, out, { w, h, blur = 0 } = {}) {
   fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
   execFileSync(tool('ffmpeg'), ['-v', 'error', '-y', '-i', input, '-vf', `scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h}${blur ? `,gblur=sigma=${blur}` : ''}`, '-frames:v', '1', out]);
   return out;
 }
 
-/** The empty room. frame: a still of the footage; mask: the person's matte at that moment (for the local fallback). */
 export async function roomPlate(frame, out, { mask = null, prompt = ROOM_PROMPT, engine = 'auto', log = () => {} } = {}) {
   if (engine !== 'local') {
     const problem = await comfyProblem();
@@ -53,7 +43,6 @@ export async function roomPlate(frame, out, { mask = null, prompt = ROOM_PROMPT,
   return { out, engine: 'local' };
 }
 
-/** A painted picture from words; image = your own picture to use instead; colors = the gradient fallback. */
 export async function paintPicture(prompt, out, { w = 1344, h = 768, seed = 1, image = null, colors = {}, log = () => {} } = {}) {
   if (image && fs.existsSync(image)) return { out: fit(image, out, { w, h }), engine: 'image' };
   const problem = await comfyProblem();
@@ -70,7 +59,6 @@ export async function paintPicture(prompt, out, { w = 1344, h = 768, seed = 1, i
   return { out: gradient(out, { w, h, from: colors.from, to: colors.to }), engine: 'gradient' };
 }
 
-/** A photo redrawn by an instruction (ComfyUI), else the photo itself softened. */
 export async function restyle(photo, prompt, out, { w = 1920, h = 1080, seed = 7, log = () => {} } = {}) {
   const problem = await comfyProblem();
   if (!problem) {

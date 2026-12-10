@@ -1,17 +1,4 @@
 #!/usr/bin/env node
-/**
- * archive.mjs: after a long video is public, keep its finals somewhere safe and free the disk.
- *
- *   archive.mjs plan  <gateDir> --id <id> --client <slug>    print what would be copied and deleted, with sizes
- *   archive.mjs apply <gateDir> --id <id> --client <slug>    do it, stopping at the first thing that is not right
- *
- * Finals: the long video, the clips the item lists (item.clips) and its thumbnail. They are copied to
- * archive.finals_folder/<YYYY-MM-DD> <title>/ and each copy is checked (same size, same sha256).
- * Only then are the item's working files (item.work) deleted, and only those inside this brand's cache or its
- * weeks folder. The recordings folder and the finals' own sources are never touched.
- * It refuses a video that was not scheduled by youtube.mjs (no published record) or is not public yet.
- * watch.mjs runs apply by itself archive.after_days (default 7) after a video went public.
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';

@@ -1,12 +1,4 @@
 #!/usr/bin/env node
-/**
- * render-box.mjs: the GPU box half of `render.mjs --gpu`. Runs ON the box, from the repo copy at GPU_WORKDIR
- * (modules/studio with `npm install` done there). Never run by hand on this computer.
- *
- *   node render-box.mjs <bundleDir> <props.json> <out.mp4> <Composition> <scale> <crf>
- *
- * Renders the bundle render.mjs sent, with the props it sent, to out.mp4 and prints one summary line.
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';

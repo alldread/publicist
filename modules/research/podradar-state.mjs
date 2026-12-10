@@ -1,71 +1,4 @@
 #!/usr/bin/env node
-/**
- * podradar-state.mjs: the state engine for the podcast topic radar (/podradar). The judgment
- * (what is a conversation, what the host would say about it) lives in commands/podradar.md and
- * rules/podcast-radar.md. This script owns everything a model should not be trusted to decide
- * for itself: status, caps, aging, the kill list, the dedup safety net, and whether a card is
- * allowed on the board at all. It is the only writer of the board.
- *
- * Files live in the brand's podradar folder (paths.podradar, default <brand>/research/podradar):
- *   topics.json  the board         archive.json  cards that left it     killed.json  the kill list
- *   runlog.json  what each run did status.json   the last run's result  exported.json  prep cards handed out
- *   podradar.html  the board as one page you open in a browser
- *
- *   podradar-state.mjs preflight --client <slug>          the run briefing: the board, what is due, the kill
- *                                                         list and the rules it switched on, the budget, the dedup index
- *   podradar-state.mjs check <run.json> --client <slug>   validate a run file and print every problem. Writes
- *                                                         nothing. Exit 2 when anything would be blocked.
- *   podradar-state.mjs commit <run.json> --client <slug>  merge a run, apply every rule, render the page
- *   podradar-state.mjs export-week [--n 4] [--dry-run]    the best N cards as prep cards (JSON on stdout). Each one
- *                                                         is remembered in exported.json so it is never carded again.
- *   podradar-state.mjs kill <id> --reason <r> [--note ".."]  never show this topic again. Reasons: boring,
- *                                                         just-news, not-us, done-it, too-niche, just-no
- *   podradar-state.mjs unkill <id>...                     undo a kill
- *   podradar-state.mjs retire <id>... [--why recorded|"<reason>"]  archive cards on demand; they never come back
- *   podradar-state.mjs mark-failed                        record a failed run (the page shows it, the board survives)
- *   podradar-state.mjs reset --yes                        empty the board (archive, kills and log are kept)
- *   podradar-state.mjs page [--out FILE]                  render the page again
- *   podradar-state.mjs same "<topic a>" "<topic b>"       why two topic lines did or did not match
- *
- * Run file shape (the command writes it; `check` explains every missing field):
- *   { result: "ok"|"partial", creditsUsed: 0,
- *     newTopics: [ <full card> ],
- *     confirmed: [ { id, evidence: { note, obs: [{ metric, value }] }, whoIsTalking?: [new sources],
- *                    heat?, lane?, whyNow?, fit?, questions?, coldOpen?, tension?, hostAngle?, connects? } ],
- *     rejected:  [ { candidate, source, gate: "P1".."P6"|"evidence"|"kill"|"fit", note } ],
- *     notes: { parked?: [...], probe?: "..." } }
- *
- * A card: id, topic (a question ending in "?"), lane ("now" or "standing"), heat 1 to 5, whyNow,
- *   basis ("two-sources" | "breakout-plus-argument"), argument { where, url, count } on a breakout card,
- *   whoIsTalking [{ who, kind: podcast|youtube|reddit|newsletter, title, url, date, startAt?, views?, multiple?, stance: A|B|neutral }],
- *   tension { sideA, sideB, whatBothSkip }, hostAngle { take, receipt, sources: [{ label, url }] },
- *   receiptRef { kind: "episode"|"coaching", id, at: "mm:ss" } | { kind: "framework", id } | { kind: "newsletter", url },
- *   questions (3 to 5), coldOpen, connects, fit { receipt, against, why, score 1 to 5 }, keywords (4 to 8),
- *   evidence { note, obs: [{ metric, value }] }, aeo (null or { q, query }),
- *   gates { p1, p2, p3, p4, p5: { question, verdict, answerFile }, p6 }.
- *
- * What commit decides (never the model):
- *   status   new: first seen under 4 days ago. heating: a new source appeared, or evidence up 15% or more.
- *            steady: confirmed, nothing moved. cooling: 7 days unconfirmed (28 on standing), or evidence down 15%.
- *   caps     a board of 10: 7 on "now", 3 on "standing". At most 3 new cards a run (8 on a seed run,
- *            one that starts from an empty board). At most two fit 5s; a third is written down to 4.
- *   aging    now: cools at 7 days unconfirmed, archives at 14. standing: cools at 28, archives at 56,
- *            and rests 21 days after 60 days on the board.
- *   recorded an episode in the podcast catalog dated on or after the card's first day whose keywords
- *            match the card archives it as "recorded".
- *   kills    permanent, by id and by topic words. Three just-news kills switch on the ban on proper
- *            nouns in topic lines. Three kills from one show inside 90 days mute that show for 30 days.
- * Every number above can be changed per brand under research.podradar.limits in brand.yaml.
- *
- * Gotchas:
- * - Two commits on one day are safe: evidence points are keyed by date and metric, so the second
- *   replaces today's point. A card first seen today that comes in again is an edit of that card.
- * - "A new source appeared" is read from each source's stored addedAt, never from the run file.
- * - Evidence direction compares like with like: the first metric with an older point decides.
- *   Keep `views` first on every card so the arrow means the same thing everywhere.
- * - The recorded rule is only as fresh as the podcast catalog (scripts/catalog-episodes.mjs).
- *   `retire <id> --why recorded` is the same day path.
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -76,6 +9,74 @@ import { houseRules, houseProblems, cleanExternal, topicWords, sameTopic, kebab,
 import { brandTheme, esc, pill, card as cardHtml, copyButton, renderPage } from './lib/page.mjs';
 import { bankFrom, showKey } from './podradar-sources.mjs';
 
+const HELP = `
+podradar-state.mjs: the state engine for the podcast topic radar (/podradar). The judgment
+(what is a conversation, what the host would say about it) lives in commands/podradar.md and
+rules/podcast-radar.md. This script owns everything a model should not be trusted to decide
+for itself: status, caps, aging, the kill list, the dedup safety net, and whether a card is
+allowed on the board at all. It is the only writer of the board.
+
+Files live in the brand's podradar folder (paths.podradar, default <brand>/research/podradar):
+  topics.json  the board         archive.json  cards that left it     killed.json  the kill list
+  runlog.json  what each run did status.json   the last run's result  exported.json  prep cards handed out
+  podradar.html  the board as one page you open in a browser
+
+  podradar-state.mjs preflight --client <slug>          the run briefing: the board, what is due, the kill
+                                                        list and the rules it switched on, the budget, the dedup index
+  podradar-state.mjs check <run.json> --client <slug>   validate a run file and print every problem. Writes
+                                                        nothing. Exit 2 when anything would be blocked.
+  podradar-state.mjs commit <run.json> --client <slug>  merge a run, apply every rule, render the page
+  podradar-state.mjs export-week [--n 4] [--dry-run]    the best N cards as prep cards (JSON on stdout). Each one
+                                                        is remembered in exported.json so it is never carded again.
+  podradar-state.mjs kill <id> --reason <r> [--note ".."]  never show this topic again. Reasons: boring,
+                                                        just-news, not-us, done-it, too-niche, just-no
+  podradar-state.mjs unkill <id>...                     undo a kill
+  podradar-state.mjs retire <id>... [--why recorded|"<reason>"]  archive cards on demand; they never come back
+  podradar-state.mjs mark-failed                        record a failed run (the page shows it, the board survives)
+  podradar-state.mjs reset --yes                        empty the board (archive, kills and log are kept)
+  podradar-state.mjs page [--out FILE]                  render the page again
+  podradar-state.mjs same "<topic a>" "<topic b>"       why two topic lines did or did not match
+
+Run file shape (the command writes it; \`check\` explains every missing field):
+  { result: "ok"|"partial", creditsUsed: 0,
+    newTopics: [ <full card> ],
+    confirmed: [ { id, evidence: { note, obs: [{ metric, value }] }, whoIsTalking?: [new sources],
+                   heat?, lane?, whyNow?, fit?, questions?, coldOpen?, tension?, hostAngle?, connects? } ],
+    rejected:  [ { candidate, source, gate: "P1".."P6"|"evidence"|"kill"|"fit", note } ],
+    notes: { parked?: [...], probe?: "..." } }
+
+A card: id, topic (a question ending in "?"), lane ("now" or "standing"), heat 1 to 5, whyNow,
+  basis ("two-sources" | "breakout-plus-argument"), argument { where, url, count } on a breakout card,
+  whoIsTalking [{ who, kind: podcast|youtube|reddit|newsletter, title, url, date, startAt?, views?, multiple?, stance: A|B|neutral }],
+  tension { sideA, sideB, whatBothSkip }, hostAngle { take, receipt, sources: [{ label, url }] },
+  receiptRef { kind: "episode"|"coaching", id, at: "mm:ss" } | { kind: "framework", id } | { kind: "newsletter", url },
+  questions (3 to 5), coldOpen, connects, fit { receipt, against, why, score 1 to 5 }, keywords (4 to 8),
+  evidence { note, obs: [{ metric, value }] }, aeo (null or { q, query }),
+  gates { p1, p2, p3, p4, p5: { question, verdict, answerFile }, p6 }.
+
+What commit decides (never the model):
+  status   new: first seen under 4 days ago. heating: a new source appeared, or evidence up 15% or more.
+           steady: confirmed, nothing moved. cooling: 7 days unconfirmed (28 on standing), or evidence down 15%.
+  caps     a board of 10: 7 on "now", 3 on "standing". At most 3 new cards a run (8 on a seed run,
+           one that starts from an empty board). At most two fit 5s; a third is written down to 4.
+  aging    now: cools at 7 days unconfirmed, archives at 14. standing: cools at 28, archives at 56,
+           and rests 21 days after 60 days on the board.
+  recorded an episode in the podcast catalog dated on or after the card's first day whose keywords
+           match the card archives it as "recorded".
+  kills    permanent, by id and by topic words. Three just-news kills switch on the ban on proper
+           nouns in topic lines. Three kills from one show inside 90 days mute that show for 30 days.
+Every number above can be changed per brand under research.podradar.limits in brand.yaml.
+
+Gotchas:
+- Two commits on one day are safe: evidence points are keyed by date and metric, so the second
+  replaces today's point. A card first seen today that comes in again is an edit of that card.
+- "A new source appeared" is read from each source's stored addedAt, never from the run file.
+- Evidence direction compares like with like: the first metric with an older point decides.
+  Keep \`views\` first on every card so the arrow means the same thing everywhere.
+- The recorded rule is only as fresh as the podcast catalog (scripts/catalog-episodes.mjs).
+  \`retire <id> --why recorded\` is the same day path.
+ `;
+
 export const DEFAULT_LIMITS = Object.freeze({
   lane_cap_now: 7, lane_cap_standing: 3, max_new: 3, seed_max_new: 8, new_days: 4,
   cool_after_now: 7, cool_after_standing: 28, archive_after_now: 14, archive_after_standing: 56,
@@ -84,7 +85,6 @@ export const DEFAULT_LIMITS = Object.freeze({
   dedup_weeks: 8, episode_days: 90, recorded_days: 400, series_keep: 12, runlog_keep: 120,
 });
 export const DEFAULT_BUDGET = Object.freeze({ planned: 10, cap: 15, seed_cap: 30, floor: 300 });
-// the six kill reasons and the lever each one pulls on the next run
 export const REASONS = Object.freeze({
   boring: 'The tension was too weak. Look for a harder disagreement: two sides that would each lose something if the other is right.',
   'just-news': 'It read as a headline. Three of these switch on the ban on proper nouns in topic lines.',
@@ -121,7 +121,6 @@ const str = (v) => typeof v === 'string' && v.trim().length > 0;
 const clockToSec = (s) => String(s || '').split(':').map(Number).reduce((a, n) => a * 60 + n, 0);
 const isRetired = (a) => /^(recorded|retired|killed)/.test(a.archivedWhy || '');
 
-// ---- what the host already has (gate P1) -------------------------------------------------
 export function frameworksOf(project) {
   const listed = projectGet(project, 'research.podradar.frameworks', []);
   const names = Array.isArray(listed) ? listed.map(String).filter(Boolean) : [];
@@ -133,7 +132,7 @@ export function frameworksOf(project) {
         const m = l.match(/^##\s+(.+)$/);
         if (m) names.push(m[1].replace(/\s*\(.*$/, '').trim());
       }
-    } catch { /* no frameworks file yet */ }
+    } catch { }
   }
   return [...new Set(names)];
 }
@@ -141,7 +140,6 @@ function findMoment(ep, at) {
   const t = clockToSec(at);
   return (ep.tag?.moments || []).find((m) => t >= clockToSec(m.start) - 5 && t <= clockToSec(m.end) + 5) || null;
 }
-/** a receipt reference looked up in the brand's own catalogs. No receipt, no card. */
 export function checkReceipt(ref, ctx) {
   if (!ref || typeof ref !== 'object') return { ok: false, why: 'receiptRef is missing. Name the episode moment, the coaching moment, the framework or the newsletter issue.' };
   if (ref.kind === 'episode' || ref.kind === 'coaching') {
@@ -171,12 +169,10 @@ export function checkReceipt(ref, ctx) {
   return { ok: false, why: `receiptRef.kind "${ref.kind}" is not one of episode, coaching, framework, newsletter` };
 }
 
-// ---- dedup sources (gate P6) ---------------------------------------------------------------
 export function recentEpisodes(catalog, d, sinceDays) {
   return (catalog || []).filter((e) => e.date && e.tag && daysBetween(e.date, d) >= 0 && daysBetween(e.date, d) <= sinceDays)
     .map((e) => ({ id: e.recording_id || e.video_id || '', date: e.date, title: e.title || '', topic: e.tag.topic || '', keywords: e.tag.keywords || [] }));
 }
-/** a card's keywords against one episode's catalog text */
 export function episodeMatch(card, ep) {
   const terms = (card.keywords || []).map((k) => String(k).toLowerCase().trim()).filter((k) => k.length > 2);
   if (!terms.length) return null;
@@ -185,7 +181,6 @@ export function episodeMatch(card, ep) {
   return hits.length >= 3 || (hits.length >= 2 && hits.length / terms.length >= 0.5) ? hits : null;
 }
 
-// ---- the kill list --------------------------------------------------------------------------
 export function killIndex(killed, phrases = []) {
   return { killed, ids: new Set(killed.map((k) => k.id)), words: killed.map((k) => ({ id: k.id, words: topicWords(k.topic || k.name, phrases) })).filter((k) => k.words.size) };
 }
@@ -217,7 +212,6 @@ export function rulesFrom(killed, d, L = DEFAULT_LIMITS) {
   return { reasonTally, justNewsKills: jn, banProperNouns: jn >= L.noun_ban_kills, mutedShows };
 }
 
-// ---- evidence and status ----------------------------------------------------------------------
 export function applyEvidence(card, patch, d, L = DEFAULT_LIMITS) {
   const cur = card.evidence || { note: '', points: [] };
   const points = (cur.points || []).slice();
@@ -242,7 +236,6 @@ function direction(card, d, L) {
 }
 const seriesOf = (c, L) => (c.evidence?.points || []).filter((p) => p.metric === c.evidence.metric).map((p) => p.value).slice(-L.series_keep);
 
-/** status is a pure function of the stored card and the date. Nothing the model writes can set it. */
 export function statusOf(card, d, L = DEFAULT_LIMITS) {
   const lane = laneOf(card);
   const idle = daysBetween(card.lastConfirmed, d);
@@ -268,7 +261,6 @@ function archiveCard(topics, archive, card, why, d, extra = {}) {
   archive.archived = [{ ...card, archivedAt: d, archivedWhy: why, ...extra }, ...archive.archived.filter((t) => t.id !== card.id)];
 }
 
-// ---- validating a card -------------------------------------------------------------------------
 export function normalizeCard(raw, d, rules) {
   const c = JSON.parse(JSON.stringify(raw || {}));
   if (!c.id && c.topic) c.id = kebab(c.topic);
@@ -287,7 +279,6 @@ export function normalizeCard(raw, d, rules) {
   if (typeof c.heat === 'string') c.heat = Number(c.heat);
   return c;
 }
-/** every string a viewer can read, with its path, for the house rule scan */
 function visibleStrings(c) {
   const out = [];
   const add = (p, v) => { if (typeof v === 'string' && v) out.push([p, v]); };
@@ -320,7 +311,6 @@ export function validateCard(c, ctx) {
   if (!str(c.whyNow)) p.push('whyNow: missing');
   if (!Number.isInteger(c.heat) || c.heat < 1 || c.heat > 5) p.push('heat: must be a whole number 1 to 5');
 
-  // the topic filter: a conversation, never a headline
   const src = c.whoIsTalking || [];
   if (!src.length) p.push('whoIsTalking: empty');
   src.forEach((s, i) => {
@@ -341,12 +331,10 @@ export function validateCard(c, ctx) {
     if (!c.argument || !/^https?:\/\//.test(String(c.argument.url || '')) || !(c.argument.count > 0)) p.push('basis breakout-plus-argument: needs argument { where, url, count } pointing at the live argument');
   } else p.push('basis: must be "two-sources" or "breakout-plus-argument"');
 
-  // P3, tension: two defensible sides, each with a link
   for (const k of ['sideA', 'sideB', 'whatBothSkip']) if (!str(c.tension?.[k])) p.push(`tension.${k}: missing`);
   if (!src.some((s) => s.stance === 'A')) p.push('P3: no source carries stance "A". Each side needs a link.');
   if (!src.some((s) => s.stance === 'B')) p.push('P3: no source carries stance "B". Each side needs a link.');
 
-  // P1, the receipt
   if (!str(c.hostAngle?.take)) p.push('hostAngle.take: missing');
   if (!str(c.hostAngle?.receipt)) p.push('hostAngle.receipt: missing');
   if (!(c.hostAngle?.sources || []).length || (c.hostAngle.sources || []).some((s) => !str(s.label))) p.push('hostAngle.sources: at least one, each with a label');
@@ -359,7 +347,6 @@ export function validateCard(c, ctx) {
   else if (c.coldOpen.length > 240) p.push(`coldOpen: ${c.coldOpen.length} characters. One line the host could open the episode with.`);
   if (!str(c.connects)) p.push('connects: missing. Tie it to a past episode of the show.');
 
-  // the case against is written before the score, and it has to be a real argument
   if (!str(c.fit?.receipt)) p.push('fit.receipt: missing');
   if (!str(c.fit?.against) || c.fit.against.trim().length < 40) p.push('fit.against: the best argument against this card, at least a full sentence');
   if (!str(c.fit?.why)) p.push('fit.why: missing');
@@ -371,7 +358,6 @@ export function validateCard(c, ctx) {
   if (!str(c.evidence?.note)) p.push('evidence.note: one plain line of the evidence');
   if (c.aeo != null && !(typeof c.aeo === 'object' && str(c.aeo.query))) p.push('aeo: null, or { q, query }');
 
-  // the gate record. Every gate ran, and P5 ran for real.
   const g = c.gates || {};
   for (const k of ['p1', 'p2', 'p3', 'p4', 'p6']) if (!str(g[k])) p.push(`gates.${k}: missing. Write down what the gate found.`);
   if (str(g.p2)) {
@@ -391,7 +377,6 @@ export function validateCard(c, ctx) {
   return { problems: p, receipt: rc.ok ? rc.found : null };
 }
 
-/** the P6 safety net: catches what the model missed and names the rule that blocked the card */
 export function dedupBlock(c, ctx) {
   const ph = ctx.phrases;
   const w = topicWords(c.topic, ph);
@@ -428,8 +413,6 @@ const patchText = (c) => {
   return out;
 };
 
-// ---- the context every rule reads ---------------------------------------------------------------
-/** state = { topics, archive, killed, exported }; extra overrides for tests (catalog, coaching, frameworks, newsletterUrl) */
 export function buildContext(project, state, d, extra = {}) {
   const L = limitsOf(project);
   const rules = houseRules(project);
@@ -449,7 +432,6 @@ export function buildContext(project, state, d, extra = {}) {
   };
 }
 
-// ---- check -----------------------------------------------------------------------------------
 export function checkRun(run, ctx) {
   const { d, L } = ctx;
   const out = { newTopics: [], confirmed: [], rejections: { logged: (run.rejected || []).length, valid: validRejections(run.rejected).length, needed: (run.newTopics || []).length ? L.min_rejections : 0 }, ok: true };
@@ -478,7 +460,6 @@ export function checkRun(run, ctx) {
   return out;
 }
 
-// ---- commit (pure: mutates and returns the state it was given) ------------------------------------
 export function mergeRun(run, ctx) {
   const { d, L, topics, archive, kills, rules } = ctx;
   const killed = ctx.killedStore;
@@ -486,7 +467,6 @@ export function mergeRun(run, ctx) {
   const had5 = new Set(topics.topics.filter((t) => fitScore(t.fit) === 5).map((t) => t.id));
   const log = { added: [], updated: [], resurged: [], confirmed: [], archived: [], killed: [], blocked: [], held: [], fitClamped: [], recorded: [] };
 
-  // 1. kills first: a killed card leaves before any other rule reasons about it
   for (const t of [...topics.topics]) {
     if (!kills.ids.has(t.id)) continue;
     const k = killed.killed.find((x) => x.id === t.id);
@@ -495,7 +475,6 @@ export function mergeRun(run, ctx) {
     log.killed.push(t.id);
   }
 
-  // 2. recorded: an episode taped on or after the card's first day that matches its keywords
   const taped = recentEpisodes(ctx.catalog, d, L.recorded_days);
   for (const t of [...topics.topics]) {
     const ep = taped.find((e) => e.date >= t.firstSeen && episodeMatch(t, e));
@@ -504,7 +483,6 @@ export function mergeRun(run, ctx) {
     log.recorded.push(t.id); log.archived.push({ id: t.id, why: `recorded ${ep.date}` });
   }
 
-  // 3. confirmations: new evidence for cards already on the board
   for (const c of run.confirmed || []) {
     if (kills.ids.has(c.id)) continue;
     const t = topics.topics.find((x) => x.id === c.id);
@@ -534,7 +512,6 @@ export function mergeRun(run, ctx) {
     log.confirmed.push(t.id);
   }
 
-  // 4 to 6. new cards: the rejection log, validation, dedup, then the run's allowance
   const rejectedOk = validRejections(run.rejected);
   const thinLog = (run.newTopics || []).length > 0 && rejectedOk.length < L.min_rejections;
   const candidates = [];
@@ -566,7 +543,6 @@ export function mergeRun(run, ctx) {
     delete card.archivedAt; delete card.archivedWhy; delete card.cooldownUntil; delete card.recordedIn;
     return card;
   };
-  // 7. install: edits of today's cards, comebacks under their old id, then brand new cards
   for (const { c, receipt, live } of edits) {
     const i = topics.topics.findIndex((t) => t.id === c.id);
     topics.topics[i] = { ...install(c, receipt, { evidence: live.evidence }), firstSeen: live.firstSeen, sightings: live.sightings || 1, sightedOn: d };
@@ -586,10 +562,8 @@ export function mergeRun(run, ctx) {
       log.added.push(c.id);
     }
   }
-  // 8. a seed run keeps its larger allowance for the rest of the day
   if (seed && (log.added.length || topics.seededOn === d)) topics.seededOn = d;
 
-  // 9. aging, then the standing lane's rest
   for (const t of [...topics.topics]) {
     const lane = laneOf(t);
     const stint = daysBetween(t.resurged || t.firstSeen, d);
@@ -603,10 +577,8 @@ export function mergeRun(run, ctx) {
     if (idle >= archiveOf(L, lane)) { archiveCard(topics, archive, t, `aged out: ${idle} days without new evidence`, d); log.archived.push({ id: t.id, why: `aged out at ${idle} days` }); }
   }
 
-  // 10. status
   for (const t of topics.topics) { t.lane = laneOf(t); t.status = statusOf(t, d, L); }
 
-  // 11. lane caps. Touched today protects first, then cooling goes before steady, low fit before high.
   const evictionOrder = (a, b) =>
     (a.lastConfirmed === d) - (b.lastConfirmed === d) ||
     (STATUS_RANK[b.status] ?? 1) - (STATUS_RANK[a.status] ?? 1) ||
@@ -623,7 +595,6 @@ export function mergeRun(run, ctx) {
     }
   }
 
-  // 12. at most two fit 5s. The cards that held a 5 before this run keep theirs.
   const fives = topics.topics.filter((t) => fitScore(t.fit) === 5);
   if (fives.length > L.fit5_cap) {
     const order = [...fives].sort((a, b) => (had5.has(b.id) - had5.has(a.id)) || ((b.heat ?? 0) - (a.heat ?? 0)));
@@ -635,7 +606,6 @@ export function mergeRun(run, ctx) {
   return { topics, archive, killed, log, seed, thinLog, rejectedOk: rejectedOk.length, result };
 }
 
-// ---- the public card and the page ----------------------------------------------------------------
 const stamp = (s) => (s.youtubeId && typeof s.startAt === 'number' && s.startAt > 0 ? `https://www.youtube.com/watch?v=${s.youtubeId}&t=${s.startAt}s` : s.url);
 export function publicCard(c, L = DEFAULT_LIMITS) {
   return {
@@ -656,7 +626,6 @@ export function publicCard(c, L = DEFAULT_LIMITS) {
     fit: { receipt: c.fit?.receipt, against: c.fit?.against, score: c.fit?.score, why: c.fit?.why },
   };
 }
-/** the best N cards in the prep card shape the weekly run already reads */
 export function prepCards(topics, n, L = DEFAULT_LIMITS) {
   return [...topics.topics].sort(boardOrder).slice(0, n).map((t) => {
     const seen = new Set(); const links = [];
@@ -709,7 +678,6 @@ export function renderPodradarPage(project, topics, status = {}) {
   });
 }
 
-// ---- the commands ----------------------------------------------------------------------------
 function nextRunDay(d, days) {
   const names = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
   const want = new Set((days || []).map((x) => names.indexOf(String(x).toLowerCase())).filter((i) => i >= 0));
@@ -723,7 +691,7 @@ function nextRunDay(d, days) {
 export async function main(argv = process.argv.slice(2)) {
   const [cmd, ...rest] = positionals(argv, ['client', 'dir', 'why', 'reason', 'note', 'n', 'out']);
   if (!cmd || wantsHelp(argv)) {
-    console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('*/')[0].replace(/^#!.*\n\/\*\*?/, '').replace(/^ \* ?/gm, ''));
+    console.log(HELP);
     return cmd ? 0 : 1;
   }
   if (cmd === 'same') {

@@ -1,29 +1,4 @@
 #!/usr/bin/env node
-/**
- * render.mjs: render a clip or a 16:9 video from an edit plan with the studio (Remotion).
- *
- * The cut chain (coaching-clip.mjs, tight-edl.mjs, podcast-compose.mjs, the long form pipeline) makes the footage and
- * the plan; this draws the hook, the karaoke captions, the callouts and the stage over it at the clip's full frame rate.
- * It renders on THIS computer by default. With --gpu it sends the bundle to the optional GPU box (lib/gpu.mjs) and
- * renders there with render-box.mjs; when the box cannot be reached it falls back to this computer.
- *
- * Usage:
- *   node render.mjs <slug>.edit.json --out <clip.mp4> [--client <slug>] [--preview] [--master] [--debug] [--no-sfx]
- *        [--still <sec> --out <frame.png>] [--frames 0,60,120 --out <dir>] [--composition Reel|Long|LongVert]
- *        [--concurrency N] [--no-hw] [--gpu] [--studio] [--verbose]
- *   node render.mjs --props <props.json> --composition Animatic|ThumbWall|YTGraphic|YTKit|GuestClip --out <file.mp4>
- *   --client    loads brand.yaml: brand.colors and brand.fonts theme every layer; show_card fills the card look's
- *               label, handle and logo; brand.colors.never is checked against the theme
- *   --preview   two thirds size (720x1280 for a reel), for a quick look; --master runs scripts/clip-master.mjs after
- *   --debug     draws the tracker's view (face box, fingertip, status line) on the render
- *   --studio    stage the plan as jobs/last.json in the cache's public folder only, print how to open Remotion Studio, exit
- *   --gpu       render on the GPU box (GPU_HOST, GPU_WORKDIR); falls back to this computer when it is not reachable
- *
- * Plan shape: src/plan-core.js (normalizePlan / validatePlan, normalizeLong / validateLongPlan). Paths in the plan
- * may be absolute or relative to the plan's folder; they are copied into the cache's public/jobs/<slug>/ so Remotion can
- * serve them (nothing is written inside the repo).
- * The full contract is in docs/studio.md.
- */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -55,7 +30,6 @@ if (!fs.existsSync(path.join(STUDIO, 'node_modules', '@remotion', 'renderer'))) 
 const { normalizePlan, validatePlan, renderableCues, lintPalette, normalizeLong, validateLongPlan } = await import(pathToFileURL(path.join(STUDIO, 'src', 'plan-core.js')).href);
 const { COLORS, applyBrand } = await import(pathToFileURL(path.join(STUDIO, 'src', 'theme.js')).href);
 
-// ---- the brand ----
 const slugArg = clientSlug(argv);
 const project = slugArg ? await loadProject(slugArg) : null;
 const pget = (k, d) => (project ? projectGet(project, k, d) : d);
@@ -64,18 +38,14 @@ const brand = project ? { colors: brandColors, fonts: pget('brand.fonts', {}) ||
 const never = Array.isArray(brandColors.never) ? brandColors.never.map(String) : [];
 const fromProject = (p) => (p && project && !path.isAbsolute(p) ? path.join(project.dir, p) : p);
 
-// ---- the plan (or the props) ----
 const raw = JSON.parse(fs.readFileSync(planFile, 'utf8'));
 const planDir = path.dirname(path.resolve(planFile));
 const compId = String(flag('composition', propsFile ? '' : (raw.format === 'long' ? 'Long' : 'Reel')));
 if (propsFile && !PROP_COMPS.includes(compId)) die(`--props needs --composition ${PROP_COMPS.join('|')}`);
 if (!propsFile && !PLAN_COMPS.includes(compId)) die(`--composition is ${PLAN_COMPS.join(', ')} for a plan (use --props for ${PROP_COMPS.join(', ')})`);
 const isLong = compId === 'Long' || compId === 'LongVert';
-// nothing binary lives in the repo: the sounds (make-sfx.mjs), the fonts (fetch-fonts.mjs), the drop in kit art and
-// every render's staged media sit in the cache's public folder, which is copied into the bundle at render time
 const PUBLIC = publicRoot();
 fs.mkdirSync(PUBLIC, { recursive: true });
-// the client's own drop in art (<project>/kit/...: painted sets, a backdrop) joins the cache's kit folder
 if (project && fs.existsSync(path.join(project.dir, 'kit'))) fs.cpSync(path.join(project.dir, 'kit'), path.join(PUBLIC, 'kit'), { recursive: true });
 const isPublic = (p) => typeof p === 'string' && /^(jobs|fonts|kit|sfx)\//.test(p);
 const abs = (p) => (!p || typeof p !== 'string' || isPublic(p) || path.isAbsolute(p) ? p : path.resolve(planDir, p));
@@ -83,7 +53,6 @@ const abs = (p) => (!p || typeof p !== 'string' || isPublic(p) || path.isAbsolut
 let props;
 let jobSlug;
 if (propsFile) {
-  // a non plan composition: its props pass through as written; the brand rides along; media paths are staged below
   jobSlug = String(raw.slug || path.basename(planFile).replace(/\.json$/i, '')).replace(/[^a-z0-9_-]+/gi, '-');
   props = { ...raw, ...(brand ? { brand: { ...brand, ...(raw.brand || {}) } } : {}) };
 } else {
@@ -94,17 +63,15 @@ if (propsFile) {
   if (raw.stage?.set) raw.stage.set = abs(raw.stage.set);
   if (typeof raw.track === 'string') { const tp = abs(raw.track); raw.track = fs.existsSync(tp) ? JSON.parse(fs.readFileSync(tp, 'utf8')) : null; }
   if (!raw.duration && raw.base && fs.existsSync(raw.base)) raw.duration = probeDuration(raw.base);
-  // the bars look centers the base at its own size: a plan without `video` gets it from the file
   if (raw.look === 'bars' && !raw.video && raw.base && fs.existsSync(raw.base)) {
     const [w, h] = execFileSync(FFPROBE, ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', raw.base], { encoding: 'utf8' }).trim().split(',').map(Number);
     if (w > 0 && h > 0) raw.video = { w, h };
   }
-  // the card look: the plan's own card wins; brand.yaml's show_card fills what it leaves out
   if (project && (raw.look === 'card' || raw.card || isLong)) {
     const card = raw.card || {};
     raw.card = {
       ...card,
-      label: card.label ?? (pget('show_card.label', '') || pget('sources.podcast.name', '') || ''),   // the same fallbacks as podcast-brand.mjs
+      label: card.label ?? (pget('show_card.label', '') || pget('sources.podcast.name', '') || ''),
       handle: card.handle ?? (pget('show_card.handle', '') || pget('handles.instagram', '') || ''),
       logo: card.logo ?? (pget('show_card.logo', null) ? fromProject(pget('show_card.logo')) : null),
     };
@@ -119,31 +86,26 @@ if (propsFile) {
   jobSlug = props.slug;
 }
 
-// the theme after the brand is applied, checked against the colours the brand rules out
 applyBrand(props.brand || brand || null);
 const bad = lintPalette(COLORS, never);
 if (bad.length) die(`the theme carries a colour brand.colors.never rules out: ${bad.join(', ')}`);
 
-// ---- stage the assets where Remotion can serve them (public/jobs/<slug>/) ----
 const jobsRoot = path.join(PUBLIC, 'jobs');
 const jobDir = path.join(jobsRoot, jobSlug);
 fs.rmSync(jobDir, { recursive: true, force: true });
 fs.mkdirSync(jobDir, { recursive: true });
-// staged copies of footage add up: keep this job and the three most recent others
 for (const j of fs.readdirSync(jobsRoot).filter((d) => d !== jobSlug && fs.statSync(path.join(jobsRoot, d)).isDirectory())
   .map((d) => ({ d, m: fs.statSync(path.join(jobsRoot, d)).mtimeMs })).sort((a, b) => b.m - a.m).slice(3)) fs.rmSync(path.join(jobsRoot, j.d), { recursive: true, force: true });
 function stage(file, name) {
   if (!file || typeof file !== 'string') return file;
-  if (isPublic(file)) return file;   // already a public path
+  if (isPublic(file)) return file;
   if (/^https?:\/\//.test(file)) return file;
   if (!fs.existsSync(file)) die(`asset not found: ${file}`);
-  fs.copyFileSync(path.resolve(file), path.join(jobDir, name));   // a real copy: the bundler and the static server both skip symlinks
+  fs.copyFileSync(path.resolve(file), path.join(jobDir, name));
   return `jobs/${jobSlug}/${name}`;
 }
 const ext = (f, d) => path.extname(String(f || '')) || d;
 if (propsFile) {
-  // the prop compositions carry media anywhere (audio, cover, base.src, sketch poses, cue pictures, thumbs): every
-  // string that names a real file (absolute, or relative to the props file) is staged; a thumbDir folder is copied whole
   let n = 0;
   const MEDIA = /\.(mp4|mov|webm|m4a|mp3|wav|aac|png|jpe?g|webp|gif|svg)$/i;
   const walk = (v, key) => {
@@ -163,20 +125,16 @@ if (propsFile) {
   plan.base = stage(plan.base, `base${ext(plan.base, '.mp4')}`);
   plan.cues = plan.cues.map((c, i) => ({ ...c, src: c.src ? stage(c.src, `${c.id || 'cue' + i}${ext(c.src, '.png')}`) : c.src, ...(c.mast ? { mast: fs.existsSync(c.mast) ? stage(c.mast, `${c.id || 'cue' + i}-mast${ext(c.mast, '.png')}`) : undefined } : {}) }));
   if (plan.stage?.plate) plan.stage.plate = stage(plan.stage.plate, `plate${ext(plan.stage.plate, '.png')}`);
-  // a preset's painted set (kit/stage/<name>.jpg) is a drop in: when it is not there, the set is drawn in code
   if (plan.stage?.set && isPublic(plan.stage.set) && !fs.existsSync(path.join(PUBLIC, plan.stage.set))) {
     plan.stage.drawn = path.basename(plan.stage.set).replace(/\.[^.]+$/, '');
     plan.stage.set = null;
   } else if (plan.stage?.set) plan.stage.set = stage(plan.stage.set, `set${ext(plan.stage.set, '.png')}`);
   if (plan.card?.logo) plan.card.logo = stage(plan.card.logo, `card-logo${ext(plan.card.logo, '.png')}`);
-  // LongVert: the logos its graphics name ({name: path}); a missing file is left out (the name falls back to kit/logos)
   if (plan.clip?.logos && typeof plan.clip.logos === 'object') {
     plan.clip.logos = Object.fromEntries(Object.entries(plan.clip.logos).map(([n, f]) => [n, abs(f)]).filter(([, f]) => isPublic(f) || fs.existsSync(f))
       .map(([n, f]) => [n, stage(f, `logo-${String(n).replace(/[^a-z0-9_-]+/gi, '-')}${ext(f, '.png')}`)]));
   }
   if (plan.matte) plan.matte = stage(plan.matte, 'matte.webm');
-  // a beat item's own picture (the speaker's slide) goes with the bundle
-  // a slide used twice is copied once
   const slideOf = new Map();
   const slide = (src, name) => { const f = abs(src); if (!slideOf.has(f)) slideOf.set(f, stage(f, name)); return slideOf.get(f); };
   if (Array.isArray(plan.beats)) plan.beats = plan.beats.map((b, i) => ({ ...b, items: (b.items || []).map((it, k) => (it.src ? { ...it, src: slide(it.src, `item-${i}-${k}${ext(it.src, '.png')}`) } : it)) }));
@@ -186,7 +144,6 @@ if (!propsFile) fs.writeFileSync(path.join(jobsRoot, 'last.json'), JSON.stringif
 const liveCues = propsFile ? [] : renderableCues(props);
 if (propsFile) log(`${compId} ${jobSlug}`);
 else log(`${compId} ${jobSlug}: ${props.look} look, ${props.duration.toFixed(1)}s, ${props.words.length} words, ${liveCues.length} of ${props.cues.length} cues render${props.track ? `, track ${props.track.frames.length} frames` : ''}${props.matte ? ', matte' : ''}${props.stage?.drawn ? `, drawn set ${props.stage.drawn}` : ''}`);
-// the sound effects are drawn by make-sfx.mjs (none ship with the repo): the first render makes them
 if (!fs.existsSync(path.join(PUBLIC, 'sfx', 'stage', 'whoosh.wav'))) execFileSync(process.execPath, [path.join(STUDIO, 'make-sfx.mjs')], { stdio: ['ignore', 'ignore', 'inherit'] });
 if (has('studio')) {
   console.log(path.join(jobsRoot, 'last.json'));
@@ -194,7 +151,6 @@ if (has('studio')) {
   process.exit(0);
 }
 
-// ---- bundle once per source version (cached under the cache folder) ----
 const { bundle } = await import(pathToFileURL(path.join(STUDIO, 'node_modules', '@remotion', 'bundler', 'dist', 'index.js')).href);
 const { renderMedia, renderStill, selectComposition, renderFrames } = await import(pathToFileURL(path.join(STUDIO, 'node_modules', '@remotion', 'renderer', 'dist', 'index.js')).href);
 
@@ -212,13 +168,11 @@ let serveUrl = bundleDir;
 if (!fs.existsSync(path.join(bundleDir, 'index.html'))) {
   for (const old of fs.readdirSync(bundleRoot).filter((f) => f.startsWith('bundle-'))) fs.rmSync(path.join(bundleRoot, old), { recursive: true, force: true });
   log('bundling the studio (first run for this source version)...');
-  // the bundle carries public/ minus the jobs; this job's files are copied in below
   const empty = path.join(bundleRoot, 'empty-public');
   fs.mkdirSync(empty, { recursive: true });
   serveUrl = await bundle({ entryPoint: path.join(STUDIO, 'src', 'index.ts'), publicDir: empty, outDir: bundleDir, onProgress: () => {}, ignoreRegisterRootWarning: true });
 }
 {
-  // the shared assets (sounds, fonts, kit art) and this job's files go into the bundle's own public folder
   for (const d of ['sfx', 'fonts', 'kit']) if (fs.existsSync(path.join(PUBLIC, d))) fs.cpSync(path.join(PUBLIC, d), path.join(bundleDir, 'public', d), { recursive: true });
   const pubJobs = path.join(bundleDir, 'public', 'jobs');
   fs.mkdirSync(pubJobs, { recursive: true });
@@ -230,7 +184,6 @@ if (!fs.existsSync(path.join(bundleDir, 'index.html'))) {
   for (const j of others.slice(2)) fs.rmSync(path.join(pubJobs, j.d), { recursive: true, force: true });
 }
 
-// a Chrome headless shell Playwright already installed saves Remotion a download; STUDIO_CHROME names one by hand
 function playwrightChrome() {
   const roots = [
     process.env.PLAYWRIGHT_BROWSERS_PATH,
@@ -269,7 +222,6 @@ async function pick() {
 const composition = await pick();
 const common = () => ({ serveUrl, composition, inputProps, browserExecutable, logLevel: verbose ? 'verbose' : 'warn', chromiumOptions: { gl: 'angle' } });
 
-// ---- stills / frames (always on this computer) ----
 if (has('still')) {
   const sec = Number(flag('still'));
   const out = outArg && outArg !== true ? String(outArg) : path.join(planDir, `${jobSlug}-f${sec}.png`);
@@ -281,7 +233,7 @@ if (has('frames')) {
   fs.mkdirSync(dir, { recursive: true });
   const list = String(flag('frames')).split(',').map(Number).filter((n) => Number.isFinite(n)).map((n) => Math.min(composition.durationInFrames - 1, Math.max(0, n)));
   const out = [];
-  for (const f of list) {   // one still per frame asked for: exact frames, no range in between
+  for (const f of list) {
     const file = path.join(dir, `${jobSlug}-${String(f).padStart(5, '0')}.png`);
     await renderStill({ ...common(), frame: f, output: file, imageFormat: 'png', scale });
     out.push(file);
@@ -289,7 +241,6 @@ if (has('frames')) {
   console.log(out.join('\n')); process.exit(0);
 }
 
-// ---- the clip ----
 const out = outArg && outArg !== true ? String(outArg) : path.join(planDir, `${jobSlug}${preview ? '-preview' : ''}.mp4`);
 fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
 const tmpOut = out.replace(/\.mp4$/i, '') + '.render.mp4';
@@ -313,20 +264,13 @@ if (!where) {
   });
   where = hw === 'disabled' ? 'this computer, software encode' : 'this computer';
 }
-// faststart and 48 kHz stereo, the container every later step expects
 execFileSync(FFMPEG, ['-y', '-loglevel', 'error', '-i', tmpOut, '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-ac', '2', '-ar', '48000', '-movflags', '+faststart', out]);
 fs.rmSync(tmpOut, { force: true });
 log(`rendered ${path.basename(out)} in ${((Date.now() - t0) / 1000).toFixed(0)}s (${where})`);
 if (has('master')) execFileSync(process.execPath, [path.join(PLUGIN_ROOT, 'scripts', 'clip-master.mjs'), out, '--in-place'], { stdio: ['ignore', 'inherit', 'inherit'] });
-// the sidecar the review step reads: duration, word count, the exact caption words
 if (!preview && compId === 'Reel') fs.writeFileSync(out + '.captions.txt', `duration: ${probeDuration(out).toFixed(1)}s\nwords: ${props.words.length}\ncues: ${liveCues.map((c) => `${c.kind}@${c.t0.toFixed(1)}`).join(' ') || 'none'}\n\n` + props.words.map((w) => w.word.trim()).join(' ') + '\n');
 console.log(out);
 
-/**
- * The optional GPU box: send this bundle (with only this job's files), render there with render-box.mjs from the
- * repo copy at GPU_WORKDIR (its modules/studio must have run `npm install`), copy the file back, and always remove the
- * temporary folder on the box.
- */
 async function renderOnBox(localOut) {
   const gpu = await import(pathToFileURL(path.join(PLUGIN_ROOT, 'lib', 'gpu.mjs')).href);
   if (!gpu.hasGpuHost()) throw new Error('GPU_HOST is not set');

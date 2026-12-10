@@ -1,26 +1,4 @@
 #!/usr/bin/env node
-/**
- * proof-pack.mjs — gather REAL proof for a clip from its brief, before anything is rendered (understand what the clip
- * claims before the step that makes the images).
- *
- * The brief (<slug>.brief.json, written by Claude from the transcript, or drafted by Gemini with --draft) says what the
- * clip claims and which visuals would back each claim. This script fetches them with real tools, never drawn stand ins:
- *   headline  Google search (Gemini grounding, credible outlets only, paid contributor sections excluded) -> a REAL Chrome
- *             (page-shot.mjs --real --crop article) at phone width (430, the primary) and landscape (1280): the site's own
- *             masthead row down to the headline, ads and dek taken out; falls back to --crop headline when a site will not
- *             give a clean shot. Checked against the claim before it counts. asset.variants lists every shape.
- *   youtube   yt-dlp search -> the top videos by views from a brand on the list or a 1M+ subscriber creator -> our own card
- *             (real thumbnail, title, channel, views): tall (primary, thumbnail on top) and wide (940x260)
- *   github    the repo header in a real Chrome          homepage  the site's hero in a real Chrome
- *   logo      Wikipedia's logo file (logo-fetch.mjs), else the site's own logo image, transparent, no pill
- *   cutout    a product photo cut out (the cutout module's cutout-still.mjs, when that module is installed)
- * Out: <out>/pack.json (every asset with its source url, size, run and time) and pack-sheet.png (the contact sheet to review).
- *
- * Outlets, paid sections to skip and YouTube brands come from brand.yaml (clips.credible_sources, clips.exclude_sources,
- * clips.youtube_brands), else built in defaults. Reads public pages and search results only: never signs in or posts.
- *
- * Usage: node proof-pack.mjs <slug>.brief.json --out <dir> [--client <slug>] [--draft --words <words.json>] [--model gemini-3.8-flash]
- */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -40,7 +18,7 @@ const flag = (n, d) => { const i = argv.findIndex((x) => x === `--${n}` || x.sta
 const has = (n) => argv.some((x) => x === `--${n}` || x.startsWith(`--${n}=`));
 const log = (m) => process.stderr.write(`[pack] ${m}\n`);
 const briefFile = argv.find((a) => !a.startsWith('--') && a.endsWith('.json') && fs.existsSync(a));
-const outDir = flag('out') ? path.resolve(String(flag('out'))) : flag('out');   // absolute, so every src in pack.json works from any folder
+const outDir = flag('out') ? path.resolve(String(flag('out'))) : flag('out');
 if (!briefFile || !outDir) { console.error(USAGE); process.exit(1); }
 fs.mkdirSync(String(outDir), { recursive: true });
 const KEY = requireKey('GEMINI_API_KEY');
@@ -58,18 +36,13 @@ async function gemini(body, attempt = 1, mi = 0) {
   if (!res.ok) throw new Error(`gemini ${model} HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
   const data = await res.json();
   const text = (data.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('').replace(/[​-‏⁠﻿­]/g, '');
-  // the grounded sources are REAL urls (behind a redirect); the text's urls are often made up
   const chunks = (data.candidates?.[0]?.groundingMetadata?.groundingChunks || []).map((c) => c.web).filter(Boolean);
   return { text, chunks };
 }
 const jsonOf = (t) => { const m = t.match(/\[[\s\S]*\]|\{[\s\S]*\}/); return JSON.parse(m ? m[0] : t); };
 
-// ---- the credible outlets (brand.yaml clips.credible_sources when the client lists them) ----
 const CREDIBLE_DEFAULT = ['bloomberg.com', 'reuters.com', 'wsj.com', 'ft.com', 'economist.com', 'nytimes.com', 'cnbc.com', 'forbes.com', 'inc.com', 'hbr.org', 'axios.com', 'fortune.com', 'businessinsider.com', 'entrepreneur.com', 'apnews.com', '.gov', '.edu'];
-// paid contributor sections never count as the outlet's own reporting; brand.yaml clips.exclude_sources adds to this list
 const EXCLUDE_DEFAULT = ['forbes.com/councils/', '/sponsored/', '/partner-content/', '/brandvoice/', '/paid-post'];
-// the YouTube channels that lift the speaker: big brands, or creators with 1M+ subscribers (never a small unknown channel);
-// brand.yaml clips.youtube_brands replaces this list
 const YT_BRANDS_DEFAULT = ['Forbes', 'CNBC', 'CNBC Make It', 'Bloomberg', 'Bloomberg Television', 'Bloomberg Originals', 'The Wall Street Journal', 'WSJ', 'Harvard Business Review', 'Inc.', 'Entrepreneur', 'Fortune', 'Business Insider', 'Yahoo Finance', 'Financial Times', 'The Economist', 'TED', 'Y Combinator', 'a16z'];
 const YT_MIN_SUBS = 1e6;
 const brandList = (key) => { const v = projectGet(project, key, null); return Array.isArray(v) && v.length ? v.map((x) => String(x).trim()).filter(Boolean) : null; };
@@ -88,10 +61,8 @@ async function resolveRedirect(u) {
   try { const r = await fetch(u, { method: 'HEAD', redirect: 'follow', signal: AbortSignal.timeout(15000) }); return r.url || u; } catch { try { const r = await fetch(u, { redirect: 'follow', signal: AbortSignal.timeout(15000) }); return r.url || u; } catch { return u; } }
 }
 
-// ---- the brief ----
 let brief = JSON.parse(fs.readFileSync(briefFile, 'utf8'));
 if (has('draft')) {
-  // unattended runs: Gemini drafts the brief from the words; the QC line says it is a draft
   const words = JSON.parse(fs.readFileSync(String(flag('words')), 'utf8'));
   const { text } = await gemini({ contents: [{ parts: [{ text: `${speakerLine(project)} says this in a short vertical clip. Write a visual brief as JSON only:
 {"point":"one sentence","claims":[{"id":"slug","at":<seconds of the clip where the claim starts>,"text":"the claim","visuals":[{"kind":"headline|youtube|github|homepage|logo|cutout","run":"<name when 2-3 visuals form one run>","queries":["search queries for headline"],"query":"for youtube/github/homepage/logo/cutout","count":1-3,"note":"why"}]}]}
@@ -101,18 +72,12 @@ Rules: the first visual lands within the first 2 seconds; a "popular topic" run 
   log('brief drafted by Gemini (review it)');
 }
 const slug = brief.slug || path.basename(briefFile).replace(/\.brief\.json$/, '');
-// runEach: a run's cards replace each other in place this many seconds apart (about half a second sitting still);
-// runHold: the last of a run sits this long; hold: a lone card sits this long 
-const rules = { firstVisualBy: 4.0, runEach: 1.6, runHold: 1.6, hold: 3.0, ...(brief.rules || {}) };   // runEach = runHold: every card of a run gets the same time 
+const rules = { firstVisualBy: 4.0, runEach: 1.6, runHold: 1.6, hold: 3.0, ...(brief.rules || {}) };
 const assets = [];
 let n = 0;
 
-// ---- helpers per kind ----
 const stem = (t) => t.toLowerCase().replace(/[^a-z0-9]/g, '').replace(/(ing|es|s|'s)$/, '');
-// the stop list is stemmed like the words it is checked against (2026-10-24: "business" stems to "busines", so it was
-// never stopped and a Forbes loans roundup got through on it)
 const STOP = new Set(['with', 'that', 'this', 'from', 'your', 'about', 'what', 'into', 'small', 'business', 'really', 'their', 'there', 'they', 'have', 'been', 'will', 'would', 'could', 'should', 'when', 'where', 'which', 'while', 'more', 'most', 'make', 'made', 'does', 'than', 'then', 'them', 'also', 'just', 'like', 'much', 'many', 'some', 'such', 'very', 'year', 'month', 'every', 'share', 'deals', 'company', 'companies'].map((w) => w.toLowerCase().replace(/[^a-z0-9]/g, '').replace(/(ing|es|s|'s)$/, '')));
-// how many topic words of the claim (and its queries) the headline carries
 function topicHits(headline, claim, query) {
   const want = new Set([...(claim || '').split(/\W+/), ...(query || '').split(/\W+/)].map(stem).filter((t) => t.length >= 4 && !STOP.has(t)));
   const got = new Set((headline || '').split(/\W+/).map(stem).filter(Boolean));
@@ -121,21 +86,13 @@ function topicHits(headline, claim, query) {
 }
 const relevant = (headline, claim, query) => topicHits(headline, claim, query) >= 3;
 async function judge(headline, claim, note) {
-  // the model's read, used only when the word overlap is unsure: yes when a viewer would take the headline as support
-  // for the claim (the same mechanism or a direct example counts; the same industry alone does not). The brief's note
-  // says what the visual is for (without it a headline about the exact mechanism the speaker names can be refused
-  // because it shares few words with the claim)
   try { const { text } = await gemini({ contents: [{ parts: [{ text: `A short video makes this claim and shows a real article headline beside the speaker as support.\nClaim: ${claim}\n${note ? `What the headline is meant to show: ${note}\n` : ''}Headline: ${headline}\nWould a viewer reading that headline take it as support for the claim (the same mechanism or a direct example counts; merely the same industry or a general roundup does not)? Answer yes or no only.` }] }], generationConfig: { temperature: 0 } }); return /^\s*yes/i.test(text); } catch { return false; }
 }
 
-// a YouTube result must be about the SAME subject as the claim, not just share its words (a video about watering a
-// golf course is the wrong subject for a claim about watering a home lawn: right words, wrong audience)
 async function judgeVideo(title, claim, query) {
   try { const { text } = await gemini({ contents: [{ parts: [{ text: `A short video shows a YouTube result beside the speaker to prove the topic is popular.\nThe speaker's point: ${claim}\nThe search: ${query}\nYouTube title: ${title}\nIs this video about the same subject and the same kind of thing as the point (sharing words is not enough; a different audience, subject or kind of thing is a no)? Answer yes or no only.` }] }], generationConfig: { temperature: 0 } }); return /^\s*yes/i.test(text); } catch { return false; }
 }
 
-// a real web search (DuckDuckGo's plain html results): real links, no made up urls. It answers 403 once it has seen
-// enough of this machine (2026-10-24); after the first refusal it is left alone for the rest of the run.
 let ddgDead = false;
 async function ddg(q) {
   if (ddgDead) return [];
@@ -152,7 +109,6 @@ async function ddg(q) {
     return out;
   } catch (e) { log(`search failed (${e.message.slice(0, 60)})`); return []; }
 }
-// Bing's plain html results: the second engine (DuckDuckGo alone found only 4 credible links on 2026-10-23)
 async function bing(q) {
   try {
     const res = await fetch(`https://www.bing.com/search?q=${encodeURIComponent(q)}&count=12&setlang=en`, { headers: { 'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36', 'Accept-Language': 'en-US,en;q=0.9' }, signal: AbortSignal.timeout(20000) });
@@ -160,7 +116,6 @@ async function bing(q) {
     const out = [];
     for (const m of html.matchAll(/<li class="b_algo"[\s\S]*?<h2[^>]*><a[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)) {
       let href = m[1].replace(/&amp;/g, '&'); const t = m[2].replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"').trim();
-      // Bing wraps every link in a redirect (bing.com/ck/a?...&u=a1<base64 of the url>); unwrap it
       const u = href.match(/[?&]u=a1([A-Za-z0-9_-]+)/);
       if (u) { try { href = Buffer.from(u[1].replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8'); } catch { continue; } }
       if (/^https?:/.test(href) && !/bing\.com\//.test(href)) out.push({ url: href, title: t });
@@ -168,7 +123,6 @@ async function bing(q) {
     return out;
   } catch (e) { log(`bing failed (${e.message.slice(0, 60)})`); return []; }
 }
-// the searches a person would run, in a REAL Chrome (web-search.mjs): one browser for a whole batch of queries
 async function realSearch(qs) {
   if (!qs.length) return {};
   const r = spawnSync(process.execPath, [path.join(SELF, '..', 'research', 'web-search.mjs'), '--queries', JSON.stringify(qs), '--max', '8'], { encoding: 'utf8', timeout: 60000 + 20000 * qs.length, maxBuffer: 1 << 24 });
@@ -177,9 +131,7 @@ async function realSearch(qs) {
 }
 const OUTLET_ORDER = ['forbes.com', 'inc.com', 'entrepreneur.com', 'cnbc.com', 'businessinsider.com', 'fortune.com', 'bloomberg.com', 'reuters.com', 'wsj.com', 'nytimes.com', 'hbr.org', 'axios.com', 'economist.com', 'ft.com', 'bizbuysell.com', 'sba.gov'];
 const WANT_CANDS = 18;
-// the publication's logo for the card's band : the page's own masthead when page-shot captured it, else
-// the Wikipedia logo file; a card with neither falls back to the outlet's name in small caps
-const OUTLET_LOGOS = { 'forbes.com': 'File:Forbes logo.svg', 'inc.com': 'File:Inc. (business magazine) logo.svg', 'entrepreneur.com': 'File:Entrepreneur (magazine) logo 2012.svg', 'cnbc.com': 'File:CNBC logo.svg', 'businessinsider.com': 'File:Business Insider Logo.svg', 'fortune.com': 'File:Fortune magazine logo 2016.svg', 'bloomberg.com': 'File:Bloomberg logo.svg', 'reuters.com': 'File:Reuters logo 2024.svg', 'wsj.com': 'File:WSJ Logo.svg', 'nytimes.com': 'File:NewYorkTimes.svg', 'hbr.org': 'File:Harvard Business Review logo 2024.png', 'axios.com': 'File:Axios logo (2020).svg', 'economist.com': 'File:The Economist Logo.svg', 'ft.com': 'File:Financial Times masthead.svg' };   // the infobox file names, checked 2026-10-24
+const OUTLET_LOGOS = { 'forbes.com': 'File:Forbes logo.svg', 'inc.com': 'File:Inc. (business magazine) logo.svg', 'entrepreneur.com': 'File:Entrepreneur (magazine) logo 2012.svg', 'cnbc.com': 'File:CNBC logo.svg', 'businessinsider.com': 'File:Business Insider Logo.svg', 'fortune.com': 'File:Fortune magazine logo 2016.svg', 'bloomberg.com': 'File:Bloomberg logo.svg', 'reuters.com': 'File:Reuters logo 2024.svg', 'wsj.com': 'File:WSJ Logo.svg', 'nytimes.com': 'File:NewYorkTimes.svg', 'hbr.org': 'File:Harvard Business Review logo 2024.png', 'axios.com': 'File:Axios logo (2020).svg', 'economist.com': 'File:The Economist Logo.svg', 'ft.com': 'File:Financial Times masthead.svg' };
 async function mastFor(meta, host, png) {
   if (meta.mast && fs.existsSync(meta.mast)) return meta.mast;
   const base = host.replace(/^.*?([a-z0-9-]+\.[a-z]+)$/, '$1');
@@ -192,10 +144,7 @@ async function mastFor(meta, host, png) {
   return null;
 }
 
-// --crop article in the real Chrome at a given width; the sidecar meta, or null when the site gives no clean shot
 const PHONE_SHOWN_W = 400, LAND_SHOWN_W = 520;
-// the type size on the 1080 canvas a headline needs (2026-11-06: the approved Inc. phone shot reads at 28 px, Entrepreneur
-// at 33; the old 34 px rule was for a 940 px wide strip)
 const ARTICLE_MIN_PX = 26;
 const canvasPxOf = (meta, shownW) => (meta.fontPx && meta.cropWidth ? meta.fontPx * shownW / meta.cropWidth : 0);
 function articleShot(url, png, width) {
@@ -209,8 +158,6 @@ async function headlineAssets(v, claim) {
   const got = []; const seen = new Set();
   const queries = v.queries || [v.query];
   const allQ = queries.join(' ');
-  // candidates: the cheap DuckDuckGo endpoint while it answers, then the real Chrome search (plain and per outlet,
-  // every credible outlet in order), then Gemini's grounded sources
   const cands = [];
   const add = (hits, max = 99) => { let k = 0; for (const h of hits || []) { if (k >= max) break; if (isCredible(h.url) && !cands.some((c) => c.url === h.url)) { cands.push(h); k++; } } };
   const outlets = OUTLET_ORDER.filter((d) => CREDIBLE.includes(d));
@@ -220,7 +167,6 @@ async function headlineAssets(v, claim) {
     if (cands.length >= WANT_CANDS) break;
   }
   if (cands.length < WANT_CANDS) {
-    // the real browser: a batch per query (the plain search plus the first eight outlets), until there are enough
     for (const q of queries) {
       const batch = [q, ...outlets.slice(0, 8).map((d) => `${q} site:${d}`)];
       const res = await realSearch(batch);
@@ -236,23 +182,19 @@ async function headlineAssets(v, claim) {
     catch (e) { log(`gemini search failed (${e.message.slice(0, 80)})`); continue; }
     for (const c of r.chunks.slice(0, 8)) { const real = await resolveRedirect(c.uri); if (isCredible(real)) add([{ url: real, title: c.title || '' }]); }
   }
-  // the ones whose title already matches the claim go first (every query counts)
   cands.sort((a, b) => topicHits(b.title, claim.text, allQ) - topicHits(a.title, claim.text, allQ));
-  const hosts = new Set();   // one KEPT card per outlet (a dropped one must not use up the outlet, 2026-10-24)
+  const hosts = new Set();
   for (const cand of cands) {
     if (got.length >= (v.count || 1)) break;
     const host = hostOf(cand.url); if (seen.has(cand.url) || hosts.has(host)) continue;
     seen.add(cand.url);
     n++; const id = `p${n}-headline`; const png = path.join(String(outDir), `${id}.png`);
-    // the article as its own site shows it on a phone ("a screenshot that looks like their website",
-    // "mobile shaped screenshots are the best", "stops after the headline"): masthead row to headline, ads and dek out
     const phone = articleShot(cand.url, png, 430);
     if (phone) {
       const title = phone.headline || phone.title || cand.title;
       const hits = topicHits(title, claim.text, allQ);
       const ok = hits >= 3 || (hits === 2 && await judge(title, claim.text, v.note));
       if (!ok) { log(`  ${host}: "${title.slice(0, 70)}" does not back the claim (${hits} topic word${hits === 1 ? '' : 's'}), dropped`); dropShot(png); n--; continue; }
-      // readable on the clip: the phone shape sits about 400 px wide on the 1080 canvas, the landscape one up to 520 px
       const px = canvasPxOf(phone, PHONE_SHOWN_W);
       if (px >= ARTICLE_MIN_PX) {
         const variants = [{ shape: 'phone', src: png, w: phone.cropWidth, h: phone.cropHeight, textRect: phone.textRect, fontPx: phone.fontPx }];
@@ -262,7 +204,6 @@ async function headlineAssets(v, claim) {
         else if (land) { log(`  ${host}: landscape shape reads at ${Math.round(canvasPxOf(land, LAND_SHOWN_W))} px on the clip, left out`); dropShot(landPng); }
         hosts.add(host);
         const mast = await mastFor(phone, host, png);
-        // hasMasthead: true, the real masthead is in the picture, so the renderer adds no outlet band of its own
         got.push({ id, kind: 'headline', src: png, url: phone.url || cand.url, title, outlet: phone.site || cand.outlet || host, w: phone.cropWidth, h: phone.cropHeight, fontPx: phone.fontPx, hasMasthead: true, textRect: phone.textRect, ...(mast ? { mast } : {}), variants });
         log(`  ${host}: "${title.slice(0, 70)}" ok (${hits} topic words; ${variants.map((x) => x.shape).join(' + ')})`);
         continue;
@@ -270,16 +211,13 @@ async function headlineAssets(v, claim) {
       log(`  ${host}: the phone shot reads at ${Math.round(px)} px on the clip, trying the headline strip instead`);
       dropShot(png);
     }
-    // the old headline strip: the pack never gets worse when a site will not give a clean article shot
     const res = spawnSync(process.execPath, [path.join(SELF, 'page-shot.mjs'), cand.url, '--out', png, '--real', '--crop', 'headline'], { encoding: 'utf8', timeout: 90000 });
     if (res.status !== 0 || !fs.existsSync(png)) { log(`  ${host}: no capture of ${cand.url} (${(res.stderr || '').trim().split('\n').pop()?.slice(0, 80)})`); n--; continue; }
     const meta = JSON.parse(res.stdout.trim().split('\n').pop()).meta;
     const title = meta.headline || meta.title || cand.title;
-    // three topic words in the real headline pass outright, two need the model's yes, fewer never pass
     const hits = topicHits(title, claim.text, allQ);
     const ok = hits >= 3 || (hits === 2 && await judge(title, claim.text, v.note));
     if (!ok) { log(`  ${host}: "${title.slice(0, 70)}" does not back the claim (${hits} topic word${hits === 1 ? '' : 's'}), dropped`); dropShot(png); n--; continue; }
-    // the title must read on a phone: its type at the card's full width (940 px on the canvas) under 34 px is too small
     const canvasPx = meta.fontPx && meta.cropWidth ? meta.fontPx * 940 / meta.cropWidth : 0;
     if (canvasPx && canvasPx < 34) { log(`  ${host}: "${title.slice(0, 70)}" reads at ${Math.round(canvasPx)} px on the clip (long title, small type), dropped`); dropShot(png); n--; continue; }
     hosts.add(host);
@@ -291,7 +229,6 @@ async function headlineAssets(v, claim) {
 }
 
 function fmtViews(v) { v = Number(v) || 0; return v >= 1e6 ? `${(v / 1e6).toFixed(v >= 1e7 ? 0 : 1)}M views` : v >= 1e3 ? `${Math.round(v / 1e3)}K views` : `${v} views`; }
-// the channel's subscriber count, once per channel (a small file cache, so a rerun asks YouTube nothing new)
 const SUBS_CACHE = path.join(cacheDir(null), 'yt-channel-subs.json');
 let subsCache = {}; try { subsCache = JSON.parse(fs.readFileSync(SUBS_CACHE, 'utf8')); } catch {}
 function channelSubs(r) {
@@ -309,7 +246,6 @@ function channelSubs(r) {
 const normName = (x) => String(x || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const isBrand = (ch) => YT_BRANDS.some((b) => normName(b) === normName(ch));
 async function thumbData(id, fallbackUrl) {
-  // the video's own thumbnail, kept in the pack folder and embedded in the card (the biggest one YouTube has)
   for (const u of [`https://i.ytimg.com/vi/${id}/maxresdefault.jpg`, `https://i.ytimg.com/vi/${id}/hqdefault.jpg`, fallbackUrl].filter(Boolean)) {
     try {
       const res = await fetch(u, { signal: AbortSignal.timeout(20000) }); if (!res.ok) continue;
@@ -325,13 +261,10 @@ async function youtubeAssets(v, claim = {}) {
   try { rows = sh('yt-dlp', [`ytsearch${Math.max(12, (v.count || 3) * 5)}:${v.query}`, '--flat-playlist', '--dump-json'], { timeout: 150000 }).trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)); }
   catch (e) { log(`youtube search failed (${String(e.message).split('\n').filter(Boolean).pop()?.slice(0, 90)}); no YouTube cards this run (never a small channel instead)`); return []; }
   rows = rows.filter((r) => r.view_count && r.title && !/shorts/i.test(r.url || '')).sort((a, b) => b.view_count - a.view_count);
-  // only channels that elevate the speaker: a brand on the list, or a creator with 1M+ subscribers
   const picked = [];
   for (const r of rows) {
     if (picked.length >= (v.count || 3)) break;
     const ch = r.channel || r.uploader || '';
-    // on the point, like a headline (a result with the right words can still be about another subject): many
-    // topic words pass, a few go to the judge, none is dropped
     const hits = topicHits(r.title, claim.text, v.query);
     if (!(hits >= 3 ? await judgeVideo(r.title, claim.text || v.query, v.query) : (hits >= 1 && await judgeVideo(r.title, claim.text || v.query, v.query)))) { log(`  youtube: "${String(r.title).slice(0, 70)}" is not on the point (${hits} topic word${hits === 1 ? '' : 's'}), skipped`); continue; }
     if (isBrand(ch)) { picked.push({ ...r, _subs: Number(r.channel_follower_count) || 0, _brand: true }); continue; }
@@ -348,7 +281,6 @@ async function youtubeAssets(v, claim = {}) {
     n++; const id = `p${n}-youtube`; const png = path.join(String(outDir), `${id}.png`), widePng = path.join(String(outDir), `${id}-wide.png`);
     const thumb = await thumbData(r.id, (r.thumbnails || []).slice(-1)[0]?.url || r.thumbnail || `https://i.ytimg.com/vi/${r.id}/hqdefault.jpg`);
     const ch = r.channel || r.uploader || '';
-    // wide: the 940x260 strip (thumbnail left, title and views right)
     const page = await browser.newPage({ viewport: { width: 940, height: 260 }, deviceScaleFactor: 2 });
     await page.setContent(`<!doctype html><html><head><meta charset="utf-8"><style>*{margin:0;box-sizing:border-box}html,body{width:940px;height:260px;overflow:hidden;background:#0f0f0f;font-family:-apple-system,Roboto,Helvetica,Arial,sans-serif}
       #row{display:flex;height:260px;align-items:center;gap:24px;padding:0 24px 0 0}
@@ -359,8 +291,6 @@ async function youtubeAssets(v, claim = {}) {
     await page.waitForTimeout(600);
     await page.screenshot({ path: widePng });
     await page.close();
-    // tall ("our own designed card and thumbnail with title and views"): the thumbnail full width on
-    // top so the picture is bigger, title and views under it, in the phone shape beside the speaker's head
     const TW = 400;
     const tp = await browser.newPage({ viewport: { width: TW, height: 800 }, deviceScaleFactor: 2 });
     await tp.setContent(`<!doctype html><html><head><meta charset="utf-8"><style>*{margin:0;box-sizing:border-box}html,body{width:${TW}px;background:transparent;font-family:-apple-system,Roboto,Helvetica,Arial,sans-serif}
@@ -378,7 +308,6 @@ async function youtubeAssets(v, claim = {}) {
     await tp.close();
     const tallW = Math.round(box.width), tallH = Math.round(box.height);
     const tallText = { x: +((t.x - box.x) / box.width).toFixed(3), y: +((t.y - box.y) / box.height).toFixed(3), w: +(t.width / box.width).toFixed(3), h: +((m.y + m.height - t.y) / box.height).toFixed(3) };
-    // the title and views sit right of the 380 px thumbnail on the wide card: that part must stay readable
     const wideText = { x: 0.44, y: 0, w: 0.56, h: 1 };
     out.push({ id, kind: 'youtube', src: png, url: r.url || `https://www.youtube.com/watch?v=${r.id}`, title: r.title, channel: ch, views: r.view_count, subscribers: r._subs || null, brand: r._brand, w: tallW, h: tallH, textRect: tallText,
       variants: [{ shape: 'tall', src: png, w: tallW, h: tallH, textRect: tallText }, { shape: 'wide', src: widePng, w: 940, h: 260, textRect: wideText }] });
@@ -399,17 +328,12 @@ async function logoAsset(v) {
   n++; const id = `p${n}-logo`; const png = path.join(String(outDir), `${id}.png`);
   if (v.wikiFile) { const r = spawnSync(process.execPath, [path.join(SELF, 'logo-fetch.mjs'), v.wikiFile, `--out=${png}`, '--size=800'], { encoding: 'utf8', timeout: 90000 }); if (r.status === 0 && fs.existsSync(png)) return [{ id, kind: 'logo', src: png, url: `https://en.wikipedia.org/wiki/Special:FilePath/${encodeURIComponent(v.wikiFile.replace(/^File:/, ''))}`, title: v.name || v.query, w: 800, h: 0 }]; }
   if (v.url) {
-    // the site's own logo image (the first image whose name or alt says logo), through the real Chrome
     const r = spawnSync(process.execPath, [path.join(SELF, 'page-shot.mjs'), v.url, '--out', png, '--real', '--crop', 'hero'], { encoding: 'utf8', timeout: 90000 });
     if (r.status === 0) return [{ id, kind: 'homepage', src: png, url: v.url, title: v.name || v.query, w: 1280, h: 820 }];
   }
   log('logo: no Wikipedia file and no url'); return [];
 }
-// a thing by name ("icons that make sense for what he's talking about, not just cash"): the brief
-// says `query` and Wikimedia Commons finds a real photo (free, bitmap, the biggest match), then rembg cuts it out
 async function commonsPhoto(query) {
-  // Commons wants every word to match, so a long query finds PDFs or nothing: try the photo filter with the whole
-  // query, then with its first three words, then the bare words; the title carrying the most query words wins, then size
   const words = query.split(/\s+/).filter(Boolean);
   const forms = [`filetype:bitmap ${query}`, `filetype:bitmap ${words.slice(0, 3).join(' ')}`, query];
   const qw = query.toLowerCase().split(/\W+/).filter((w) => w.length >= 3);
@@ -434,13 +358,11 @@ async function cutoutAsset(v) {
   if (!fs.existsSync(CUTOUT_STILL)) { log('cutout: the cutout module is not installed; skipped'); n--; return []; }
   const r = spawnSync(process.execPath, [CUTOUT_STILL, v.url, '--out', png, ...(CLIENT ? ['--client', CLIENT] : [])], { encoding: 'utf8', timeout: 180000 });
   if (r.status !== 0 || !fs.existsSync(png)) { log(`cutout: failed (${(r.stderr || '').trim().split('\n').pop()?.slice(0, 80)})`); return []; }
-  // the picture's real size (the card keeps its shape; 700x0 made every cutout a 940x260 strip in the measurement)
   let w = 700, h = 700;
   try { const dim = sh(FFPROBE, ['-v', 'error', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', png]).trim().split(','); if (dim.length === 2) { w = Number(dim[0]) || w; h = Number(dim[1]) || h; } } catch {}
   return [{ id, kind: 'cutout', src: png, url: v.url, title: v.name || v.query, w, h }];
 }
 
-// ---- gather, claim by claim ----
 for (const claim of brief.claims || []) {
   for (const v of claim.visuals || []) {
     log(`${claim.id}: ${v.kind}${v.run ? ` (run ${v.run})` : ''} ${v.note ? '· ' + v.note : ''}`);
@@ -455,19 +377,15 @@ for (const claim of brief.claims || []) {
     if (!got.length) log(`  nothing usable for ${v.kind} on "${claim.text.slice(0, 50)}"`);
   }
 }
-// the first visual lands early no matter where the claim starts
-if (assets.length) { const first = assets.reduce((a, b) => (b.at < a.at ? b : a)); if (first.at > rules.firstVisualBy) for (const a of assets) if (a.claim === first.claim) a.at = Math.min(a.at, rules.firstVisualBy); }   // the brief's `at` is the beat (right after the question is asked); only a late first visual is pulled forward
+if (assets.length) { const first = assets.reduce((a, b) => (b.at < a.at ? b : a)); if (first.at > rules.firstVisualBy) for (const a of assets) if (a.claim === first.claim) a.at = Math.min(a.at, rules.firstVisualBy); }
 const pack = { slug, generated: new Date().toISOString(), draft: Boolean(brief.draft), point: brief.point, rules, credible: CREDIBLE, exclude: EXCLUDE, youtubeBrands: YT_BRANDS, youtubeMinSubs: YT_MIN_SUBS, assets };
 fs.writeFileSync(path.join(String(outDir), 'pack.json'), JSON.stringify(pack, null, 1));
 
-// ---- the contact sheet ----
 if (assets.length) {
   try {
     const { chromium } = await import('playwright');
     const b = await chromium.launch(); const pg = await b.newPage({ viewport: { width: 1600, height: 200 + 420 * Math.ceil(assets.length / 2) } });
     const esc = (x) => String(x || '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
-    // every shape of every card (phone and landscape for an article, tall and wide for a YouTube result), side by side
-    // the pictures go in as data (a page made with setContent may not load file:// urls)
     const dataOf = (f) => { try { return `data:image/${/\.jpe?g$/i.test(f) ? 'jpeg' : 'png'};base64,${fs.readFileSync(f).toString('base64')}`; } catch { return ''; } };
     const shots = (a) => (a.variants && a.variants.length ? a.variants : [{ shape: '', src: a.src, w: a.w, h: a.h }]).map((x) => `<figure><img src="${dataOf(path.resolve(x.src))}"><figcaption>${esc(x.shape)}${x.w ? ` · ${x.w}x${x.h}` : ''}${x.src === a.src ? ' · primary' : ''}</figcaption></figure>`).join('');
     await pg.setContent(`<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;background:#151515;color:#F3ECDD;font-family:-apple-system,Helvetica,sans-serif;padding:28px}h1{font-size:28px;margin:0 0 6px}p{margin:0 0 20px;color:#bbb;font-size:18px}.g{display:grid;grid-template-columns:1fr 1fr;gap:22px}.c{background:#222;border-radius:14px;padding:14px}.v{display:flex;gap:10px;align-items:flex-start}figure{margin:0;flex:1 1 0;min-width:0}figure img{width:100%;height:300px;object-fit:contain;background:#0d0d0d;border-radius:8px;display:block}figcaption{font-size:13px;color:#EBB94A;margin-top:4px}.m{font-size:16px;color:#ddd;margin-top:8px}.s{font-size:13px;color:#888;word-break:break-all}</style></head><body><h1>${esc(slug)} proof pack${pack.draft ? ' (brief drafted by Gemini)' : ''}</h1><p>${esc(brief.point)}</p><div class="g">${assets.map((a) => `<div class="c"><div class="v">${shots(a)}</div><div class="m"><b>${esc(a.kind)}</b> · ${esc(a.claim)} at ${a.at}s${a.run ? ` · run ${esc(a.run)} #${a.runIndex + 1}` : ''}<br>${esc(a.title || '')}${a.views ? ` · ${fmtViews(a.views)}` : ''}${a.channel ? ` · ${esc(a.channel)}` : ''}</div><div class="s">${esc(a.url)}</div></div>`).join('')}</div></body></html>`, { waitUntil: 'load' });

@@ -1,15 +1,4 @@
 #!/bin/bash
-# openseo-keys.sh: plug a key into a self hosted OpenSEO and restart it (optional helper).
-#
-#   OPENSEO_DIR=~/open-seo bash modules/search/openseo-keys.sh dataforseo <login> <password>
-#   OPENSEO_DIR=~/open-seo bash modules/search/openseo-keys.sh google <client_id> <client_secret>
-#   bash modules/search/openseo-keys.sh check          health and credit balance
-#
-# DataForSEO (pay as you go; OpenSEO's paid tools spend its credits) goes into OpenSEO as
-# DATAFORSEO_API_KEY = base64("login:password"), the form OpenSEO wants. Google is the OAuth web
-# client OpenSEO uses to read Search Console. Both are written into OpenSEO's own .env
-# ($OPENSEO_DIR/deploy/standalone/.env); nothing is written anywhere else. Never prints a secret.
-# Tip: run it with a leading space or from a script so the secret stays out of your shell history.
 set -euo pipefail
 OSEO="${OPENSEO_DIR:-}"
 URL="${OPENSEO_URL:-http://localhost:3001}"

@@ -1,5 +1,3 @@
-// Shared test helpers for the publish and loops modules. Not a test file itself (no ".test." in the name).
-// Every test runs with no keys, no network and a throwaway stamp key.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -9,23 +7,16 @@ import { fileURLToPath } from 'node:url';
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 export const tmp = (p = 'sm-test-') => fs.mkdtempSync(path.join(os.tmpdir(), p));
 
-// one stamp key and one missing env file for the whole test process, set BEFORE any module is imported
 const KEYDIR = tmp('sm-stamp-');
 export const STAMP_KEY_FILE = path.join(KEYDIR, 'review-stamp.key');
 export const NO_ENV = path.join(os.tmpdir(), 'sm-no-such-env-file');
 process.env.PUBLICIST_STAMP_KEY_FILE = STAMP_KEY_FILE;
 process.env.PUBLICIST_ENV = NO_ENV;
 
-/** A clean environment for a child process: no keys, the throwaway stamp key, a throwaway cache. */
 export const cleanEnv = (extra = {}) => ({ PATH: process.env.PATH, HOME: process.env.HOME, PUBLICIST_ENV: NO_ENV, PUBLICIST_STAMP_KEY_FILE: STAMP_KEY_FILE, PUBLICIST_CACHE_DIR: tmp('sm-cache-'), ...extra });
 
-/** Run a script under the repo root with a clean environment. */
 export const runNode = (rel, args = [], env = {}) => spawnSync(process.execPath, [path.join(ROOT, rel), ...args], { encoding: 'utf8', env: cleanEnv(env), timeout: 60000 });
 
-/**
- * A review gate on disk. items: [{ id, kind, assets: ['a.mp4'], ... }] (asset files are created with `content`).
- * approve: ids to approve. stamped: true signs it like the review page; 'forged' writes a stamp with no valid signature.
- */
 export async function makeGate({ items, approve = [], reject = [], stamped = true, mode = 'creative', content = 'x' }) {
   const dir = tmp('sm-gate-');
   for (const it of items) for (const a of it.assets || []) if (!/^https?:/.test(a)) fs.writeFileSync(path.join(dir, a), `${content}:${it.id}:${a}`);

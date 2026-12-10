@@ -1,5 +1,3 @@
-// Episode articles and show notes links: host names and spellings from brand settings, speaker
-// attribution, lead magnet matching, batch order, and the show notes link decision. Offline, keyless.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as ep from '../episode-articles-lib.mjs';

@@ -1,43 +1,4 @@
 #!/usr/bin/env node
-/**
- * trial-ladder.mjs: every approved clip gets up to three more shots at people who do not follow the account, as
- * Instagram TRIAL reels, and the numbers come back so you can see what each change did. Off unless the brand says
- * `modules.trials: true`. Method: modules/loops/rules/trials.md.
- *
- * The ladder for one clip, built around the main feed post the weekly run booked:
- *
- *   first   the clip as shipped, as a trial reel, the day BEFORE its main feed post (a trial posted after the
- *           main feed copy gets held back, so the trial goes first)
- *   (main)  the weekly run's own Instagram post. Not this script's.
- *   zoom    the same clip zoomed in a little (1.05x), as a trial reel, a week after the main post
- *   hook    the clip's second version (`hookAltFile`: new hook words, a different hook look, or no hook on screen,
- *           ONE change), as a trial reel, two weeks after the main post and never under 6 days after the zoom.
- *   refeed  about 90 days on, the best clips are OFFERED to the weekly run for the main feed again (`refeed` prints
- *           them; they go through the review page like any creative; nothing reposts by itself)
- *
- * One thing changes per step, so a better number can be put down to that one change (`variables` shows it).
- *
- * Always checked by a human: a clip only joins the ladder from a stamped review gate (week-push.mjs real registers
- * it with its gate folder and id), and before every real booking the tick asks modules/publish/approval.mjs whether
- * that exact file was approved: the first trial posts the approved file itself, the zoom trial is a mechanical crop
- * of the approved file (the original is checked), the hook trial's second version must itself be an approved file of
- * the item. A clip registered without its gate folder is never booked.
- *
- *   trial-ladder.mjs status   --client <slug>                    every clip on the ladder, each step, numbers so far
- *   trial-ladder.mjs plan     --client <slug>                    what the next tick would book (books nothing)
- *   trial-ladder.mjs tick     --client <slug> [--dry-run]        book the trials due in the next days, then read numbers
- *   trial-ladder.mjs register <file.json> --client <slug>        add clips (week-push.mjs real does this)
- *   trial-ladder.mjs skip     <clip> <first|zoom|hook> "<why>" --client <slug>
- *   trial-ladder.mjs measure  --client <slug>                    read the numbers of the trials already out
- *   trial-ladder.mjs record   <clip> <main|first|zoom|hook> --views N [--reach N --likes N --saves N --shares N] --client <slug>
- *   trial-ladder.mjs variables --client <slug> [--json]          what each tested change did across clips
- *   trial-ladder.mjs refeed   --client <slug> [--n 2]            JSON: clips past the refeed age, best first, for Gate 2
- *   trial-ladder.mjs offered  <clip>... --client <slug>          mark clips as offered for the main feed again
- *   trial-ladder.mjs make     <clip> zoom --client <slug>        render the zoomed copy to look at; books nothing
- *
- * State: <cache>/<slug>/trials/state.json (trial-ids.mjs). Tests: modules/loops/tests/trial-ladder.test.mjs and
- * tests/week-push.test.mjs (through the scripts/trial-ladder.mjs forwarder).
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -50,17 +11,16 @@ export const USAGE = 'usage: trial-ladder.mjs <status|plan|tick|register <file>|
 export const STEPS = ['first', 'zoom', 'hook'];
 export const STEP_NAME = { first: 'trial before the main post', zoom: 'trial, zoomed in', hook: 'trial, second version' };
 export const ZOOM = 1.05;
-export const FIRST_BEFORE_MAIN_H = 10;   // the first trial is out at least this long before the main post
-export const FIRST_BACK_DAYS = 3;        // how many posting days before the main post a first trial may sit
-export const LEAD_MIN = 45;              // never book a slot closer than this
-export const HORIZON_DAYS = 45;          // how far ahead slots are reserved on paper
+export const FIRST_BEFORE_MAIN_H = 10;
+export const FIRST_BACK_DAYS = 3;
+export const LEAD_MIN = 45;
+export const HORIZON_DAYS = 45;
 export const DEFAULTS = { times: ['12:00', '18:00'], firstExtra: ['15:00', '21:00'], zoomAfter: 7, hookAfter: 14, stepGap: 6, refeedAfter: 90, lookahead: 3 };
 const H = 3600000, D = 86400000;
 const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 const weekdayOf = ymd => { const [Y, M, Dd] = ymd.split('-').map(Number); return DAYS[new Date(Date.UTC(Y, M - 1, Dd)).getUTCDay()]; };
 const HM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-/** The brand's trial settings with their defaults. */
 export function trialConfig(project) {
   const t = projectGet(project, 'trials', {}) || {};
   const times = (t.times || DEFAULTS.times).map(String);
@@ -83,14 +43,6 @@ const instant = (tz, ymd, hm) => Date.parse(`${ymd}T${hm}:00${offsetAt(tz, ymd, 
 export const isoIn = (tz, ms) => { const ymd = todayIn(tz, new Date(ms)); const hm = new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(ms)); return `${ymd}T${hm}:00${offsetAt(tz, ymd, hm)}`; };
 const minuteOf = t => Math.round(t / 60000);
 
-// ---- pure core (tested) -------------------------------------------------------------------------------------
-
-/**
- * Decide every step still owed, on paper, out to the horizon. Books nothing.
- *   clips: { key: { mainAt (ISO), hookAltFile?, steps: {step: {at}}, skipped: {step: why} } }
- *   cfg:   { tz, skip, times, firstExtra?, zoomAfter, hookAfter, stepGap? }
- * Returns { assign: [{ id (the clip key), step, at (ms), when (ISO) }], skip: [{ id, step, why }] }.
- */
 export function planLadder(clips, cfg, now = Date.now()) {
   const firstExtra = cfg.firstExtra || DEFAULTS.firstExtra;
   const stepGap = (cfg.stepGap ?? DEFAULTS.stepGap) * D;
@@ -100,12 +52,11 @@ export function planLadder(clips, cfg, now = Date.now()) {
   const earliest = now + LEAD_MIN * 60000, horizon = now + HORIZON_DAYS * D;
   const ids = Object.keys(clips).sort((a, b) => Date.parse(clips[a].mainAt) - Date.parse(clips[b].mainAt) || a.localeCompare(b));
   const owed = (c, step) => !(c.steps && c.steps[step]) && !(c.skipped && c.skipped[step]);
-  const placed = {};                                                       // key -> instants of its steps (booked and planned)
+  const placed = {};
   for (const id of ids) placed[id] = Object.values(clips[id].steps || {}).filter(s => s && s.at).map(s => Date.parse(s.at));
   const take = (id, step, t) => { busy.add(minuteOf(t)); placed[id].push(t); assign.push({ id, step, at: t, when: isoIn(cfg.tz, t) }); };
   const slotsOn = (ymd, times = cfg.times) => (cfg.skip.includes(weekdayOf(ymd)) ? [] : times.map(hm => instant(cfg.tz, ymd, hm)));
 
-  // 1. the first trials have a deadline, so they pick before anything else: the usual times first, then the extra ones
   for (const id of ids) {
     const c = clips[id]; if (!owed(c, 'first')) continue;
     const main = Date.parse(c.mainAt);
@@ -122,8 +73,6 @@ export function planLadder(clips, cfg, now = Date.now()) {
     if (picked === null) { skip.push({ id, step: 'first', why: 'no trial slot was left before its main post' }); continue; }
     take(id, 'first', picked);
   }
-  // 2. zoom, then hook: the first free usual slot on or after their day, never on the main post's day,
-  //    never closer than the step gap to the clip's other trials; a hook waits for its zoom unless the zoom is skipped
   for (const [step, after] of [['zoom', cfg.zoomAfter], ['hook', cfg.hookAfter]]) {
     for (const id of ids) {
       const c = clips[id]; if (!owed(c, step)) continue;
@@ -131,7 +80,7 @@ export function planLadder(clips, cfg, now = Date.now()) {
       let from = Math.max(earliest, Date.parse(c.mainAt) + after * D);
       if (step === 'hook' && !(c.skipped && c.skipped.zoom)) {
         const z = c.steps && c.steps.zoom ? Date.parse(c.steps.zoom.at) : assign.find(a => a.id === id && a.step === 'zoom')?.at;
-        if (z === undefined) continue;                                     // its zoom is past the horizon: a later tick places both
+        if (z === undefined) continue;
         from = Math.max(from, z + stepGap);
       }
       if (from > horizon) continue;
@@ -147,33 +96,19 @@ export function planLadder(clips, cfg, now = Date.now()) {
   return { assign: assign.sort((a, b) => a.at - b.at), skip };
 }
 
-/** The ffmpeg picture filter for the zoom trial: scale up, crop the middle back to exactly the same size. */
 export function zoomFilter(w = 1080, h = 1920, z = ZOOM) {
   const even = n => 2 * Math.round(n / 2);
   return `scale=${even(w * z)}:${even(h * z)}:flags=lanczos,crop=${w}:${h}`;
 }
 
-/**
- * Which second version a clip's hook trial should test, so the weekly run knows what to render as `hookAltFile`.
- * ONE change per test, three kinds: 'words' (new hook words, same look), 'look' (same words, a different hook look),
- * 'none' (no hook on screen at all). A clip with alternative hook words gets 'words' or 'none'; one without gets
- * 'look' or 'none'. Fixed per clip by its id, so it never changes between runs and clips split about evenly.
- */
 export function hookTrialVariable(meta = {}, id = '') {
   const pair = String(meta.hookAlt || '').trim() ? ['words', 'none'] : ['look', 'none'];
   let h = 0; for (const ch of String(id || meta.id || '')) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   return pair[h % 2];
 }
 
-/** The head of a caption, for matching a clip to its Instagram post in Buffer. */
 export const normCaption = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().slice(0, 60);
 
-/**
- * Follow each clip's main feed post in Buffer. clips: { key: { mainPostId?, caption, mainAt } }; posts: [{ id, status,
- * dueAt, text, type }] from the Instagram queue; trialIds: Buffer ids that are trial reels (never a main post).
- * A clip that knows its post id follows that post (a reschedule moves the ladder); one that does not is matched by the
- * head of its caption, earliest reel first. Returns { key: { postId, mainAt (ISO), status } } for the clips found.
- */
 export function matchMains(clips, posts, trialIds = new Set()) {
   const out = {};
   const byId = new Map(posts.map(p => [p.id, p]));
@@ -186,14 +121,8 @@ export function matchMains(clips, posts, trialIds = new Set()) {
   return out;
 }
 
-/** The short code in an Instagram post link (/reel/<code>/ or /p/<code>/), or null. */
 export const shortcode = u => String(u || '').match(/\/(?:reel|reels|p)\/([^/?#]+)/)?.[1] || null;
 
-/**
- * Pair each posted trial (and main post) with its Instagram media id, through the post links Buffer gives back.
- * clips: the ladder state's clips; media: [{ id, permalink }] from the Instagram account.
- * Returns [[clipKey, step ('main'|'first'|'zoom'|'hook'), mediaId]].
- */
 export function matchMedia(clips, media) {
   const byCode = new Map(media.map(m => [shortcode(m.permalink), m.id]).filter(([c]) => c));
   const out = [];
@@ -204,18 +133,11 @@ export function matchMedia(clips, media) {
   return out;
 }
 
-/** Turn one media's insights answer (Graph API `data: [{ name, values: [{ value }] }]`) into the numbers kept. */
 export function insightNumbers(answer) {
   const val = n => { const row = (answer?.data || []).find(d => d.name === n); const v = row?.values?.[0]?.value ?? row?.total_value?.value; return v == null ? null : Number(v); };
   return { views: val('views') ?? val('plays'), reach: val('reach'), likes: val('likes'), comments: val('comments'), saves: val('saved'), shares: val('shares') };
 }
 
-/**
- * What each tested change did, across clips: for every clip whose first trial (the control, the clip as shipped) and
- * a later trial both have views, the later trial's views divided by the control's, grouped by what that trial changed
- * ('zoom', and the hook trial's 'words', 'look', 'none', or 'hook' when the run did not say). 1.0 = no difference.
- * Returns [{ variable, clips, median, ratios }], best first.
- */
 export function variableReport(clips = {}, results = {}) {
   const by = {};
   for (const [key, c] of Object.entries(clips)) {
@@ -234,7 +156,6 @@ export function variableReport(clips = {}, results = {}) {
   }).sort((x, y) => y.median - x.median);
 }
 
-/** Clips ready for the main feed again: main post at least `afterDays` old, best views first, never offered twice. */
 export function refeedPicks({ now = Date.now(), clips, results = {}, offered = [], n = 2, afterDays = DEFAULTS.refeedAfter }) {
   return Object.entries(clips)
     .filter(([key, c]) => Date.parse(c.mainAt) < now && now - Date.parse(c.mainAt) >= afterDays * D && !offered.includes(key) && !offered.includes(c.id))
@@ -242,17 +163,11 @@ export function refeedPicks({ now = Date.now(), clips, results = {}, offered = [
     .sort((a, b) => b.bestViews - a.bestViews || a.mainAt.localeCompare(b.mainAt)).slice(0, n);
 }
 
-/**
- * The approval check one step needs before it is booked for real: which file to check, and whether it is the
- * approved file itself or a copy made from one.
- */
 export function approvalFor(c, step, file) {
   if (step === 'zoom') return { gateDir: c.gateDir, id: c.id, file, source: c.file };
   if (step === 'hook') return { gateDir: c.gateDir, id: c.id, file: c.hookAltFile };
   return { gateDir: c.gateDir, id: c.id, file: c.file };
 }
-
-// ---- disk, media and booking --------------------------------------------------------------------------------
 
 const readJson = (p, d = null) => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return d; } };
 const run = (cmd, a, o = {}) => { const r = spawnSync(cmd, a, { encoding: 'utf8', maxBuffer: 1 << 26, ...o }); return { code: r.status, out: (r.stdout || '').trim(), err: (r.stderr || '').trim() }; };
@@ -265,7 +180,6 @@ function probe(mp4) {
   return { duration: Number(info.format?.duration || 0), audio: (info.streams || []).some(s => s.codec_type === 'audio'), w: v.width || 0, h: v.height || 0 };
 }
 
-/** Make the zoomed copy of a clip, the same length, size and sound. Returns its path. */
 export function zoomFile(src, outDir, name) {
   const out = path.join(outDir, `${name}-zoom.mp4`);
   if (fs.existsSync(out)) return out;
@@ -280,7 +194,6 @@ export function zoomFile(src, outDir, name) {
   return out;
 }
 
-/** The Instagram queue in Buffer between two instants (scheduled and sent). Throws with a plain reason. */
 function igQueue(project, fromMs, toMs) {
   const org = getKey('BUFFER_ORG_ID'), key = getKey('BUFFER_API_KEY'), ch = projectKey(project, 'channels.instagram.buffer_channel_env');
   if (!org || !key || !ch) throw new Error('Buffer cannot be read (BUFFER_API_KEY, BUFFER_ORG_ID and the Instagram channel id must be set)');
@@ -295,13 +208,6 @@ function igQueue(project, fromMs, toMs) {
   return [...read(fromMs, now), ...read(now, toMs)];
 }
 
-/**
- * Read the numbers back. Two parts, each optional:
- *   1. Buffer: each booked trial's state and its Instagram link (the newer Buffer tool; needs BUFFER_API_KEY).
- *   2. Instagram: when trials.metrics.source is "graph", the Graph API (the token and account id named by
- *      publish.instagram.token_env / user_id_env) gives each post's views, reach, likes, saves and shares.
- * Otherwise numbers come in by hand with `record`. Returns how many numbers were read.
- */
 async function measure(project, cfg, state, log) {
   const now = Date.now(); let n = 0;
   const newer = bufferCmd(2);
@@ -335,8 +241,6 @@ function cleanup(slug, state, now) {
   for (const f of fs.readdirSync(dir)) { const full = path.join(dir, f); if (!keep.has(f) && now - fs.statSync(full).mtimeMs > 3 * D) fs.rmSync(full, { force: true }); }
 }
 
-// ---- command line -------------------------------------------------------------------------------------------
-
 export async function main(argv = process.argv.slice(2)) {
   if (wantsHelp(argv) || !argv.length) { console.log(USAGE); return; }
   const VALUE = new Set(['--client', '--views', '--reach', '--likes', '--saves', '--shares', '--comments', '--n']);
@@ -357,7 +261,7 @@ export async function main(argv = process.argv.slice(2)) {
     let n = 0;
     for (const r of rows) {
       if (!r.id || !r.mainAt || !r.file) continue;
-      const key = `${todayIn(cfg.tz || 'UTC', new Date(r.mainAt))}_${r.id}`;   // the same id next month is a different clip
+      const key = `${todayIn(cfg.tz || 'UTC', new Date(r.mainAt))}_${r.id}`;
       if (state.clips[key]) continue;
       if (!r.gateDir) log(`${r.id}: registered without its review gate folder, so it will never be booked (only approved clips post)`);
       state.clips[key] = { id: r.id, gateDir: r.gateDir ? path.resolve(r.gateDir) : null, mainAt: r.mainAt, mainPostId: r.mainPostId || null, file: r.file, caption: r.caption || '', firstComment: r.firstComment || null,
@@ -411,7 +315,6 @@ export async function main(argv = process.argv.slice(2)) {
   if (!projectGet(project, 'channels.instagram')) { log('the project has no Instagram channel; trial reels are an Instagram feature'); return; }
   if (cmd === 'measure') { const n = await measure(project, cfg, state, log); saveTrialState(slug, state); log(`numbers read for ${n} posts`); return; }
 
-  // follow the main posts in Buffer (a rescheduled main post moves its ladder); without Buffer the registered times stand
   try {
     const now = Date.now();
     const ids = new Set(Object.values(state.clips).flatMap(c => Object.values(c.steps || {}).map(s => s?.postId)).filter(Boolean));
@@ -419,7 +322,6 @@ export async function main(argv = process.argv.slice(2)) {
     for (const [k, m] of Object.entries(found)) Object.assign(state.clips[k], { mainPostId: m.postId, mainAt: m.mainAt, mainStatus: m.status });
   } catch (e) { log(`main posts not re read: ${e.message}. The registered times are used.`); }
 
-  // a clip with no review gate is never booked
   for (const c of Object.values(state.clips)) if (!c.gateDir) for (const s of STEPS) if (!c.steps[s] && !c.skipped[s]) c.skipped[s] = 'it was registered without its review gate, so nobody can show it was approved';
 
   const P = planLadder(state.clips, cfg);
@@ -432,7 +334,6 @@ export async function main(argv = process.argv.slice(2)) {
     return;
   }
 
-  // tick
   const { requireApproval } = await import('../publish/approval.mjs');
   let booked = 0, failed = 0, refused = 0;
   for (const a of due) {
@@ -440,7 +341,7 @@ export async function main(argv = process.argv.slice(2)) {
     try {
       let file = a.step === 'hook' ? c.hookAltFile : c.file;
       if (!isUrl(file) && !fs.existsSync(file)) { c.skipped[a.step] = `the file is gone (${path.basename(file)})`; log(`${c.id} ${a.step}: skipped, the file is gone`); continue; }
-      if (!DRY) requireApproval(approvalFor(c, a.step, null));                  // the approved original, before any work
+      if (!DRY) requireApproval(approvalFor(c, a.step, null));
       if (a.step === 'zoom') {
         const made = path.join(trialDir(slug), 'media', `${a.id}-zoom.mp4`);
         file = DRY && !fs.existsSync(made) ? c.file : zoomFile(c.file, path.join(trialDir(slug), 'media'), a.id);
@@ -448,7 +349,7 @@ export async function main(argv = process.argv.slice(2)) {
       if (!DRY) requireApproval(approvalFor(c, a.step, file));
       const args = [path.join(PLUGIN_ROOT, 'scripts', 'buffer-push.mjs'), '--client', slug, '--channel', 'instagram', '--type', 'reel', '--auto', '--trial', cfg.graduation,
         '--text', c.caption, '--media', file, '--when', a.when, '--gate', c.gateDir, '--id', c.id];
-      if (a.step === 'zoom' && file !== c.file) args.push('--source', c.file);   // the zoomed copy is checked through its approved original
+      if (a.step === 'zoom' && file !== c.file) args.push('--source', c.file);
       if (c.firstComment) args.push('--first-comment', c.firstComment);
       if (DRY) args.push('--dry-run');
       const r = run(process.execPath, args);

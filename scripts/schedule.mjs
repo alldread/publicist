@@ -1,30 +1,4 @@
 #!/usr/bin/env node
-/**
- * schedule.mjs: build the posting calendar for an APPROVED batch, from the project's rules.
- *
- * One post a day at the project's posting time, in the project's calendar order (for example
- * text, clip, clip, repeating), skipping the project's skip days, starting the day after the
- * run. Times come out as ISO 8601 with the right offset for the project's timezone on each
- * date, so daylight saving never needs working out by hand. A bigger batch covers more days;
- * it never puts two posts on one day.
- *
- * Usage:
- *   schedule.mjs --client <slug> --items <approved.json> [--start YYYY-MM-DD] [--max-days N] [--json]
- *   schedule.mjs --client <slug> --clips 6 --text 3 [--start YYYY-MM-DD] [--max-days N] [--json]
- *
- *   --items     JSON array of the approved creatives in preference order (best first):
- *               [{ "id": "c-margin", "kind": "clip" }, { "id": "s-discount", "kind": "static" }, ...]
- *               kind: clip counts as "clip"; reel, carousel, static, ig-image, ig-carousel count as "text".
- *   --start     first posting day (default: tomorrow in the project's timezone).
- *   --max-days  schedule at most this many posting days; what is left over becomes "extras",
- *               dated for the LAST scheduled day (a draft dated in the past gets buried in Buffer).
- *
- * Output: { timezone, time, order, scheduled: [{ id, kind, slot, date, weekday, when }],
- *           extras: [{ id, kind, slot, when }], notes: [...] }
- * When the batch cannot follow the order exactly (it ran out of clips or of text posts) the
- * rest still gets a day each, never more than two of a kind in a row while both kinds remain,
- * and a note says so.
- */
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { loadProject, projectGet, wantsHelp } from '../lib/env.mjs';
@@ -37,13 +11,12 @@ const die = m => { console.error(`error: ${m}`); process.exit(1); };
 const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 const slotOf = kind => (String(kind).toLowerCase() === 'clip' ? 'clip' : 'text');
 
-/** Offset string ("-06:00") of a timezone at a given local wall time. */
 export function offsetAt(tz, ymd, hm) {
   const [Y, M, D] = ymd.split('-').map(Number), [h, m] = hm.split(':').map(Number);
   const fmt = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
   const wallAsUtc = Date.UTC(Y, M - 1, D, h, m);
   let guess = wallAsUtc;
-  for (let i = 0; i < 3; i++) {   // settle on the instant whose wall time in tz is the one asked for
+  for (let i = 0; i < 3; i++) {
     const p = Object.fromEntries(fmt.formatToParts(new Date(guess)).map(x => [x.type, x.value]));
     const shown = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute);
     guess += wallAsUtc - shown;
@@ -62,7 +35,6 @@ export function addDays(ymd, n) {
 }
 const weekdayOf = ymd => { const [Y, M, D] = ymd.split('-').map(Number); return DAYS[new Date(Date.UTC(Y, M - 1, D)).getUTCDay()]; };
 
-/** Order items by the calendar pattern. Returns { ordered, notes }. */
 export function arrange(items, order) {
   const pools = { clip: items.filter(x => slotOf(x.kind) === 'clip'), text: items.filter(x => slotOf(x.kind) === 'text') };
   const ordered = [], notes = [];

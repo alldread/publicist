@@ -1,21 +1,4 @@
 #!/usr/bin/env node
-// source-matte.mjs: the speaker's cutout made from the UNCUT footage, then cut with the clip's own edit.
-//
-// SAM 3 tracks a person from frame 1 of whatever it is given. Given a finished base (a jump cut every few seconds) it
-// loses them at the first cut and stays lost (905 of 979 frames empty on one real clip). Given the continuous source it
-// follows them the whole way. So the stretch of source a clip comes from is matted once, and every piece of the clip is
-// cut from that matte with exactly the crop, scale and frame rate the video piece got.
-//
-// Usage:
-//   node source-matte.mjs <recipe.json> --out <base>.alpha.mp4 [--fill <base.mp4>] [--engine auto|sam|local] [--subject "person"]
-//   node source-matte.mjs --fill-only <alpha.mp4> --fill <base.mp4>    fill empty frames of any matte with MediaPipe
-//
-// The recipe (written next to a base, `<base>.matte-recipe.json`):
-//   { "size": [w, h], "fps": 30, "pieces": [ { "src", "start", "dur", "vf", "roi"?: [x, y, w, h] } | { "stack": [piece, piece] } ] }
-//   vf is the video piece's own geometry chain from source pixels (no grade); roi bounds what the piece shows, in source
-//   pixels, so SAM spends its resolution on that area (null = the whole frame). stack = pieces drawn top over bottom.
-// --fill: any frame where the matte is empty (SAM lost the person) takes MediaPipe's per frame matte of the base instead.
-// Exit 4 when no matte could be made (the caller falls back to its own path).
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -23,15 +6,35 @@ import { execFileSync } from 'node:child_process';
 import { tool, wantsHelp } from '../../lib/env.mjs';
 import { matteVideo, localMatte } from './lib/matte.mjs';
 
+const HELP = `source-matte.mjs: the speaker's cutout made from the UNCUT footage, then cut with the clip's own edit.
+
+SAM 3 tracks a person from frame 1 of whatever it is given. Given a finished base (a jump cut every few seconds) it
+loses them at the first cut and stays lost (905 of 979 frames empty on one real clip). Given the continuous source it
+follows them the whole way. So the stretch of source a clip comes from is matted once, and every piece of the clip is
+cut from that matte with exactly the crop, scale and frame rate the video piece got.
+
+Usage:
+  node source-matte.mjs <recipe.json> --out <base>.alpha.mp4 [--fill <base.mp4>] [--engine auto|sam|local] [--subject "person"]
+  node source-matte.mjs --fill-only <alpha.mp4> --fill <base.mp4>    fill empty frames of any matte with MediaPipe
+
+The recipe (written next to a base, \`<base>.matte-recipe.json\`):
+  { "size": [w, h], "fps": 30, "pieces": [ { "src", "start", "dur", "vf", "roi"?: [x, y, w, h] } | { "stack": [piece, piece] } ] }
+  vf is the video piece's own geometry chain from source pixels (no grade); roi bounds what the piece shows, in source
+  pixels, so SAM spends its resolution on that area (null = the whole frame). stack = pieces drawn top over bottom.
+--fill: any frame where the matte is empty (SAM lost the person) takes MediaPipe's per frame matte of the base instead.
+Exit 4 when no matte could be made (the caller falls back to its own path).
+import fs from 'node:fs';
+import os from 'node:os';`;
+
 const FFMPEG = tool('ffmpeg'), FFPROBE = tool('ffprobe');
 const argv = process.argv.slice(2);
-if (wantsHelp(argv)) { console.log(fs.readFileSync(new URL(import.meta.url), 'utf8').split('\n').slice(1, 20).map((l) => l.replace(/^\/\/ ?/, '')).join('\n')); process.exit(0); }
+if (wantsHelp(argv)) { console.log(HELP); process.exit(0); }
 const flag = (n) => { const i = argv.indexOf('--' + n); return i < 0 ? null : argv[i + 1]; };
 const log = (m) => process.stderr.write(`[source-matte] ${m}\n`);
 const ff = (args) => execFileSync(FFMPEG, ['-v', 'error', '-y', ...args], { maxBuffer: 1 << 26 });
-const SPAN_GAP = 15;      // pieces less than 15 s apart in the source share one continuous matte run
-const SPAN_MAX = 600;     // and one run is never longer than 10 minutes
-const SPAN_LONG = 1920;   // the stretch is sent at most 1920 px on its long side (the SAM matte halves it again)
+const SPAN_GAP = 15;
+const SPAN_MAX = 600;
+const SPAN_LONG = 1920;
 
 function dims(src) {
   const [w, h] = execFileSync(FFPROBE, ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', src], { encoding: 'utf8' }).trim().split(',').map(Number);
@@ -41,10 +44,8 @@ function frameCount(file) {
   const out = execFileSync(FFPROBE, ['-v', 'error', '-count_packets', '-select_streams', 'v:0', '-show_entries', 'stream=nb_read_packets', '-of', 'csv=p=0', file], { encoding: 'utf8' }).trim();
   return Number(out) || 0;
 }
-// seek a little before on the input, then exactly (remote sources seek fast this way, local ones are exact either way)
 const seekIn = (src, t, d) => { const c = Math.max(0, t - 3); return ['-ss', String(c), '-i', src, '-ss', String(+(t - c).toFixed(3)), '-t', String(d)]; };
 
-// frames where the matte is empty (under 1% of the picture), as [first, last] frame ranges
 function emptyRanges(alpha) {
   const raw = execFileSync(FFMPEG, ['-v', 'error', '-i', alpha, '-vf', 'scale=64:48,format=gray', '-f', 'rawvideo', '-'], { maxBuffer: 1 << 28 });
   const n = Math.floor(raw.length / 3072), ranges = [];
@@ -59,7 +60,6 @@ function emptyRanges(alpha) {
   return { frames: n, ranges };
 }
 
-// SAM where it has the person, MediaPipe on the empty frames only (the best of both: SAM's clean edge, no empty frame)
 async function fillEmpty(alpha, base) {
   const { frames, ranges } = emptyRanges(alpha);
   if (!ranges.length) return 0;
@@ -68,7 +68,6 @@ async function fillEmpty(alpha, base) {
   const mp = alpha.replace(/\.mp4$/, '') + '.mp.mp4';
   await localMatte(base, mp);
   const { w, h } = dims(alpha);
-  // blend takes B (MediaPipe) on the empty frames, A (SAM) everywhere else; ranges are merged so the expression stays short
   const merged = [];
   for (const r of ranges) { const l = merged[merged.length - 1]; if (l && r[0] - l[1] <= 3) l[1] = r[1]; else merged.push([...r]); }
   const expr = merged.slice(0, 400).map(([a, b]) => `between(N\\,${a}\\,${b})`).join('+');
@@ -95,7 +94,6 @@ const FPS = recipe.fps || 30;
 const [OW, OH] = recipe.size;
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'source-matte-'));
 
-// 1. the leaves (stacked pieces are two leaves), grouped by source into continuous stretches
 const leaves = [];
 for (const p of recipe.pieces) for (const l of (p.stack || [p])) leaves.push(l);
 const srcDims = new Map();
@@ -111,7 +109,6 @@ for (const src of new Set(leaves.map((l) => l.src))) {
   }
 }
 
-// 2. each stretch: the area the pieces show (plus a margin, so SAM sees the whole body), matted
 for (const [i, sp] of spans.entries()) {
   const D = srcDims.get(sp.src);
   let roi = null;
@@ -136,13 +133,10 @@ for (const [i, sp] of spans.entries()) {
   catch (e) { log(`the matte failed (${String(e.message).split('\n').filter(Boolean).pop()?.slice(0, 160)})`); process.exit(4); }
 }
 
-// 3. every piece of the clip cut from its stretch's matte with the video piece's own geometry
 const leafOut = (l, name, frames) => {
   const sp = l.span, D = srcDims.get(sp.src), [rx, ry, rw, rh] = sp.roi;
   const o = path.join(work, name);
-  // back to source pixels first (the matte covers the area only; the rest of the frame is not the speaker), then the piece's chain
   const back = `scale=${rw}:${rh},pad=${D.w}:${D.h}:${rx}:${ry}:black,format=gray`;
-  // exactly the video piece's frame count when the recipe has it (held on the last frame if the matte runs short)
   const n = frames || l.frames;
   ff(['-ss', String(+(l.start - sp.s).toFixed(3)), '-i', sp.alpha, ...(n ? [] : ['-t', String(l.dur)]), '-an', '-vf', `${back},${l.vf},format=gray${n ? ',tpad=stop_mode=clone:stop=15' : ''}`,
     ...(n ? ['-frames:v', String(n)] : []), '-c:v', 'libx264', '-crf', '8', '-pix_fmt', 'yuv420p', o]);
@@ -156,12 +150,10 @@ const pieceFiles = recipe.pieces.map((p, i) => {
   return o;
 });
 
-// 4. joined in the clip's order at the base's size and frame count (the frames must line up one to one)
 const fc = pieceFiles.map((_, i) => `[${i}:v]scale=${OW}:${OH},setsar=1,fps=${FPS},format=yuv420p[v${i}]`).join(';') + ';' +
   pieceFiles.map((_, i) => `[v${i}]`).join('') + `concat=n=${pieceFiles.length}:v=1:a=0[cat]`;
 const base = flag('fill');
 const want = base && fs.existsSync(base) ? frameCount(base) : 0;
-// the pieces must add up to the clip frame for frame, or the cutout drifts off the person (6 frames by the end on one real clip)
 const sum = recipe.pieces.reduce((t, p) => t + (p.frames || (p.stack && p.stack[0].frames) || 0), 0);
 if (want && recipe.pieces.every((p) => p.frames || (p.stack && p.stack[0].frames)) && Math.abs(sum - want) > 1) {
   log(`refused: the pieces are ${sum} frames and the clip is ${want}, the cutout would drift off the person`); process.exit(5);

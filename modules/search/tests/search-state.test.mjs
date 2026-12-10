@@ -1,5 +1,3 @@
-// Search numbers: the visits ladder, Search Console and rank tracker parsing, the slice and the brief.
-// Pure functions only; no OpenSEO, PostHog or Supabase.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as st from '../search-state.mjs';

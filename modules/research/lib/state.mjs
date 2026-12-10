@@ -1,19 +1,3 @@
-/**
- * state.mjs: where the research, ideas and scripts modules keep their files, plus the small
- * helpers every state script needs.
- *
- *   await openState('radar', { argv })   -> { dir, project, slug, file(name), read(name, def), write(name, data) }
- *
- * The folder is, first match wins:
- *   --dir <path>                     (tests and one off runs)
- *   SM_<NAME>_DIR in the environment (tests)
- *   the brand's paths.<name>         (brand.yaml, relative to the brand folder)
- *   <brand folder>/research/<name>   (the default: state lives with the brand, so it travels with it)
- *   <cache>/<slug>/state/<name>      (no brand loaded at all)
- *
- *   arg(argv, 'since')  value of --since x / --since=x      has(argv, 'force')  --force present
- *   todayYmd(tz)        today in the brand's zone; SM_TODAY=YYYY-MM-DD pins it for tests
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { cacheDir, clientSlug, loadProject } from '../../../lib/env.mjs';
@@ -28,7 +12,6 @@ export function arg(argv, name, def = undefined) {
   return v && !v.startsWith('--') ? v : def;
 }
 export const has = (argv, name) => argv.includes(`--${name}`);
-/** positional words: everything that is not a flag or a flag's value */
 export function positionals(argv, valued = ['client', 'dir', 'why', 'reason', 'since', 'date', 'file', 'out', 'limit', 'model', 'tools', 'mode', 'id', 'note', 'status', 'every-hours', 'pad', 'doc-url', 'folder']) {
   const out = [];
   for (let i = 0; i < argv.length; i++) {
@@ -82,7 +65,6 @@ export const nowMs = () => (process.env.SM_TODAY ? Date.parse(`${process.env.SM_
 export function daysBetween(a, b) { return Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86400000); }
 export function addDays(ymd, n) { const d = new Date(Date.parse(`${ymd}T12:00:00Z`) + n * 86400000); return d.toISOString().slice(0, 10); }
 
-/** a lock folder; stale after staleMs. Returns release() or null when someone else holds it. */
 export function acquireLock(dir, staleMs = 2 * 3600 * 1000) {
   const lock = path.join(dir, '.lock');
   fs.mkdirSync(dir, { recursive: true });

@@ -1,18 +1,4 @@
 #!/usr/bin/env node
-/**
- * check-clean.mjs: nothing private leaves this computer.
- *
- * Two checks, both must pass before a commit or a push:
- *   1. gitleaks scans every file in the repo for keys, tokens and passwords.
- *   2. Your own list of identifiers (names, handles, phone numbers, project ids, machine names)
- *      is searched for, whole word and case insensitive. The list lives OUTSIDE the repo at
- *      ~/.config/publicist/scrub.txt (one per line, # comments), so it never leaks itself.
- *
- *   node scripts/check-clean.mjs            report, exit 1 when anything is found
- *   node scripts/check-clean.mjs --list     also print each hit's line
- *
- * Install gitleaks once: brew install gitleaks (or see https://github.com/gitleaks/gitleaks).
- */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -34,7 +20,6 @@ function walk(dir, out = []) {
 
 let failed = false;
 
-// 1. gitleaks
 try {
   execFileSync('gitleaks', ['dir', PLUGIN_ROOT, '--no-banner', '--redact', '--exit-code', '1'], { stdio: verbose ? 'inherit' : 'pipe' });
   console.log('keys: gitleaks found nothing');
@@ -43,12 +28,9 @@ try {
   else { console.log('keys: gitleaks FOUND possible secrets. Run with --list to see them (values are redacted).'); failed = true; }
 }
 
-// 2. identifiers
 if (!fs.existsSync(listFile)) {
   console.log(`identifiers: no list at ${listFile}. Nothing to check (write one name per line to turn this on).`);
 } else {
-  // A line may end with "| allow: README.md, LICENSE" to permit that term in those files only
-  // (for example a public credit line). Everywhere else it still fails.
   const terms = fs.readFileSync(listFile, 'utf8').split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
   const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const res = terms.map((line, i) => {

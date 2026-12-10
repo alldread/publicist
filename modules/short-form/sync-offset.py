@@ -1,6 +1,4 @@
 #!/usr/bin/env python3
-"""sync-offset.py A.wav B.wav [sr] -> prints lag (seconds) to add to B's time to match A's content in A.
-FFT cross-correlation. Use the venv python."""
 import sys, wave
 if len(sys.argv) < 3 or sys.argv[1] in ('-h', '--help'):
     print('usage: sync-offset.py A.wav B.wav [sr]'); sys.exit(0 if len(sys.argv) > 1 and sys.argv[1] in ('-h', '--help') else 1)

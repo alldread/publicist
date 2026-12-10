@@ -1,4 +1,3 @@
-// Shared fixtures for the scripts writer tests: an invented brand, a well formed script, a brief, an idea.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -9,8 +8,6 @@ import { DEFAULT_CFG } from '../script-on-demand.mjs';
 export const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const MOD = path.resolve(HERE, '..');
 export const tmp = (p = 'sw-test-') => fs.mkdtempSync(path.join(os.tmpdir(), p));
-// The fixture brands and a stand in for the Google Workspace tool are written to a temp folder
-// when the tests start, so the repo carries no fixture files of its own.
 const FIXTURE_FILES = {
  "home/projects/sample/brand.yaml": "# Test brand for the scripts writer (invented). Uploads are OFF.\nname: Alex Sample\nslug: sample\nbrand_name: Example Garden Co\nvoice:\n  file: voice.md\n  banned_phrases: [game changer]\n  never_words: [always]\nbrand:\n  colors: { ink: \"#14201A\", paper: \"#F6F3EA\", accent: \"#E0A526\" }\n  fonts: { hook: Fraunces, body: Inter }\nsources:\n  coaching: { private: true }\nposting:\n  timezone: America/Chicago\nscripts:\n  wpm: 175\n  canonical_intro: intro.md\n  close_pointers:\n    - The seasonal pricing worksheet is free at example.com/tools. Run your own numbers before spring.\n    - The Sample Garden Show goes deeper on this every Tuesday. example.com/podcast.\n  description_links:\n    - { label: Free tools, url: \"https://example.com/tools?src=yt&post=script:{slug}\" }\n  docs:\n    enabled: false\n",
  "home/projects/sample-docs/brand.yaml": "# Test brand for the scripts writer (invented). Uploads are ON (the fake gws records calls).\nname: Alex Sample\nslug: sample-docs\nbrand_name: Example Garden Co\nvoice:\n  file: voice.md\n  banned_phrases: [game changer]\n  never_words: [always]\nbrand:\n  colors: { ink: \"#14201A\", paper: \"#F6F3EA\", accent: \"#E0A526\" }\n  fonts: { hook: Fraunces, body: Inter }\nsources:\n  coaching: { private: true }\nposting:\n  timezone: America/Chicago\nscripts:\n  wpm: 175\n  canonical_intro: intro.md\n  close_pointers:\n    - The seasonal pricing worksheet is free at example.com/tools. Run your own numbers before spring.\n    - The Sample Garden Show goes deeper on this every Tuesday. example.com/podcast.\n  description_links:\n    - { label: Free tools, url: \"https://example.com/tools?src=yt&post=script:{slug}\" }\n  docs:\n    enabled: true\n",
@@ -118,7 +115,6 @@ export const IDEA = {
   stories: [{ label: 'Coaching call, March 2026: the big account', source: 'coaching call', ref: 'coaching:1001@22:32', quote: 'the numbers just did not make sense' }, { label: 'A framework', source: 'framework', ref: 'framework:fair-price' }],
 };
 
-/** Run a module script in a clean, keyless environment pointed at the fixture brands. */
 export function runScript(script, args, { env = {}, cwd } = {}) {
   return spawnSync(process.execPath, [path.join(MOD, script), ...args], {
     encoding: 'utf8', cwd: cwd || os.tmpdir(),

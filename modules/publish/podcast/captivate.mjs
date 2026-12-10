@@ -1,44 +1,4 @@
 #!/usr/bin/env node
-/**
- * captivate.mjs: publish a podcast episode's audio to Captivate (captivate.fm), the podcast host that
- * sends each episode on to Apple Podcasts, Spotify and the rest. The video goes to YouTube
- * (modules/publish/youtube.mjs); both carry the same title, number and show notes.
- *
- * Keys (names only, values in ~/.config/publicist/.env):
- *   CAPTIVATE_USER_ID   the account's User ID (Captivate, My Account, API key)
- *   CAPTIVATE_API_KEY   the account's API key
- * The show: brand.yaml `podcast.captivate_show_env` names the variable holding the show id. Without it,
- * CAPTIVATE_SHOW_ID, then --show ID, then the account's only show. `whoami` lists the shows.
- *
- * How auth works: POST username + token to /authenticate/token with NO Authorization header, get back
- * user.token, then send `Authorization: Bearer <token>` on every other call. A 401 mid run re-auths once.
- *
- * Chapters: Captivate has no chapters API and needs none. Chapters are the timestamped lines in the show
- * notes (0:00 first); every podcast app reads them from there.
- *
- * Commands:
- *   whoami                                 prove the keys work and list the shows (read only)
- *   get <episodeId> [--json]               one episode as Captivate has it now (read only)
- *   list-episodes [--json] [--fresh]       every episode on the show (read only, cached)
- *   publish --file <mp3> --title "..." --number N --description-file <txt>
- *           [--status Draft] [--season N] [--date YYYY-MM-DD] [--itunes-title "..."]
- *           --gate <dir> --id <id> [--dry-run]
- *       Upload the audio and create the episode. The plain text description becomes the HTML show notes
- *       (chapters and links kept) and its first paragraph the short summary. Default status: Draft.
- *   update <episodeId> [--title "..."] [--status Draft|Published] [--date YYYY-MM-DD] [--summary "..."]
- *          [--description-file <txt>] [--link <https url>] [--keep-all] --gate <dir> --id <id> [--dry-run]
- *       Read the episode, change only what you pass, send every other field back as it is.
- *       --keep-all (and --link) also keeps the Apple title, the exact publish time and the optional
- *       fields, then reads back and exits 3 if anything else moved.
- *
- * Every command takes --client <slug>. A real publish or update needs --gate and --id: the episode must
- * be approved on the review page (modules/publish/approval.mjs), and the audio must be the approved file.
- * --dry-run needs no key and no approval, and sends nothing.
- *
- * Title rule: pass the same title YouTube gets. A leading "E<number>" (or "Episode <number>:") is taken
- * off the Captivate title, because the number lives in Captivate's own episode number field. No separate
- * Apple Podcasts title is set unless you pass --itunes-title (a non empty one switches that toggle on).
- */
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
@@ -49,10 +9,7 @@ import { requireApproval, approvalArgs } from '../approval.mjs';
 const BASE = 'https://api.captivate.fm';
 const USAGE = 'usage: captivate.mjs <whoami|get <id>|list-episodes|publish|update <id>> --client <slug> [--gate <dir> --id <id>] [--dry-run]';
 
-// ---- pure helpers (exported for the tests) ----------------------------------------------------------------
-
 const escapeHtml = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-/** Plain text description to HTML show notes: blank line blocks become <p>, URLs become links, chapter lines stay. */
 export function descToHtml(text) {
   const norm = String(text).replace(/\r\n/g, '\n').trim();
   return norm.split(/\n\s*\n/).map(block => {
@@ -62,14 +19,12 @@ export function descToHtml(text) {
     return `<p>${safe}</p>`;
   }).join('\n');
 }
-/** The short summary: the opening paragraph, on one line, at most 300 characters. */
 export function deriveSummary(text) {
   const first = String(text).replace(/\r\n/g, '\n').trim().split(/\n\s*\n/)[0] || '';
   let s = first.replace(/\s+/g, ' ').trim();
   if (s.length > 300) s = s.slice(0, 300).replace(/\s+\S*$/, '') + '...';
   return s;
 }
-/** Take the episode number off the front of a title ("E667 ...", "667: ...", "Episode 667, ..."). */
 export function cleanTitle(title, number) {
   let t = String(title).replace(/[\r\n]+/g, ' ').trim();
   if (number != null && number !== '' && !Number.isNaN(Number(number))) {
@@ -80,13 +35,10 @@ export function cleanTitle(title, number) {
   }
   return t;
 }
-/** Captivate gives "2026/11/05 00:00:00"; hand the same clock time back as "2026-11-05 00:00:00". */
 export function exactDate(v) {
   const m = /^(\d{4})[-/](\d{2})[-/](\d{2})[ T](\d{2}:\d{2}:\d{2})$/.exec(String(v || '').trim());
   return m ? `${m[1]}-${m[2]}-${m[3]} ${m[4]}` : '';
 }
-
-// ---- the command line -------------------------------------------------------------------------------------
 
 const argv = process.argv.slice(2);
 const VALUE_FLAGS = new Set(['client', 'gate', 'id', 'file', 'title', 'number', 'description-file', 'status', 'season', 'date', 'itunes-title', 'summary', 'link', 'show', 'type']);
@@ -103,8 +55,6 @@ function flag(name, def) {
 }
 const DRY = argv.includes('--dry-run');
 
-// ---- auth -------------------------------------------------------------------------------------------------
-
 let cachedToken = null, cachedUser = null;
 async function getToken(force = false) {
   if (cachedToken && !force) return cachedToken;
@@ -113,7 +63,7 @@ async function getToken(force = false) {
   const fd = new FormData();
   fd.append('username', userId);
   fd.append('token', apiKey);
-  const res = await fetch(`${BASE}/authenticate/token`, { method: 'POST', body: fd });   // no Authorization header here
+  const res = await fetch(`${BASE}/authenticate/token`, { method: 'POST', body: fd });
   const text = await res.text();
   let json; try { json = JSON.parse(text); } catch { json = null; }
   if (!res.ok || !json?.user?.token) throw new Error(`Captivate sign in failed (HTTP ${res.status}). Check CAPTIVATE_USER_ID and CAPTIVATE_API_KEY.`);
@@ -138,8 +88,6 @@ async function apiJson(p, initFn) {
   return json ?? {};
 }
 
-// ---- shows ------------------------------------------------------------------------------------------------
-
 let PROJECT = null;
 async function project() {
   if (PROJECT !== null) return PROJECT;
@@ -151,7 +99,6 @@ async function listShows() {
   const userId = cachedUser?.id || requireKey('CAPTIVATE_USER_ID');
   return (await apiJson(`/users/${userId}/shows`, () => ({ method: 'GET' }))).shows || [];
 }
-/** The show id without asking Captivate: --show, the brand's variable, CAPTIVATE_SHOW_ID. '' when none is set. */
 async function knownShowId() {
   const f = flag('show'); if (f && f !== true) return String(f);
   const p = await project();
@@ -165,8 +112,6 @@ async function resolveShowId() {
   if (!shows.length) throw new Error('there are no shows on this Captivate account');
   throw new Error(`this account has ${shows.length} shows. Put the show id in the env file and name that variable in brand.yaml (podcast.captivate_show_env). Run "captivate.mjs whoami" to see them.`);
 }
-
-// ---- episodes ---------------------------------------------------------------------------------------------
 
 const COMMON_PAGE_SIZES = new Set([25, 50, 100, 200]);
 async function fetchAllEpisodes(showId) {
@@ -208,14 +153,11 @@ function printEpisode(ep) {
   console.log(`dashboard:   ${dashboardUrl(id)}`);
 }
 
-/** The approval check every send makes first. A dry run skips it (it sends nothing). */
 function approve(file = null) {
   if (DRY) return;
   const a = approvalArgs(argv);
   requireApproval({ gateDir: a.gateDir, id: a.id, file, allowChat: a.allowChat });
 }
-
-// ---- commands ---------------------------------------------------------------------------------------------
 
 async function cmdWhoami() {
   const shows = await listShows();
@@ -235,7 +177,7 @@ async function cmdPublish() {
   if (!fs.existsSync(descFile)) throw new Error(`description file not found: ${descFile}`);
   const status = String(flag('status', 'Draft'));
   if (!['Draft', 'Scheduled', 'Published'].includes(status)) throw new Error('--status must be Draft, Scheduled or Published');
-  approve(file);                                                      // before any key or network
+  approve(file);
   const descText = await fsp.readFile(descFile, 'utf8');
   const fields = {
     title: cleanTitle(title, number),
@@ -280,7 +222,7 @@ async function cmdUpdate() {
     if (u.protocol !== 'https:') throw new Error('--link must start with https://');
     link = u.toString();
   }
-  approve();                                                          // before any key or network
+  approve();
   if (DRY && !getKey('CAPTIVATE_API_KEY')) {
     const changes = ['title', 'number', 'status', 'date', 'summary', 'description-file', 'itunes-title'].filter(k => flag(k) != null).map(k => `${k}=${flag(k)}`);
     if (link) changes.push(`link=${link}`);

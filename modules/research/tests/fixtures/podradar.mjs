@@ -1,11 +1,8 @@
-// Fixtures for podradar.test.mjs: a YouTube feed, a podcast catalog, a source bank and a card
-// builder. Every name here is made up (Alex Sample, Example Garden Co, made up shows).
 import fs from 'node:fs';
 import path from 'node:path';
 
 const day = (base, n) => new Date(Date.parse(`${base}T12:00:00Z`) - n * 86400_000).toISOString();
 
-/** a channel feed: rows of [title, views, ageDays], plus one Short that must be ignored */
 export function feedXml(show, rows, today = '2026-03-10') {
   const entries = rows.map(([title, views, age], i) => `<entry>
   <id>yt:video:vid${String(i).padStart(8, '0')}</id>
@@ -42,7 +39,6 @@ export const BANK_MD = `# Source bank
 | p03 | sideways | ignored |
 `;
 
-/** the podcast catalog the receipt and the recorded rule read */
 export function manifest() {
   return {
     episodes: [
@@ -54,7 +50,6 @@ export function manifest() {
   };
 }
 
-/** write the AI test file the P5 gate reads, return its path */
 export function aiFile(dir, question, verdict = 'pass') {
   const f = path.join(dir, `aitest-${verdict}-${Math.random().toString(36).slice(2, 8)}.json`);
   fs.mkdirSync(dir, { recursive: true });
@@ -62,7 +57,6 @@ export function aiFile(dir, question, verdict = 'pass') {
   return f;
 }
 
-/** a card that clears every gate on 2026-03-10 (override any part) */
 export function goodCard(dir, over = {}) {
   const topic = over.topic || 'Should a small garden shop stop discounting in spring?';
   const q = 'Should a small shop stop discounting when demand peaks?';

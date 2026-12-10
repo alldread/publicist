@@ -1,42 +1,21 @@
-/**
- * db.mjs: the funnel's tables, in Supabase when it is set up and in local JSON files when it is not.
- *
- * With SUPABASE_URL and SUPABASE_SERVICE_KEY set, every table is a Supabase table (create them once
- * with modules/funnel/schema.sql). Without them, each table is a JSON file under
- * <cache>/<brand>/state/funnel-db-<table>.json, so the Instagram numbers, the post registry and the
- * ledger work on a laptop with no database.
- *
- * What only works with a database: rows the brand's SITE or ManyChat write by themselves (link taps,
- * page views, DM events, leads, inquiries). They arrive over the internet, so they need a place on
- * the internet. Without Supabase those tables stay empty unless you import an export (`db.mjs import`).
- *
- *   const db = openDb();
- *   await db.select('posts', { query: 'channel=eq.instagram', where: (r) => r.channel === 'instagram' });
- *   await db.upsert('daily', rows, ['ig_media_id', 'pulled_on']);
- *   await db.patch('posts', eq('creative_id', 'abc'), { ledger_written: true });
- *
- * Command line: node db.mjs where | import <table> <file.json> [--client <slug>]
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { hasSupabase, jsonStore, sb, sbSelect, sbUpsert, inList } from '../../lib/store.mjs';
 import { wantsHelp } from '../../lib/env.mjs';
 
-/** Logical name -> table name. The SQL in schema.sql creates exactly these. */
 export const TABLES = Object.freeze({
-  clicks: 'funnel_clicks',          // one row per tap on a tracked link (written by the site)
-  pageviews: 'funnel_pageviews',    // the site's own page view beacon (written by the site)
-  dms: 'funnel_dm_events',          // ManyChat External Request posts (written by the site's receiver)
-  leads: 'funnel_leads',            // emails given on the site or in a DM (written by the site)
-  inquiries: 'funnel_inquiries',    // contact or booking form sends (written by the site)
-  posts: 'funnel_posts',            // the post registry: one row per creative per channel
-  daily: 'funnel_post_daily',       // Instagram numbers per post per day
-  comments: 'funnel_ig_comments',   // recent Instagram comments (keyword counting, attribution)
-  account: 'funnel_ig_account_daily', // Instagram account numbers per day
+  clicks: 'funnel_clicks',
+  pageviews: 'funnel_pageviews',
+  dms: 'funnel_dm_events',
+  leads: 'funnel_leads',
+  inquiries: 'funnel_inquiries',
+  posts: 'funnel_posts',
+  daily: 'funnel_post_daily',
+  comments: 'funnel_ig_comments',
+  account: 'funnel_ig_account_daily',
 });
 
-/** A filter both ways: a PostgREST query for Supabase and a function for the local files. */
 export const eq = (col, val) => ({ filter: `${col}=eq.${encodeURIComponent(val)}`, where: (r) => String(r[col]) === String(val) });
 export const and = (...fs) => ({ filter: fs.map((f) => f.filter).join('&'), where: (r) => fs.every((f) => f.where(r)) });
 export const inValues = (col, vals) => ({ filter: `${col}=${inList(vals)}`, where: (r) => vals.map(String).includes(String(r[col])) });
@@ -96,13 +75,11 @@ function remoteDb() {
   };
 }
 
-/** The funnel's tables. FUNNEL_DB=local forces the local files even when Supabase is set (rehearsals). */
 export function openDb(slug) {
   if (process.env.FUNNEL_DB === 'local' || !hasSupabase()) return localDb(slug);
   return remoteDb();
 }
 
-// --- command line -------------------------------------------------------------------------------
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const argv = process.argv.slice(2).filter((a, i, all) => a !== '--client' && all[i - 1] !== '--client');
   const USAGE = `usage: node db.mjs where | import <table> <rows.json> [--client <slug>]

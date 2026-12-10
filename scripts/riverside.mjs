@@ -1,53 +1,4 @@
 #!/usr/bin/env node
-/**
- * riverside.mjs — pull podcast episodes, transcripts, and media from the
- * Riverside Business API (v3). Reads RIVERSIDE_API_KEY from the publicist env file.
- *
- * Every command takes --client <slug>: the studio then comes from the env variable the project
- * names in sources.podcast.studio_id_env, and downloads land in that client's cache folder.
- * Without --client the studio is RIVERSIDE_STUDIO_ID (or --studio=ID, or --all).
- *
- * Commands:
- *   list [--days=30] [--studio=ID|--all] [--limit=20] [--json]
- *       Recent recordings (default: last 30 days, the client's studio). Shows id,
- *       name, date, transcription status, and whether a composed video exists.
- *
- *   get <recording_id> [--json]
- *       Full recording detail.
- *
- *   transcript <recording_id> [--type=txt|srt] [--out=PATH]
- *       Download the transcript. Defaults to txt, saved under the cache dir.
- *       Prints the saved path.
- *
- *   download <recording_id> [--track=composed|participant] [--out=PATH]
- *       Download episode video. `composed` = the all_participants composed track
- *       (full episode, both speakers) once it is ready; `participant` = the first
- *       participant's raw video. Prints the saved path. Streams to disk.
- *
- *   signed-url <recording_id> [--track=composed|participant]
- *       Resolve the short-lived (~60s) signed S3 URL for the video and print it.
- *       The S3 CDN supports HTTP range requests, so ffmpeg can seek + clip a
- *       window without downloading the whole 2GB episode. Resolve fresh per clip.
- *
- *   edits [--recording=ID|--project=ID] [--limit=20] [--json]
- *       List edits made in the Riverside editor (Magic Episodes, clips), newest
- *       first, with draft/finalized/exported status. An edit is downloadable
- *       only once exported; exported edits appear in `exports` with format info.
- *       The API filters by project/studio only, not by recording, so --recording
- *       resolves the recording's project first. A common convention is one
- *       Riverside project per episode (raw takes and its edits live together).
- *
- *   exports [--recording=ID|--project=ID] [--type=video|audio] [--limit=20] [--json]
- *       List ready exports with type + quality (video "1080p HD", audio "MP3").
- *       Source of truth for downloadable Magic Episodes. Audio and video are
- *       SEPARATE exports of the same edit: a Magic Episode can have its MP3
- *       exported while the 1080p video export does not exist yet.
- *
- *   download-export <export_id> [--out=PATH]
- *       Download an export's media file (.mp4 for video, .mp3 for audio).
- *
- * All requests use Bearer auth. v1/v2 are sunset; this uses v3.
- */
 import { requireKey, getKey, cacheDir, clientSlug, loadProject, projectKey, wantsHelp } from '../lib/env.mjs';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
@@ -61,7 +12,6 @@ if (wantsHelp() || !process.argv[2]) { console.log(USAGE); process.exit(wantsHel
 const KEY = requireKey('RIVERSIDE_API_KEY');
 const AUTH = { Authorization: `Bearer ${KEY}` };
 
-// the studio for this run: --studio, else the client's project, else RIVERSIDE_STUDIO_ID
 let clientStudio = null;
 async function defaultStudio() {
   if (clientStudio === null) {
@@ -72,7 +22,6 @@ async function defaultStudio() {
   return clientStudio;
 }
 
-// ---- CLI parsing ----
 const argv = process.argv.slice(2);
 const cmd = argv[0];
 const positionals = argv.slice(1).filter((a, i, arr) => !a.startsWith('--') && arr[i - 1] !== '--client');
@@ -102,7 +51,6 @@ function slugify(s) {
   return (s || 'recording').normalize('NFKD').replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '_').slice(0, 60);
 }
 
-// ---- commands ----
 async function cmdList() {
   const days = Number(flag('days', 30));
   const limit = Number(flag('limit', 20));
@@ -127,7 +75,6 @@ async function cmdList() {
 
   console.log(`Recent recordings (since ${since}${studio ? `, studio ${studio}` : ', all studios'}):\n`);
   for (const r of items) {
-    // list view omits transcription; we surface what we have and a composed-track hint.
     const composed = (r.tracks || []).find(t => t.type === 'all_participants');
     const vid = composed ? composed.status : 'n/a';
     console.log(`  ${r.created_date?.slice(0, 10)}  [${r.status}]  ${r.name}`);
@@ -176,8 +123,6 @@ async function cmdTranscript() {
   console.log(out);
 }
 
-// Resolve the video file object for a recording + track preference.
-// trackPref: 'composed' | 'participant' | a participant name (matched case-insensitively).
 function pickVideoFile(rec, trackPref) {
   let track;
   if (trackPref === 'composed') {
@@ -185,7 +130,6 @@ function pickVideoFile(rec, trackPref) {
   } else if (trackPref === 'participant') {
     track = (rec.tracks || []).find(t => t.type === 'participant' && (t.files || []).some(f => f.type === 'raw_video'));
   } else {
-    // match a specific participant by name
     const want = trackPref.toLowerCase();
     track = (rec.tracks || []).find(t => t.type === 'participant' && (t.track_name || '').toLowerCase().includes(want));
     if (!track) throw new Error(`no participant matching "${trackPref}" (have: ${(rec.tracks || []).filter(t => t.type === 'participant').map(t => t.track_name).join(', ')})`);
@@ -194,7 +138,6 @@ function pickVideoFile(rec, trackPref) {
   if (track.status !== 'done') {
     throw new Error(`${trackPref} track not ready (status: ${track.status}). The composed episode video can take a while after recording ends; try --track=participant or wait.`);
   }
-  // composed track stores video as `cloud_recording`; participant tracks as `raw_video`.
   const videoTypes = ['cloud_recording', 'raw_video'];
   const files = track.files || [];
   const file = videoTypes.map(t => files.find(f => f.type === t)).find(Boolean)
@@ -203,12 +146,11 @@ function pickVideoFile(rec, trackPref) {
   return file;
 }
 
-// Follow the API's 301 to the short-lived signed S3 URL without forwarding auth cross-host.
 async function resolveSignedUrl(apiDownloadUrl) {
   const res = await fetch(apiDownloadUrl, { headers: AUTH, redirect: 'manual' });
   const loc = res.headers.get('location');
   if (res.status >= 300 && res.status < 400 && loc) return loc;
-  if (res.ok) return apiDownloadUrl; // no redirect; direct URL
+  if (res.ok) return apiDownloadUrl;
   throw new Error(`could not resolve signed URL (HTTP ${res.status})`);
 }
 
@@ -232,9 +174,6 @@ async function cmdTracks() {
   }
 }
 
-// Page through /edits or /exports. Unlike /recordings, these pages are
-// 1-indexed. keep: per-row filter applied while paging so filtered listings
-// can still fill the requested limit.
 async function listPaged(resource, { projectId, studioId, limit = 20, keep = () => true }) {
   const params = new URLSearchParams();
   if (projectId) params.set('projectId', projectId);
@@ -252,8 +191,6 @@ async function listPaged(resource, { projectId, studioId, limit = 20, keep = () 
   return collected.slice(0, limit);
 }
 
-// Shared by edits/exports: --recording resolves to its project, since the API
-// only filters these by project or studio.
 async function editScope() {
   const recId = flag('recording');
   if (recId) {
@@ -283,7 +220,7 @@ async function cmdEdits() {
 
 async function cmdExports() {
   const limit = Number(flag('limit', 20));
-  const type = flag('type'); // video | audio
+  const type = flag('type');
   const scope = await editScope();
   const keep = type ? (x => x.type === type) : () => true;
   const items = await listPaged('exports', { ...scope, limit, keep });

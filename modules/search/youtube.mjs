@@ -1,22 +1,3 @@
-/**
- * youtube.mjs: what yt-desc-links.mjs and yt-desc-answers.mjs share. Reading a brand's channels, and the
- * one way a description is ever written: the owner approves each change on the review page first.
- *
- * Channels come from brand.yaml (names of env variables only, never ids or tokens in the brand file):
- *   search:
- *     youtube:
- *       channels:
- *         - key: main
- *           name: Alex Sample
- *           channel_id_env: YOUTUBE_CHANNEL_ID_EXAMPLE      # the UC... id
- *           token_file_env: YOUTUBE_TOKEN_FILE_EXAMPLE      # path to an OAuth token json with youtube.force-ssl
- * The OAuth client is the file named by YOUTUBE_CLIENT_SECRET_FILE in the env file.
- * googleapis is an optional dependency (the root package.json); it is loaded only when YouTube is called.
- *
- * Writes: planChanges() opens a review folder (one card per video, a before and after page per video).
- * applyApproved() writes only the approved cards whose live description is still exactly the "before"
- * the owner saw, journals the old text first, and marks each approval used.
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { getKey, projectGet } from '../../lib/env.mjs';
@@ -25,10 +6,8 @@ import { escapeHtml } from './articles-lib.mjs';
 
 export const MAX_DESC_BYTES = 5000;
 
-/** { key: { key, name, id, token } } for the brand's channels. Ids and token paths are read from the env file. */
 export function channelsFor(project) {
   const out = {};
-  // default: the one channel publish.youtube names; search.youtube.channels lists more than one
   const yt = projectGet(project, 'publish.youtube', {}) || {};
   const list = projectGet(project, 'search.youtube.channels', null) || (yt.channel_id_env || yt.token_file_env
     ? [{ key: 'main', name: projectGet(project, 'name', 'main'), channel_id_env: yt.channel_id_env, token_file_env: yt.token_file_env }] : []);
@@ -47,7 +26,6 @@ async function google() {
   catch { throw new Error('the "googleapis" package is not installed. Run: node scripts/doctor.mjs --install (it is an optional dependency, only needed for YouTube descriptions)'); }
   return googleMod;
 }
-/** A YouTube client acting as one channel. Refreshed access tokens are saved without ever dropping the refresh token. */
 export async function ytFor(ch) {
   const secretFile = getKey('YOUTUBE_CLIENT_SECRET_FILE').replace(/^~(?=\/|$)/, process.env.HOME);
   if (!secretFile || !fs.existsSync(secretFile)) throw new Error('YOUTUBE_CLIENT_SECRET_FILE is not set (or the file is missing) in the env file');
@@ -62,7 +40,6 @@ export async function ytFor(ch) {
   });
   return g.youtube({ version: 'v3', auth: oauth2 });
 }
-/** The token must act as the channel the brand names (1 unit). */
 export async function checkChannel(yt, ch) {
   const r = await yt.channels.list({ part: 'id', mine: true });
   const id = r.data.items?.[0]?.id;
@@ -99,7 +76,6 @@ export function readJsonl(p) {
   if (!fs.existsSync(p)) return [];
   return fs.readFileSync(p, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
 }
-/** videos.update replaces the whole snippet: every writable field is copied from the live video; only the description changes. */
 export function snippetFor(live, description) {
   const s = live.snippet, out = { title: s.title, description, categoryId: s.categoryId };
   if (s.tags) out.tags = s.tags;
@@ -108,7 +84,6 @@ export function snippetFor(live, description) {
   return out;
 }
 export const descOk = (d) => Buffer.byteLength(d) <= MAX_DESC_BYTES && !/[<>]/.test(d);
-/** What the owner approves for one video. */
 export const changePayload = (r) => ({ id: r.id, oldDescription: r.oldDescription, newDescription: r.newDescription });
 
 function diffPage(r, openUrl, openLabel) {
@@ -118,11 +93,6 @@ function diffPage(r, openUrl, openLabel) {
 <body><h1>${escapeHtml(r.title)}</h1><p>${openUrl(r) ? `<a href="${escapeHtml(openUrl(r))}">${escapeHtml(openLabel)}</a>. ` : ''}${escapeHtml(r.why || '')}</p>
 <div class="cols"><section><h2>Now</h2>${pre(r.oldDescription)}</section><section><h2>After your OK</h2>${pre(r.newDescription)}</section></div></body></html>`;
 }
-/**
- * Open a review of planned text changes (a YouTube description by default; show notes reuse it).
- * rows: [{ channel, id, title, oldDescription, newDescription, why, summary }] (the two texts are "before" and "after").
- * Writes <dir>/plan.json, <dir>/videos/<id>.html and the review page. Returns the folder.
- */
 export function planChanges(dir, { client, dateline, note, rows, format = 'YouTube description change',
   openUrl = (r) => `https://www.youtube.com/watch?v=${encodeURIComponent(r.id)}`, openLabel = 'Open the video' }) {
   fs.mkdirSync(path.join(dir, 'videos'), { recursive: true });
@@ -135,16 +105,6 @@ export function planChanges(dir, { client, dateline, note, rows, format = 'YouTu
   });
   return dir;
 }
-/**
- * Write the approved changes of one review folder.
- *   getLive(row)            -> the live object, or null; liveText(live) reads its current text (default snippet.description)
- *   validate(text)          -> false when the target would refuse the new text (default: YouTube's limits)
- *   write(row, live, text)  -> performs videos.update
- *   journal                 path of applied.jsonl (the old text goes there BEFORE the write)
- * A change is written only when: the page was submitted and stamped, this card was approved, the payload is
- * exactly what was shown, it was not used before, and the live description still equals the "before".
- * Returns { written: [id], refused: [{ id, reason }], stoppedForQuota }.
- */
 export async function applyApproved({ dir, getLive, write, journal, undone, limit = Infinity, dry = false, log = () => {},
   liveText = (live) => live.snippet.description || '', validate = descOk }) {
   const plan = JSON.parse(fs.readFileSync(path.join(dir, 'plan.json'), 'utf8'));
@@ -178,11 +138,9 @@ export async function applyApproved({ dir, getLive, write, journal, undone, limi
   }
   return out;
 }
-/** The newest review folder under root, or null. */
 export function latestDir(root) {
   try { const d = fs.readdirSync(root, { withFileTypes: true }).filter((x) => x.isDirectory()).map((x) => x.name).sort(); return d.length ? path.join(root, d.at(-1)) : null; } catch { return null; }
 }
-/** --name value or --name=value from argv. */
 export function opt(argv, name, def) {
   const i = argv.findIndex((a) => a === `--${name}` || a.startsWith(`--${name}=`));
   if (i === -1) return def;
@@ -190,7 +148,6 @@ export function opt(argv, name, def) {
   const n = argv[i + 1];
   return n && !n.startsWith('--') ? n : def;
 }
-/** --limit N, or "all" for no cap. */
 export function parseLimit(v) {
   if (/^(all|none|0)$/i.test(String(v).trim())) return Infinity;
   const n = Number(v);

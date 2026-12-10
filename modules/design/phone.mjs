@@ -1,15 +1,4 @@
 #!/usr/bin/env node
-/**
- * phone.mjs: see the renders the size people see them. Every PNG in a render folder is shrunk to a
- * phone's width (390 points) and written next to it as <name>-phone.png, with guides drawn on:
- *   - stills and carousel slides: the profile grid crop (the grid shows the middle 3:4 of a 4:5 post),
- *     two thin lines, so nothing that matters sits in the strips that get cut
- *   - reel covers: the reels safe zone (top 14%, bottom 35%, the buttons column on the right) shaded
- *
- *   node phone.mjs <renderDir> [--width 390] [--no-guides]
- *
- * Read the result at 100%: if a line is hard to read here, it is hard to read on the phone. Needs ffmpeg.
- */
 import { execFileSync } from 'node:child_process';
 import { readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -18,9 +7,8 @@ import { safeBoxes } from './frames.mjs';
 
 const arg = (name, def) => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : def; };
 
-/** Grid crop lines for a still of size w x h shown at `width`: the middle 3:4 stays on the grid. */
 export function gridGuides(w, h, width) {
-  if (h / w < 1.2) return null;                 // squares are not cropped
+  if (h / w < 1.2) return null;
   const keep = (h * 3) / 4, side = ((w - keep) / 2 / w) * width;
   if (side < 1) return null;
   const x = Math.round(side);

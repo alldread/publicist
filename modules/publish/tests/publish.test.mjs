@@ -1,4 +1,3 @@
-// Publishing: the approval stamp on every poster, every dry run, and the pure rules. No keys, no network.
 import { ROOT, tmp, cleanEnv, runNode, makeGate, STAMP_KEY_FILE } from './helpers.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,12 +8,11 @@ import { spawnSync } from 'node:child_process';
 const P = name => path.join('modules', 'publish', name);
 const imp = name => import(path.join(ROOT, 'modules', 'publish', name));
 
-// a throwaway brand with the publish settings filled in
 function brand(extra = '') {
   const home = tmp('sm-home-');
   const dir = path.join(home, 'projects', 'acme'); fs.mkdirSync(dir, { recursive: true });
   const base = fs.readFileSync(path.join(ROOT, 'projects', 'example', 'brand.yaml'), 'utf8').replace(/^slug: example/m, 'slug: acme');
-  fs.writeFileSync(path.join(dir, 'brand.yaml'), `${base}\n${extra}`);   // the example already sets publish.youtube (saturday 09:00, a 60 minute swap)
+  fs.writeFileSync(path.join(dir, 'brand.yaml'), `${base}\n${extra}`);
   return { PUBLICIST_HOME: home };
 }
 
@@ -37,27 +35,20 @@ test('the stamp: a page submit passes; a hand written, edited or stale one never
   assert.throws(() => requireApproval({ gateDir: good, id: 'a', file: path.join(good, 'b.mp4') }), /not a file the reviewer approved/);
   assert.throws(() => requireApproval({ gateDir: good, id: 'nope' }), /is not an item/);
   assert.throws(() => requireApproval({ id: 'a' }), /needs --gate/);
-  // a stamp typed by hand
   assert.match(verifyStamp(await makeGate({ items, approve: ['a'], stamped: 'forged' })).why, /written or changed by hand/);
-  // no submit at all
   assert.match(verifyStamp(await makeGate({ items, approve: ['a'], stamped: null })).why, /no selections\.json/);
   assert.match(verifyStamp(await makeGate({ items, approve: ['a'], stamped: false })).why, /carries no stamp/);
-  // the picks edited after the submit
   const edited = await makeGate({ items, approve: ['a'] });
   const sp = path.join(edited, 'selections.json'); const s = JSON.parse(fs.readFileSync(sp, 'utf8')); s.approved.push({ id: 'b' }); fs.writeFileSync(sp, JSON.stringify(s));
   assert.match(verifyStamp(edited).why, /written or changed by hand/);
-  // the data changed after the submit
   const stale = await makeGate({ items, approve: ['a'] });
   fs.writeFileSync(path.join(stale, 'data.json'), fs.readFileSync(path.join(stale, 'data.json'), 'utf8').replace('"x"', '"changed"'));
   assert.match(verifyStamp(stale).why, /data\.json changed after the reviewer submitted/);
-  // the file changed after the submit
   const swapped = await makeGate({ items, approve: ['a'] });
   fs.writeFileSync(path.join(swapped, 'a.mp4'), 'another cut');
   assert.throws(() => requireApproval({ gateDir: swapped, id: 'a', file: path.join(swapped, 'a.mp4') }), /changed after approval/);
-  // a file made from an approved one is checked through its source
   assert.equal(requireApproval({ gateDir: good, id: 'a', file: '/tmp/zoomed.mp4', source: path.join(good, 'a.mp4') }).item.id, 'a');
-  // a different stamp key (another computer, or a key made up to sign by hand) does not verify
-  const other = makeStamp; // same function, different key below
+  const other = makeStamp;
   const key = fs.readFileSync(STAMP_KEY_FILE, 'utf8');
   fs.writeFileSync(STAMP_KEY_FILE, 'f'.repeat(64));
   try { assert.match(verifyStamp(good).why, /does not match/); } finally { fs.writeFileSync(STAMP_KEY_FILE, key); }
@@ -78,11 +69,11 @@ test('the chat escape hatch is loud and written down', async () => {
 test('youtube: the weekly slot in the brand zone, across a clock change, one a week', async () => {
   const { nextSlot, slotConfig } = await imp('youtube.mjs');
   const cfg = slotConfig({ day: 'saturday', time: '09:00' }, 'America/Chicago');
-  const s1 = nextSlot({ now: new Date('2030-03-06T12:00:00Z'), config: cfg });             // a Wednesday
-  assert.equal(s1.date, '2030-03-09'); assert.equal(s1.publishAt, '2030-03-09T15:00:00.000Z');   // still standard time
+  const s1 = nextSlot({ now: new Date('2030-03-06T12:00:00Z'), config: cfg });
+  assert.equal(s1.date, '2030-03-09'); assert.equal(s1.publishAt, '2030-03-09T15:00:00.000Z');
   const s2 = nextSlot({ now: new Date('2030-03-06T12:00:00Z'), config: cfg, taken: [s1.publishAt] });
-  assert.equal(s2.date, '2030-03-16'); assert.equal(s2.publishAt, '2030-03-16T14:00:00.000Z');   // daylight time: an hour earlier in UTC
-  assert.equal(nextSlot({ now: new Date('2030-03-09T14:30:00Z'), config: cfg }).date, '2030-03-16');   // under two hours away: next week
+  assert.equal(s2.date, '2030-03-16'); assert.equal(s2.publishAt, '2030-03-16T14:00:00.000Z');
+  assert.equal(nextSlot({ now: new Date('2030-03-09T14:30:00Z'), config: cfg }).date, '2030-03-16');
   assert.throws(() => slotConfig({ day: 'someday' }, 'UTC'), /not a day of the week/);
 });
 
@@ -111,7 +102,6 @@ test('youtube: dry runs work offline; every real send refuses without the page s
   assert.match(runNode(P('youtube.mjs'), up, env).stderr, /needs --gate/);
   assert.match(runNode(P('youtube.mjs'), [...up, '--gate', gate, '--id', 'v2'], env).stderr, /nobody approved it/);
   assert.match(runNode(P('youtube.mjs'), ['upload', '--client', 'acme', '--file', path.join(gate, 'v2.mp4'), '--title', 't', '--gate', gate, '--id', 'v1'], env).stderr, /not a file the reviewer approved/);
-  // approved and unchanged: the approval passes and only the missing sign in stops it
   assert.match(runNode(P('youtube.mjs'), [...up, '--gate', gate, '--id', 'v1'], env).stderr, /no YouTube sign in|OAuth client/);
   const sch = runNode(P('youtube.mjs'), ['schedule', gate, '--id', 'v1', '--client', 'acme', '--dry-run'], env);
   assert.equal(sch.status, 0, sch.stderr); assert.match(sch.stdout, /the review page approved this gate/); assert.match(sch.stdout, /Saturday/);
@@ -141,7 +131,7 @@ test('instagram: the trial values Meta takes, the caption rules, a dry run offli
   const notOk = await makeGate({ items: [{ id: 'w', kind: 'recut', assets: ['w.mp4'], caption: 'x', duration: 20 }], approve: [] });
   assert.match(runNode(P('instagram.mjs'), ['publish', '--client', 'acme', '--file', path.join(notOk, 'w.mp4'), '--caption', 'x', '--gate', notOk, '--id', 'w'], env).stderr, /nobody approved it/);
   const ok = runNode(P('instagram.mjs'), [...base, '--gate', gate, '--id', 'w'], env);
-  assert.equal(ok.status, 2); assert.match(ok.stderr, /Instagram is not set up/);       // approved: only the missing token stops it
+  assert.equal(ok.status, 2); assert.match(ok.stderr, /Instagram is not set up/);
 });
 
 test('reminders: only the ones due in the lead window, never twice, a missed one up to an hour late', async () => {
@@ -155,7 +145,7 @@ test('reminders: only the ones due in the lead window, never twice, a missed one
 
 test('watch: failed and late posts, quiet channels, the long video slot, archive timing, each told once', async () => {
   const { postFindings, quietFinding, slotFinding, archiveDue, fresh, recordingFinding } = await imp('watch.mjs');
-  const now = Date.parse('2030-01-10T15:00:00Z');                                       // a Thursday
+  const now = Date.parse('2030-01-10T15:00:00Z');
   const posts = [{ id: 'e', status: 'error', dueAt: '2030-01-09T15:00:00Z', text: 'x' }, { id: 'l', status: 'scheduled', dueAt: '2030-01-10T12:00:00Z', text: 'y' }, { id: 'ok', status: 'scheduled', dueAt: '2030-01-11T12:00:00Z', text: 'z' }];
   assert.deepEqual(postFindings('instagram', posts, now).map(f => f.key), ['err:e', 'late:l']);
   assert.equal(quietFinding('tiktok', [], now, 5, '2030-01').length, 1);
@@ -163,7 +153,7 @@ test('watch: failed and late posts, quiet channels, the long video slot, archive
   const cfg = { dow: 6, hh: 9, mm: 0, tz: 'America/Chicago' };
   assert.match(slotFinding([], now, cfg, 2)[0].line, /2030-01-12/);
   assert.equal(slotFinding([{ publishAt: '2030-01-12T15:00:00Z' }], now, cfg, 2).length, 0);
-  assert.equal(slotFinding([], Date.parse('2030-01-07T15:00:00Z'), cfg, 2).length, 0);   // Monday: too early to worry
+  assert.equal(slotFinding([], Date.parse('2030-01-07T15:00:00Z'), cfg, 2).length, 0);
   assert.equal(archiveDue([{ gateDir: 'g', id: 'a', publishAt: '2030-01-01T00:00:00Z' }, { gateDir: 'g', id: 'b', publishAt: '2030-01-09T00:00:00Z' }], {}, now, 7).length, 1);
   assert.equal(recordingFinding(now - 9 * 86400e3, now, 8, '2030-01-01').length, 1);
   const f = [{ key: 'a', line: 'A' }, { key: 'b', line: 'B' }];
@@ -173,21 +163,21 @@ test('watch: failed and late posts, quiet channels, the long video slot, archive
 test('intake: finished takes only, new ones only, inside the window; archive keeps finals and cleans only its own folders', async () => {
   const L = await imp('intake-lib.mjs');
   const tz = 'America/Chicago';
-  const start = Date.parse('2030-01-14T16:00:00Z') / 1000;                                // 10:00 in Chicago
+  const start = Date.parse('2030-01-14T16:00:00Z') / 1000;
   const rows = [
-    { name: '2030-01-14 10-00-00.mkv', size: 9e9, mtime: start + 1800 }, { name: '2030-01-14 10-00-00.mp4', size: 9e9, mtime: start + 1800 },   // 30 min, big: ready
-    { name: '2030-01-14 11-00-00.mkv', size: 1e9, mtime: start + 3700 },                                                                      // still recording
-    { name: '2030-01-14 12-00-00.mp4', size: 5e7, mtime: start + 7400 },                                                                      // 3 min: a test
+    { name: '2030-01-14 10-00-00.mkv', size: 9e9, mtime: start + 1800 }, { name: '2030-01-14 10-00-00.mp4', size: 9e9, mtime: start + 1800 },
+    { name: '2030-01-14 11-00-00.mkv', size: 1e9, mtime: start + 3700 },
+    { name: '2030-01-14 12-00-00.mp4', size: 5e7, mtime: start + 7400 },
     { name: 'notes.txt', size: 1, mtime: start },
-    { name: 'phone clip.mov', size: 3e9, mtime: start + 9000, seconds: 900 },                                                                 // no time in the name, measured: ready
+    { name: 'phone clip.mov', size: 3e9, mtime: start + 9000, seconds: 900 },
   ];
   const takes = L.describeTakes(rows, { now: start + 20000, tz });
   assert.deepEqual(takes.map(t => [t.name, t.kind]), [['2030-01-14 10-00-00.mp4', 'ready'], ['2030-01-14 11-00-00.mp4', 'recording'], ['2030-01-14 12-00-00.mp4', 'skipped'], ['phone clip.mov', 'ready']]);
-  assert.equal(L.describeTakes(rows, { now: start + 1850, tz })[0].kind, 'recording');     // changed a minute ago
+  assert.equal(L.describeTakes(rows, { now: start + 1850, tz })[0].kind, 'recording');
   assert.deepEqual(L.newTakes(takes, start + 60).map(t => t.name), ['2030-01-14 11-00-00.mp4', '2030-01-14 12-00-00.mp4', 'phone clip.mov']);
   assert.throws(() => L.newTakes(takes, null), /no high water mark/);
-  assert.equal(L.inWindow(new Date('2030-01-15T04:00:00Z'), { start: '21:00', end: '07:00', tz }), true);   // 22:00 local
-  assert.equal(L.inWindow(new Date('2030-01-14T18:00:00Z'), { start: '21:00', end: '07:00', tz }), false);  // noon local
+  assert.equal(L.inWindow(new Date('2030-01-15T04:00:00Z'), { start: '21:00', end: '07:00', tz }), true);
+  assert.equal(L.inWindow(new Date('2030-01-14T18:00:00Z'), { start: '21:00', end: '07:00', tz }), false);
   assert.deepEqual(L.resumeOffset(100, 300), { offset: 100, remaining: 200, done: false });
   assert.throws(() => L.resumeOffset(400, 300), /not the same file/);
   const cache = tmp('sm-arch-');
@@ -209,14 +199,14 @@ test('schedule-jobs: labels, launchd plists, crontab lines, the brand switch, an
   const on = { ...p, data: { ...p.data, modules: { ...p.data.modules, trials: true, intake: true }, jobs: { auto: true, trials: false } } };
   const jobs = buildJobs(on, { platform: 'darwin', node: '/usr/local/bin/node', localTz: 'America/Chicago' });
   assert.ok(jobs.every(j => j.label === `com.publicist.example.${j.job}`));
-  assert.deepEqual(jobs.filter(j => j.wanted).map(j => j.job).sort(), ['auto', 'intake']);   // the jobs block wins
+  assert.deepEqual(jobs.filter(j => j.wanted).map(j => j.job).sort(), ['auto', 'intake']);
   assert.equal(isWanted(p, JOBS.find(j => j.job === 'intake')), false);
   const cl = jobs.find(j => j.job === 'cliploop');
   assert.deepEqual(cl.times, [{ Hour: 6, Minute: 15 }, { Hour: 13, Minute: 0 }]);
   assert.match(cl.plist, /<key>StartCalendarInterval<\/key>/); assert.match(cl.plist, /--client<\/string>\n {4}<string>example/);
   assert.match(jobs.find(j => j.job === 'intake').plist, /<integer>900<\/integer>/);
   const own = buildJobs({ ...p, data: { ...p.data, loops: { clip_loop: { run_times: ['05:00'] } } } }, { platform: 'darwin', node: '/n', localTz: 'America/Chicago' });
-  assert.deepEqual(own.find(j => j.job === 'cliploop').times, [{ Hour: 5, Minute: 0 }]);            // the brand's own run times win
+  assert.deepEqual(own.find(j => j.job === 'cliploop').times, [{ Hour: 5, Minute: 0 }]);
   assert.deepEqual(localTimes(['06:15'], 'America/Chicago', 'America/New_York', new Date('2030-01-14T12:00:00Z')), [{ Hour: 7, Minute: 15 }]);
   assert.match(cronLine({ args: ['/n', '/s'], when: { every: 2 }, logFile: '/l' }), /^\*\/2 \* \* \* \* '\/n' '\/s' >> '\/l' 2>&1$/);
   assert.match(cronLine({ args: ['/n'], when: { at: [] }, times: [{ Hour: 6, Minute: 15 }, { Hour: 13, Minute: 15 }], logFile: '/l' }), /^15 6,13 \* \* \* /);

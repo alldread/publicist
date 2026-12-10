@@ -1,12 +1,3 @@
-/**
- * host.mjs: put a local file somewhere public for a few days, so a platform that only takes a link
- * (Instagram's API, Buffer) can fetch it. The same Supabase bucket buffer-push.mjs uses:
- * SUPABASE_URL, SUPABASE_SERVICE_KEY and SUPABASE_BUCKET in the env file. scripts/supabase-gc.mjs
- * removes old files after SUPABASE_TTL_DAYS.
- *
- *   import { hostMedia } from './host.mjs';
- *   const url = await hostMedia('/path/clip.mp4', { dryRun });   // dry run: a placeholder, nothing uploaded
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { getKey } from '../../lib/env.mjs';

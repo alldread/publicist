@@ -28,7 +28,6 @@ test('gates: card rules', () => {
   has(cardProblems(card('a', 3, { takes: [{ hook: 'This always works' }] }), cfg), /always/);
   has(cardProblems(card('a', 3, { takes: [{ hook: 'A real game changer' }] }), cfg), /banned phrase/);
   has(cardProblems({ id: 'a', fit: 4 }, cfg), /object/);
-  // hyphens inside words are fine unless the brand bans them
   assert.deepEqual(cardProblems(card('a', 3, { takes: [{ caption: 'A well-run shop.' }] }), cfg), []);
   has(cardProblems(card('a', 3, { takes: [{ caption: 'A well-run shop.' }] }), { ...cfg, rules: { ...cfg.rules, noHyphensInCards: true } }), /hyphen/);
 });

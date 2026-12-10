@@ -1,16 +1,4 @@
 #!/usr/bin/env node
-/**
- * supabase-gc.mjs: delete old files from the media bucket.
- *
- * The bucket is only a hand off: Buffer keeps the public URL of each video or image and
- * fetches it when the post publishes. After that the file is not needed (the keeper copy is
- * in the Drive archive), so anything older than the time to live is removed. Files are stored
- * under a folder per upload day (YYYY-MM-DD/), and whole days are removed at once.
- *
- * Usage: supabase-gc.mjs [--days N] [--dry-run]
- * --days defaults to SUPABASE_TTL_DAYS in the env file, else 30. Keep it longer than your
- * longest posting window: a draft that publishes after its media is deleted will fail.
- */
 import { requireKey, getKey, wantsHelp } from '../lib/env.mjs';
 
 const argv = process.argv.slice(2);
@@ -32,7 +20,6 @@ async function listFolders() {
     method: 'POST', headers: H, body: JSON.stringify({ prefix: '', limit: 1000 }),
   });
   if (!res.ok) throw new Error(`list HTTP ${res.status}`);
-  // the top level returns the day folders as entries with a null id
   return (await res.json()).filter(o => o.id === null).map(o => o.name);
 }
 async function listObjects(prefix) {

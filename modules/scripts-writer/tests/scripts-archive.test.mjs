@@ -1,4 +1,3 @@
-// The scripts shelf page: one local HTML file, newest batch first, nothing deployed.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

@@ -1,15 +1,4 @@
 #!/usr/bin/env node
-/**
- * rank-check-monthly.mjs: start the brand's Google rank check in OpenSEO (optional, costs credits).
- *
- * One rank check spends DataForSEO credits (roughly 70 credits per phrase for phone and desktop,
- * top 100; about $5 for 80 phrases). OpenSEO has no tool to change a tracker's schedule, so a
- * monthly job presses "run" instead. It only starts the check; search-state.mjs reads the result.
- * Safety: it reads the free estimate first and refuses when it is above the ceiling
- * (search.openseo.rank_ceiling_credits in brand.yaml, default 6500 credits, about $6.50).
- *
- *   node modules/search/rank-check-monthly.mjs --client <slug> [--dry-run]   (--dry-run: estimate only)
- */
 import { loadProject, projectGet, wantsHelp } from '../../lib/env.mjs';
 import { openseoCall, openseoProject, openseoTracker } from './openseo.mjs';
 

@@ -1,29 +1,10 @@
-/**
- * loop-store.mjs: where the clip loop keeps its tables. The loop logic is the same either way:
- *
- *   - Supabase, when SUPABASE_URL and SUPABASE_SERVICE_KEY are set (the tables are in
- *     modules/loops/schema.sql; every row carries the brand's slug in `brand`, so several brands
- *     share one project safely);
- *   - otherwise plain JSON files under <cache>/<brand>/state/loop-<table>.json (lib/store.mjs).
- *
- *   import { loopStore } from './loop-store.mjs';
- *   const db = loopStore({ slug: 'example' });
- *   const rows = await db.all('clip_lineages', { status: ['waiting', 'round_due'] });   // eq, or in for an array
- *   await db.upsert('clip_lineages', [row]);          // matched on the table's key columns
- *   await db.insert('tiktok_metric_snapshots', rows); // append only
- *   await db.patch('clip_lineages', { lineage_id: 'x' }, { status: 'done' });
- *
- * Filters are deliberately simple (equals, or one of a list). Anything finer is done in JavaScript by the
- * caller, so both back ends behave the same.
- */
 import { jsonStore, hasSupabase, sb, sbSelect, sbUpsert, sbInsert, inList } from '../../lib/store.mjs';
 
-/** The columns that identify one row of each table (besides `brand`). */
 export const KEYS = {
   clip_registry: ['creative_id'],
   clip_lineages: ['lineage_id'],
   tiktok_metrics: ['tiktok_id'],
-  tiktok_metric_snapshots: null,          // append only
+  tiktok_metric_snapshots: null,
   post_metrics: ['creative_id', 'channel'],
   post_metrics_daily: ['ig_media_id', 'pulled_on'],
 };
@@ -80,7 +61,6 @@ function supabaseBackend(slug) {
   };
 }
 
-/** The store for one brand. `supabase` forces a back end (tests pass false). */
 export function loopStore({ slug, supabase = hasSupabase() } = {}) {
   if (!slug) throw new Error('loopStore needs the brand slug');
   return supabase ? supabaseBackend(slug) : jsonBackend(slug);

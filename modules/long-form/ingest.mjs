@@ -1,17 +1,4 @@
 #!/usr/bin/env node
-// ingest.mjs <job> --client <slug>: get to know the footage (step 1 of the long form run).
-//   1. probe every file in the job's footage/ folder                                       -> probe.json
-//   2. two or more cameras: line them up by their sound (lib/sync.mjs)                     -> sync.json
-//   3. words with times, one transcript per sound source (a synced camera shares the reference camera's words):
-//        box    faster-whisper large-v3 on the GPU box (GPU_HOST; pc/whisper_words.py runs there with GPU_PYTHON)
-//        api    the Whisper API through scripts/transcribe-words.mjs (OPENAI_API_KEY, or GROQ_API_KEY)
-//        local  faster-whisper on this computer (slow without a card; needs the faster-whisper package)
-//      LONG_FORM_TRANSCRIBE=box|api|local picks one; the default is box when there is a box, else api, else local
-//                                                                                          -> whisper/<file>.json
-//   4. the um and pause marks: scripts/filler-words.py (the um finder, a CTC aligner) on a 16 kHz mono FLAC
-//                                                                                          -> aligned/<file>.json
-//   -> words.json [{word, start, end, file}] (aligned times) and marks.json {file: {fillers, flagged, pauses}}
-// Resumes: every finished piece is kept and skipped on the next run. The FLAC is deleted once aligned.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -42,7 +29,6 @@ await main(async () => {
   const dir = jobDir(id);
   mkdirs(dir, workDir(id));
 
-  // ---- 1. probe ----
   phase(0, 0.05);
   progress(0, 'Looking at the footage');
   const files = JSON.parse((await media(['probe', footageDir(id)])).trim().split('\n').pop());
@@ -52,10 +38,8 @@ await main(async () => {
   writeJSON(path.join(dir, 'probe.json'), files);
   progress(1, `Found ${usable.length} file${usable.length > 1 ? 's' : ''}, ${Math.round(usable.reduce((s, f) => s + f.dur, 0) / 60 * 10) / 10} minutes`);
 
-  // ---- 2. line up cameras by sound ----
   phase(0.05, 0.15);
   const withAudio = usable.filter((f) => f.audio);
-  // reference: the longest file with sound (ties: the bigger picture)
   const ref = [...withAudio].sort((a, b) => (b.dur - a.dur) || ((b.video ? b.video.w * b.video.h : 0) - (a.video ? a.video.w * a.video.h : 0)))[0];
   const syncFile = path.join(dir, 'sync.json');
   let sync = readJSON(syncFile, null);
@@ -86,7 +70,6 @@ await main(async () => {
   }
   progress(1, 'Cameras lined up');
 
-  // ---- 3. words with times ----
   phase(0.15, 0.6);
   const sources = withAudio.filter((f) => f.name === ref.name || !sync.files[f.name].synced);
   const wdir = path.join(dir, 'whisper'); fs.mkdirSync(wdir, { recursive: true });
@@ -107,7 +90,6 @@ await main(async () => {
     progress((i + 1) / sources.length, `Listened to ${i + 1} of ${sources.length}`);
   }
 
-  // ---- 4. um and pause marks ----
   phase(0.6, 1);
   const adir = path.join(dir, 'aligned'); fs.mkdirSync(adir, { recursive: true });
   const words = [], marks = {};
@@ -125,7 +107,6 @@ await main(async () => {
       fs.rmSync(flac, { force: true }); fs.rmSync(wfile, { force: true });
     }
     const al = readJSON(out);
-    // aligned words keep whisper's text and order; a word the aligner could not place keeps whisper's own times
     al.words.forEach((w, k) => words.push({ word: String(w.word).trim(), start: +Number(w.start).toFixed(3), end: +Number(w.end).toFixed(3), file: f.name, ...(w.aligned === false ? { unaligned: true } : {}) }));
     const fw = words.filter((w) => w.file === f.name);
     repairOrder(fw);
@@ -145,9 +126,6 @@ await main(async () => {
   progress(1, `Heard ${words.length} words, found ${um} ums to cut`);
 });
 
-// the aligner now and then places a word before the one ahead of it (three in a 14 minute take). Whisper's
-// order is right, so a word that starts before the previous one ends moves into the gap after it, keeping its length
-// when the gap allows. Every later step expects the starts to climb.
 export function repairOrder(fw) {
   let fixed = 0;
   for (let k = 1; k < fw.length; k++) {
@@ -162,7 +140,6 @@ export function repairOrder(fw) {
   return fixed;
 }
 
-// ---- the three ways to get words ----
 export function transcribeEngine() {
   const want = getKey('LONG_FORM_TRANSCRIBE');
   if (['box', 'api', 'local'].includes(want)) return want;
@@ -171,7 +148,6 @@ export function transcribeEngine() {
   return 'local';
 }
 
-/** faster-whisper large-v3 on the GPU box: the FLAC goes over, the words come back. */
 async function whisperOnBox(flac, local, onProgress) {
   const W = `${gpuWorkdir().replace(/\\/g, '/').replace(/\/$/, '')}/long-form`;
   const name = path.basename(flac);
@@ -190,14 +166,12 @@ async function whisperOnBox(flac, local, onProgress) {
   await gpuSsh(gpuOs() === 'windows' ? `Remove-Item -Force '${W}/${name}', '${W}/${name}.json'` : `rm -f '${W}/${name}' '${W}/${name}.json'`);
 }
 
-/** The Whisper API (the repo's transcribe-words.mjs). */
 async function whisperApi(flac) {
   const out = await runLocal(process.execPath, [path.join(SCRIPTS, 'transcribe-words.mjs'), flac]);
   const words = JSON.parse(String(out).trim().split('\n').pop());
   return words.map((w) => ({ word: String(w.word).trim(), start: Number(w.start), end: Number(w.end) })).filter((w) => w.word);
 }
 
-/** faster-whisper on this computer (the same script the box runs). */
 async function whisperLocal(flac, local, onProgress) {
   await runLocal(pythonBin(), [path.join(MODULE, 'pc', 'whisper_words.py'), flac, local, '--device', 'auto'], { onLine: (l) => { const m = l.match(/^PROGRESS ([\d.]+)/); if (m) onProgress(Number(m[1])); } });
 }

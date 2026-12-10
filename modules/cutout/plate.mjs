@@ -1,30 +1,28 @@
 #!/usr/bin/env node
-/**
- * plate.mjs: background layers for cutout looks, painted sets and the parallax back layer.
- *
- *   node plate.mjs room <frame.png|video.mp4> --out plate.png [--at 8] [--mask alpha.png] [--engine auto|comfy|local]
- *        the empty room behind the person. From a video, the frame at --at seconds (default the middle, at most 8 s).
- *   node plate.mjs paint "<what to paint>" --out pic.png [--size 1920x1080] [--seed 1] [--image mine.png] [--client <slug>]
- *        a painted picture from words. --image uses your picture instead; with no GPU box, the brand colours' gradient.
- *   node plate.mjs restyle <photo> "<instruction>" --out pic.png [--size 1920x1080]
- *        a photo redrawn ("a loose watercolor painting of this room, no people"): the animatic's parallax back layer.
- *   node plate.mjs batch <jobs.json> --out-dir <dir> [--client <slug>]
- *        many paintings: jobs.json = [{ "name", "prompt", "w", "h", "seeds": [1, 2] }]; a picture already there is skipped.
- *   node plate.mjs gradient --out pic.png [--size 1920x1080] [--client <slug>]
- *
- * Without a GPU box nothing stops: room plates are filled on this computer (OpenCV), paintings fall back to --image or
- * the brand gradient (brand.colors.ink to brand.colors.accent_soft, or the defaults). Prints the output path.
- */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
 import { wantsHelp, tool, clientSlug, loadProject, projectGet } from '../../lib/env.mjs';
 import { roomPlate, paintPicture, restyle, gradient } from './lib/plate.mjs';
 
+const HELP = `plate.mjs: background layers for cutout looks, painted sets and the parallax back layer.
+
+  node plate.mjs room <frame.png|video.mp4> --out plate.png [--at 8] [--mask alpha.png] [--engine auto|comfy|local]
+       the empty room behind the person. From a video, the frame at --at seconds (default the middle, at most 8 s).
+  node plate.mjs paint "<what to paint>" --out pic.png [--size 1920x1080] [--seed 1] [--image mine.png] [--client <slug>]
+       a painted picture from words. --image uses your picture instead; with no GPU box, the brand colours' gradient.
+  node plate.mjs restyle <photo> "<instruction>" --out pic.png [--size 1920x1080]
+       a photo redrawn ("a loose watercolor painting of this room, no people"): the animatic's parallax back layer.
+  node plate.mjs batch <jobs.json> --out-dir <dir> [--client <slug>]
+       many paintings: jobs.json = [{ "name", "prompt", "w", "h", "seeds": [1, 2] }]; a picture already there is skipped.
+  node plate.mjs gradient --out pic.png [--size 1920x1080] [--client <slug>]
+
+Without a GPU box nothing stops: room plates are filled on this computer (OpenCV), paintings fall back to --image or
+the brand gradient (brand.colors.ink to brand.colors.accent_soft, or the defaults). Prints the output path.`;
+
 const argv = process.argv.slice(2);
-if (wantsHelp(argv) || !argv.length) { console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(2, 20).map((l) => l.replace(/^ \*\/? ?/, '')).join('\n')); process.exit(0); }
+if (wantsHelp(argv) || !argv.length) { console.log(HELP); process.exit(0); }
 const flag = (n, d) => { const i = argv.indexOf(`--${n}`); return i < 0 ? d : argv[i + 1]; };
 const pos = argv.filter((a, i) => !a.startsWith('--') && !argv[i - 1]?.startsWith('--'));
 const [mode, a1, a2] = pos;

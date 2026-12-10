@@ -1,4 +1,3 @@
-// Links, keywords, attribution and counting: the pure parts of the funnel. Offline, no keys.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {

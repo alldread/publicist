@@ -1,5 +1,3 @@
-// useBrand: the first line of every composition. It applies the brand the render was given (plan.brand, from
-// brand.yaml through render.mjs) to the theme before anything draws, and holds the first frame until the fonts are in.
 import { useEffect } from 'react';
 import { continueRender, delayRender } from 'remotion';
 import { applyBrand, type Brand } from './theme';

@@ -1,40 +1,4 @@
 #!/usr/bin/env node
-/**
- * search-state.mjs: is the brand's site gaining ground in search since the starting line
- * (brand.yaml search.start_line, the day the search work went live)? One file, three optional parts:
- *   gsc     Is Google showing the site more?  Search Console impressions, clicks, CTR and average
- *           position by month, plus the top 10 queries of the last 28 days (OpenSEO, free reads).
- *   ranks   Is it climbing?                   The OpenSEO rank tracker: each tracked phrase's position
- *           now and at its first check, its tag, and the counts in the top 3, 10 and 100.
- *   visits  Are searchers becoming leads?     The site's own analytics (PostHog, or two Supabase
- *           tables): visitors from search, how many reached the goal page within 30 days, how many
- *           applied and qualified, by month and by week, against the baseline.
- * A part that is not set up is written as { connected: false, reason } and the run carries on.
- *
- *   node search-state.mjs build --client <slug> [--dry-run] [--json]   read everything -> slice.json
- *   node search-state.mjs mark-failed --client <slug>                   stamp the slice failed
- *   node search-state.mjs run --client <slug> [--dry-run]               build, AI tracker read, brief
- *   node search-state.mjs brief --client <slug> [--dry-run]             the search brief (brief.md)
- *
- * DEFINITIONS
- * - Search engines: google.* , bing.com, duckduckgo.com, yahoo, kagi.com, ecosia.org, search.brave.com,
- *   baidu.com, yandex.*. AI tools (chatgpt.com, perplexity.ai, claude.ai, gemini.google.com, copilot)
- *   are NOT search here: they are counted apart as aiVisitors.
- * - A search visitor is a unique visitor id with a pageview whose referrer is a search engine. A
- *   pageview with no visitor id counts as its own visitor, and reached the goal only if it landed on it.
- * - Reached the goal page: viewed a path starting with search.state.goal_path (default the brand's
- *   search.cta_path) within 30 days after a search arrival.
- * - Leads from search: lead rows whose attribution.first.r or .last.r is a search host, or whose
- *   visitor arrived from search before. One person who started and then completed counts once.
- * - Baseline: the two full months before the starting line's month, as a per month pace.
- * - Verdicts: under 28 days after the starting line it is "Too early". Then the pace since the
- *   starting line against the baseline: 15% up is "Growing", 15% down is "Down", else "Flat".
- *
- * COUNTS ONLY. Nothing selects a name, an email, a company or a phone; the slice is scrubbed of "@".
- * NEVER SPENDS CREDITS: only free OpenSEO reads (Search Console, rank tracker, saved keywords).
- * Files under <cache>/<slug>/search/: slice.json, slice-test.json (dry runs), brief.md, history/.
- * Exit codes: 0 ok, 1 error.
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -61,11 +25,8 @@ const log = (...a) => console.log('[search-state]', ...a);
 const warn = (...a) => console.error('[search-state]', ...a);
 const nowIso = () => new Date().toISOString();
 
-// --- the calendar of the brand's time zone ------------------------------------------
-
 let ZONE = 'UTC';
 let fmt = null;
-/** Set the time zone every month, week and day boundary is counted in. */
 export function useZone(tz = 'UTC') { ZONE = tz; fmt = null; }
 function zoneParts(ms) {
   fmt = fmt || new Intl.DateTimeFormat('en-CA', { timeZone: ZONE, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
@@ -74,7 +35,6 @@ function zoneParts(ms) {
 }
 export const zoneYmd = (ms) => zoneParts(ms).ymd;
 const offsetAt = (t) => { const p = zoneParts(t); return Date.UTC(p.y, p.m - 1, p.d, p.h, p.mi, p.s) - Math.floor(t / 1000) * 1000; };
-/** The instant a calendar day starts in the brand's zone. */
 export function zoneStart(ymd) {
   const [y, m, d] = ymd.split('-').map(Number);
   const g = Date.UTC(y, m - 1, d);
@@ -91,7 +51,6 @@ const dayLabel = (ymd) => { const [, m, d] = ymd.split('-').map(Number); return 
 const ymdDiff = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / DAY);
 const daysInMonth = (ym) => { const [y, m] = ym.split('-').map(Number); return new Date(Date.UTC(y, m, 0)).getUTCDate(); };
 
-/** The two full months before the starting line's month, and the window they cover. */
 export function baselineWindow(startLine, dataStart = '0000-01-01') {
   const startMonth = startLine.slice(0, 7);
   const months = [monthAdd(startMonth, -2), monthAdd(startMonth, -1)];
@@ -100,8 +59,6 @@ export function baselineWindow(startLine, dataStart = '0000-01-01') {
   const fromMs = zoneStart(fromYmd), toMs = zoneStart(toYmd);
   return { months, label: `${monthLabel(months[0])} and ${monthLabel(months[1])}`, from: fromYmd, to: addDaysYmd(toYmd, -1), fromMs, toMs, days: Math.round((toMs - fromMs) / DAY) };
 }
-
-// --- hosts ------------------------------------------------------------------------------
 
 const ENGINES = [
   [/^(www\.)?google\.[a-z.]+$/, 'Google'],
@@ -121,7 +78,6 @@ export function hostOf(v) {
   const s = String(v).trim().toLowerCase();
   try { return new URL(/^[a-z][a-z0-9+.-]*:\/\//.test(s) ? s : `https://${s}`).hostname || null; } catch { return null; }
 }
-/** 'Google' for www.google.com, google.co.uk; null for anything that is not a search engine. */
 export function engineOf(v) {
   const h = hostOf(v);
   if (!h) return null;
@@ -135,12 +91,9 @@ export function cleanPath(p) {
   return s.replace(/@/g, '(at)').slice(0, PATH_CHARS) || '/';
 }
 
-// --- small numbers ------------------------------------------------------------------------
-
 const ms = (iso) => { const t = Date.parse(iso || ''); return Number.isFinite(t) ? t : NaN; };
 const round1 = (n) => Math.round(n * 10) / 10;
 const pace = (total, days) => (days > 0 ? round1(total / days * MONTH_DAYS) : null);
-/** Growing / Flat / Down from a pace after against a pace before, or Too early. */
 export function verdictOf(after, before, daysAfter, { up = 'Growing', flat = 'Flat', down = 'Down' } = {}) {
   if (!(daysAfter >= TOO_EARLY_DAYS)) return 'Too early';
   if (before == null || after == null) return flat;
@@ -160,13 +113,6 @@ export function serializeSlice(slice) {
   return text;
 }
 
-// --- visits (pure builder) ---------------------------------------------------------------
-
-/**
- * buildVisits({ pageviews, leads, now, startLine, dataStart, goalPath, siteHost, excludeSources }).
- * pageviews: [{ created_at, path, referer, visitor_id }] (bots and tests already left out).
- * leads: [{ created_at, stage: 'started'|'completed', qualified, attribution: { first: { r }, last: { r } }, visitor_id, source }].
- */
 export function buildVisits({ pageviews, leads = [], now = Date.now(), startLine, dataStart, goalPath = '/contact', siteHost = '', excludeSources = [] }) {
   const toMs = typeof now === 'number' ? now : ms(now);
   const goal = cleanPath(goalPath);
@@ -263,14 +209,11 @@ export function buildVisits({ pageviews, leads = [], now = Date.now(), startLine
   };
 }
 
-// --- Search Console and the rank tracker (pure parsers) -------------------------------------
-
 function notConnectedReason(sc) {
   if (!sc) return 'not_connected';
   if (sc.notConnected) return 'search_console_not_linked';
   return String(sc.reason || (sc.connectionRequired ? 'connection_required' : 'not_connected')).slice(0, 60);
 }
-/** parseGsc({ byDate, byQuery, now, startLine }): byDate and byQuery are get_search_console_performance answers. */
 export function parseGsc({ byDate, byQuery, now = Date.now(), startLine }) {
   if (!byDate || byDate.ok !== true) return { connected: false, reason: notConnectedReason(byDate) };
   const toMs = typeof now === 'number' ? now : ms(now);
@@ -313,7 +256,6 @@ export function parseGsc({ byDate, byQuery, now = Date.now(), startLine }) {
   };
 }
 
-/** parseRanks({ tracker, history, saved, tagOrder }): positions are 1 based; null means not in the top 100. */
 export function parseRanks({ tracker, history, saved, tagOrder = [] }) {
   const tagOf = new Map();
   for (const r of (saved && Array.isArray(saved.rows) ? saved.rows : [])) {
@@ -349,7 +291,6 @@ export function parseRanks({ tracker, history, saved, tagOrder = [] }) {
     counts, firstCounts, moved: keywords.filter((k) => typeof k.change === 'number' && k.change !== 0).length, keywords, verdict };
 }
 
-/** buildSlice({ visits, gsc, ranks, prev, now, site, startLine }): prev is the previous live slice. */
 export function buildSlice({ visits, gsc, ranks, prev = null, now = Date.now(), site = '', startLine }) {
   const toMs = typeof now === 'number' ? now : ms(now);
   const notes = [];
@@ -377,9 +318,6 @@ export function buildSlice({ visits, gsc, ranks, prev = null, now = Date.now(), 
   return { v: 1, site, startLine, runStatus: { lastRun: null, result: 'ok', lastFailure: (prev && prev.runStatus && prev.runStatus.lastFailure) || null }, delta, gsc, ranks, visits: v, notes };
 }
 
-// --- the brief (pure) -------------------------------------------------------------------
-
-/** Top n topic map questions by questionWorth: phrase, monthly searches, difficulty, live URL or idea. */
 export function briefPhrases({ map, volumes = {}, questionWorth, primaryPhrase, n = 10, siteUrl = '', blogPath = '/blog' }) {
   const rows = [];
   for (const h of (map && map.hubs) || []) for (const q of h.questions || []) {
@@ -392,7 +330,6 @@ export function briefPhrases({ map, volumes = {}, questionWorth, primaryPhrase, 
   }
   return rows.sort((a, b) => b.worth - a.worth || a.phrase.localeCompare(b.phrase)).slice(0, n);
 }
-/** Live topic map questions whose post date is within `days` days of now. */
 export function briefRecent({ map, postDate, now = Date.now(), days = BRIEF_RECENT_DAYS, siteUrl = '', blogPath = '/blog' }) {
   const out = [];
   for (const h of (map && map.hubs) || []) for (const q of h.questions || []) {
@@ -403,17 +340,12 @@ export function briefRecent({ map, postDate, now = Date.now(), days = BRIEF_RECE
   }
   return out.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : a.url.localeCompare(b.url)));
 }
-/** Pages Google shows at average position 4 to 20 with 20+ impressions: the ones a push can move. */
 export function briefPages(byPage, { min = 4, max = 20, minImpressions = 20, n = 8 } = {}) {
   return (byPage && byPage.ok === true && Array.isArray(byPage.rows) ? byPage.rows : []).map((r) => ({
     page: Array.isArray(r.keys) ? String(r.keys[0] || '') : '', impressions: Number(r.impressions) || 0, clicks: Number(r.clicks) || 0, position: Number(r.position),
   })).filter((p) => p.page && Number.isFinite(p.position) && p.position >= min && p.position <= max && p.impressions >= minImpressions)
     .sort((a, b) => b.impressions - a.impressions || a.position - b.position).slice(0, n);
 }
-/**
- * renderBrief(parts): the markdown, under 60 lines. Every part is optional; a null part's section is left out.
- * parts: { name, siteUrl, rules: [string], phrases, recent, alwaysOn: [{label,url}], hubs: [{name,url}], ai, shareText, queries, pages, now }
- */
 export function renderBrief({ name = 'the brand', siteUrl = '', rules = [], phrases = null, recent = null, alwaysOn = [], hubs = null, ai = null, shareText = '', queries = null, pages = null, now = Date.now() }) {
   const L = [];
   const host = siteUrl ? siteUrl.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '') : '';
@@ -460,8 +392,6 @@ export function renderBrief({ name = 'the brand', siteUrl = '', rules = [], phra
   return scrubAt(L.slice(0, BRIEF_MAX_LINES).join('\n')) + '\n';
 }
 
-// --- loaders (network; each optional) ------------------------------------------------------
-
 let P, CFG, DRY = false, JSON_OUT = false;
 const dirOf = () => path.join(cacheDir(P.slug), 'search');
 const SLICE = () => path.join(dirOf(), DRY ? 'slice-test.json' : 'slice.json');
@@ -497,7 +427,6 @@ async function posthogQuery(sql) {
   if (!res.ok) throw new Error(`PostHog HTTP ${res.status}`);
   return (await res.json()).results || [];
 }
-/** The site's pageviews and leads, from PostHog or two Supabase tables, or null when neither is set up. */
 async function loadSiteRows() {
   const source = projectGet(P, 'search.state.visits.source', '');
   const since = CFG.dataStart;
@@ -550,8 +479,6 @@ async function loadRanks() {
   } catch (e) { return { connected: false, reason: unreachable(e) ? 'openseo_not_running' : 'error', detail: String(e.message || e).slice(0, 160) }; }
 }
 
-// --- commands --------------------------------------------------------------------------------
-
 function saveSlice(slice) {
   slice.updatedAt = nowIso();
   const text = serializeSlice(slice);
@@ -590,7 +517,6 @@ async function cmdMarkFailed() {
   saveSlice(slice);
 }
 
-/** Run the AEO module's free tracker read, best effort (it writes the AI quoted files the brief reads). */
 function aeoTracker() {
   const script = path.join(PLUGIN_ROOT, 'modules', 'aeo', 'aeo-check.mjs');
   if (!fs.existsSync(script)) { warn('AEO tracker read skipped (modules/aeo is not installed)'); return; }
@@ -646,7 +572,7 @@ async function cmdBrief() {
     try {
       const share = await import('../aeo/ai-share.mjs');
       parts.shareText = share.shareLine(share.fourWeekShare(share.readShareHistory(jsonStore(share.AI_SHARE_STORE, { slug: P.slug }).file), { now: parts.now }), { name: parts.name });
-    } catch { /* no share history yet */ }
+    } catch { }
     if (!parts.ai && !parts.shareText) throw new Error('no finished AI check yet');
   });
   await attempt('Google', async () => {

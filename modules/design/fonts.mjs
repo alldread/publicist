@@ -1,20 +1,4 @@
 #!/usr/bin/env node
-/**
- * fonts.mjs: the brand's fonts, from Google Fonts (all open licence: OFL or Apache).
- *
- * A designed post must never render in a fallback face. Two ways to get the real one:
- *   1. fetched once to this computer (best: renders work offline and never wait on the network);
- *   2. loaded by URL from Google Fonts while the page renders (works when you are online).
- *
- *   fonts.mjs fetch --client <slug>          download every face the brand names into the cache
- *   fonts.mjs fetch "Fraunces" "Inter"       download these families
- *   fonts.mjs css --client <slug>            print the CSS the build would use (local when fetched)
- *   fonts.mjs status --client <slug>         which families are on this computer
- *
- * Files land in <cache>/fonts/<family-slug>/ (cache: PUBLICIST_CACHE_DIR, default ~/.cache/publicist).
- * Only the latin subset is kept. The build embeds fetched fonts into the batch page, so the page
- * and the zip of it travel with their fonts.
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -30,22 +14,18 @@ const sheetPath = (family) => path.join(fontDir(), `${fontSlug(family)}.css`);
 const SYSTEM = new Set(['system-ui', 'serif', 'sans-serif', 'monospace', 'georgia', 'arial', 'helvetica', 'times new roman', '-apple-system']);
 export const isSystemFont = (f) => SYSTEM.has(String(f).toLowerCase());
 
-/** The families a brand uses, unique, system faces left out. */
 export function brandFamilies(d) {
   const r = fontRoles(d.fonts);
   return [...new Set([r.display, r.label, r.text].filter(Boolean).map(String))].filter((f) => !isSystemFont(f));
 }
 
-/** The Google Fonts css2 URL that loads these families (every weight a variable face offers, plus italics). */
 export function googleCssUrl(families) {
   const q = families.map((f) => `family=${encodeURIComponent(f).replace(/%20/g, '+')}:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400`).join('&');
   return `https://fonts.googleapis.com/css2?${q}&display=block`;
 }
 
-// Google answers 400 when a family lacks a weight we asked for, so try the richest spec first, then simpler ones.
 const SPECS = ['ital,wght@0,100..900;1,100..900', 'wght@100..900', 'ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,400', 'wght@400;500;600;700;800;900', 'wght@400;700', 'wght@400;500;600;700', 'wght@400', ''];
 
-/** Download one family (latin subset) and write <cache>/fonts/<slug>.css with file:// sources. */
 export async function fetchFamily(family, { log = () => {} } = {}) {
   let css = null, used = null;
   for (const spec of SPECS) {
@@ -79,14 +59,8 @@ export async function fetchFamily(family, { log = () => {} } = {}) {
   return sheetPath(family);
 }
 
-/** True when every family is on this computer. */
 export const haveLocal = (families) => families.every((f) => fs.existsSync(sheetPath(f)));
 
-/**
- * The CSS that loads the families. With embed: the fetched faces as data: URLs (the page carries
- * its own fonts). Families that are not fetched come from Google Fonts by URL.
- * Returns { css, links: [url], local: [family], remote: [family] }.
- */
 export function fontCss(families, { embed = true } = {}) {
   const local = [], remote = [], parts = [];
   for (const fam of families) {

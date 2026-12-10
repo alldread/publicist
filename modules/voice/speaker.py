@@ -1,26 +1,4 @@
 #!/usr/bin/env python3
-"""speaker.py: is it actually the person talking? A voice print for the library and the writing model's corpus.
-
-Embeds speech windows with SpeechBrain's ECAPA-TDNN speaker model (CPU) and scores each window by cosine similarity to
-the person's voice print, a centroid built from a few clips of them talking alone. The model (about 80 MB, free,
-Apache 2.0) downloads once into SPEAKER_MODEL_DIR (default ~/.cache/speechbrain/spkrec-ecapa-voxceleb) and loads from
-there afterwards with no network.
-
-Commands (wavs are 16 kHz mono: ffmpeg -i in.mp4 -ac 1 -ar 16000 out.wav):
-  enroll --wav a.wav --wav b.wav [...] --out voiceprint.json
-      Build the voice print from two or more clean clips of the person alone. Prints a held out check for each clip
-      (its similarity to the print built from the others): want p50 above 0.6 on every clip.
-  score --jobs jobs.json --centroid voiceprint.json
-      jobs.json = [{id, wav, segments, out}], segments = a transcript json with [{start, end, text}] (or {segments: [...]})
-      Writes `out` = {id, self_share, other_share, unsure_share, spoken_s, thresholds, windows: [{start, end, sim, label}]}
-      label: "self" (sim >= SELF_T), "other" (sim <= OTHER_T), "unsure" between.
-  calibrate --jobs jobs.json --centroid voiceprint.json
-      Prints p10 / p50 / p90 similarity per file and writes nothing. Run it on a few files you know are them and a few you
-      know are someone else, then set SPEAKER_SELF_T and SPEAKER_OTHER_T between the two groups.
-
-Defaults were calibrated on real footage: the person to camera scored p10 0.47 to 0.50, p50 0.58 to 0.64; other voices
-p50 0.06 to 0.20, p90 under 0.30. So SELF_T 0.50, OTHER_T 0.40.
-"""
 import argparse
 import json
 import math
@@ -33,13 +11,11 @@ SELF_T = float(os.environ.get("SPEAKER_SELF_T", "0.50"))
 OTHER_T = float(os.environ.get("SPEAKER_OTHER_T", "0.40"))
 MIN_SEG, MAX_WIN, SPLIT_WIN, MIN_WIN = 0.8, 6.0, 4.0, 1.5
 
-
 def load_model():
     from speechbrain.inference.speaker import EncoderClassifier
     local = os.path.exists(os.path.join(MODEL_DIR, "hyperparams.yaml"))
     return EncoderClassifier.from_hparams(source=MODEL_DIR if local else "speechbrain/spkrec-ecapa-voxceleb",
                                           savedir=MODEL_DIR, run_opts={"device": "cpu"})
-
 
 def read_wav(path):
     import soundfile as sf
@@ -47,7 +23,6 @@ def read_wav(path):
     if sr != SR:
         raise SystemExit(f"error: {path} is {sr} Hz, expected {SR} (ffmpeg -ac 1 -ar 16000)")
     return data.mean(axis=1)
-
 
 def embed_window(model, wav, start_s, end_s):
     import torch
@@ -59,10 +34,8 @@ def embed_window(model, wav, start_s, end_s):
     n = math.sqrt(float((v * v).sum()))
     return v / n if n > 0 else None
 
-
 def cosine(a, b):
     return float((a * b).sum())
-
 
 def mean_vec(vecs):
     import numpy as np
@@ -70,9 +43,7 @@ def mean_vec(vecs):
     n = float(np.sqrt((c * c).sum()))
     return c / n if n > 0 else c
 
-
 def windows_from_segments(segs, wav_dur):
-    """Transcript segments -> windows; long segments split so a mid segment change of speaker costs about 2 s."""
     wins = []
     for s in segs:
         start, end = float(s["start"]), min(float(s["end"]), wav_dur)
@@ -87,7 +58,6 @@ def windows_from_segments(segs, wav_dur):
                 e = end
             wins.append((t, e)); t = e
     return wins
-
 
 def embed_file(model, wav_path, segs=None):
     wav = read_wav(wav_path)
@@ -104,7 +74,6 @@ def embed_file(model, wav_path, segs=None):
         if emb is not None:
             out.append((a, b, emb))
     return out
-
 
 def cmd_enroll(args):
     model = load_model()
@@ -127,7 +96,6 @@ def cmd_enroll(args):
                    "centroid": [float(x) for x in mean_vec(all_embs)]}, f)
     print(f"wrote {args.out} ({len(all_embs)} windows from {len(per_wav)} clips)")
 
-
 def score_job(model, centroid, job):
     with open(job["segments"]) as f:
         j = json.load(f)
@@ -143,7 +111,6 @@ def score_job(model, centroid, job):
             "unsure_share": round(tot["unsure"] / spoken, 3), "spoken_s": round(spoken, 1),
             "thresholds": {"self": SELF_T, "other": OTHER_T}, "windows": rows}
 
-
 def cmd_score(args):
     import numpy as np
     model = load_model()
@@ -154,7 +121,7 @@ def cmd_score(args):
     for job in jobs:
         try:
             r = score_job(model, centroid, job)
-        except Exception as e:  # one bad file never stops the batch
+        except Exception as e:
             print(f"{job['id']}\tERROR\t{e}", flush=True); continue
         if args.cmd == "calibrate":
             sims = sorted(w["sim"] for w in r["windows"]) or [0]
@@ -165,7 +132,6 @@ def cmd_score(args):
         os.replace(job["out"] + ".part", job["out"])
         print(f"{job['id']}\tself {r['self_share']:.2f}\tother {r['other_share']:.2f}\tunsure {r['unsure_share']:.2f}\twindows {len(r['windows'])}", flush=True)
 
-
 def main():
     p = argparse.ArgumentParser(description="voice print: enroll, score, calibrate")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -174,7 +140,6 @@ def main():
         s = sub.add_parser(name); s.add_argument("--jobs", required=True); s.add_argument("--centroid", required=True)
     args = p.parse_args()
     cmd_enroll(args) if args.cmd == "enroll" else cmd_score(args)
-
 
 if __name__ == "__main__":
     main()

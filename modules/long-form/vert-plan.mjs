@@ -1,18 +1,4 @@
 #!/usr/bin/env node
-// vert-plan.mjs <job> --client <slug> [--count 6] [--dry-run] [--style stack|letterbox|room|push|cutout] [--render [--only a,b]]
-// The planner for vertical clips: a finished long video in, five or six vertical clips out, with no hand work.
-//   1 pick      one model call reads the long video's words and proposes clips; code keeps the ones that are 35 to
-//               60 s, start and end on a sentence, do not overlap, pass the scorecard gates, and can be found by vert.mjs
-//   2 graphics  one model call per clip writes its graphics; code checks reading time and the busy rule with vert.mjs's
-//               own maths (lib/vert-rules.mjs), that every number and name is something the speaker says, and the
-//               logos; one retry with the exact problems, then a graphic that still fails is dropped
-//   3 write     verts/<name>.json per clip and verts/manifest.json in the job folder
-//   4 render    each clip through vert.mjs (skipped by --dry-run)
-// --render skips 1 to 3 and renders what the manifest already holds (--only picks clips by name).
-// Logos: <name>.png in the brand's logo folder (brand.yaml paths.logos, else <cache>/<client>/logos). A company with no
-// logo file is named in the notes; its graphic runs without the logo.
-// Model calls: lib/claude.mjs (the model always named). Answers are kept in the job folder (vertplan/) so a bad pick
-// can be read back. Offline: LONG_FORM_VERTPLAN_REPLAY=<folder of pick.1.txt, graphics.<name>.1.txt ...>.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -35,7 +21,7 @@ const dir = jobDir(id);
 const rawDir = path.join(dir, 'vertplan');
 const outDir = path.join(dir, 'verts');
 const LOGOS = await logosDir();
-const PREFIX = 'auto-';   // a planned clip never takes a hand made clip's name
+const PREFIX = 'auto-';
 
 function claude(prompt, tag) {
   const replay = process.env.LONG_FORM_VERTPLAN_REPLAY && path.join(process.env.LONG_FORM_VERTPLAN_REPLAY, `${tag}.txt`);
@@ -45,11 +31,9 @@ function claude(prompt, tag) {
 let calls = 0;
 const parse = (raw) => JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1));
 const again = (prompt, problems, raw) => `${prompt}\n\n# Your last answer had these problems; fix them and answer with the whole JSON again\n${problems.map((e) => `- ${e}`).join('\n')}\n\nYour last answer:\n${raw}`;
-// a logo counts only when its file opens as a real, drawable PNG (an error page saved as .png never goes on screen)
 const logosOnFile = () => new Set(fs.existsSync(LOGOS) ? fs.readdirSync(LOGOS).filter((f) => f.endsWith('.png') && pngLooksLikeLogo(fs.readFileSync(path.join(LOGOS, f))).ok).map((f) => f.slice(0, -4)) : []);
 const missingLogos = new Map();
 
-/** Step 2 for one clip: the graphics, checked, one retry, then the list vert.mjs will take. Null when the clip cannot carry them. */
 async function graphicsFor(clip, { plan, lw, title, slideTexts, settings }) {
   const events = boardEvents(plan, clip.segs, slideTexts);
   const prompt = buildGraphicsPrompt({ clip, lw, events, logos: [...logosOnFile()], title, settings });
@@ -66,13 +50,11 @@ async function graphicsFor(clip, { plan, lw, title, slideTexts, settings }) {
     tries.push({ attempt, fin, problems: problems.length });
     if (!problems.length) break;
   }
-  // the better of the two answers: one that passes, then the one that lost the fewest graphics
   const good = tries.filter((t) => t.fin.ok).sort((a, b) => (a.fin.dropped.length + a.fin.notes.length) - (b.fin.dropped.length + b.fin.notes.length) || b.attempt - a.attempt)[0];
   if (!good) { note(`${clip.name}: left out, ${tries[tries.length - 1].fin.why}`); return null; }
   return { ...good.fin, attempts: tries.length };
 }
 
-/** Run up to `n` jobs at a time, in order. */
 async function pool(list, n, fn) {
   const out = new Array(list.length);
   let next = 0;
@@ -89,7 +71,6 @@ async function planIt() {
   const settings = await loadSettings();
   const title = String(proj.title || readJSON(path.join(dir, 'edit.long.json'), {}).title || '') || 'the long video';
 
-  // step 1: pick
   progress(0.02, 'Reading the long video for its best clips');
   const pickPrompt = buildPickPrompt({ lw, title, count, settings });
   let raw = await claude(pickPrompt, 'pick.1');
@@ -112,7 +93,6 @@ async function planIt() {
   if (!picks.clips.length) throw new Error(`no clip passed the checks: ${picks.errors[0] || 'unknown'}`);
   const queue = picks.clips.map((c) => ({ ...c, name: PREFIX + c.name }));
 
-  // step 2: graphics, best clips first; a clip that cannot carry its graphics gives its place to the next best
   const done = [];
   let at = 0;
   while (done.length < count && at < queue.length) {
@@ -123,11 +103,10 @@ async function planIt() {
     batch.forEach((clip, k) => { if (res[k]) done.push({ clip, g: res[k] }); });
   }
   if (!done.length) throw new Error('no clip could carry its graphics; see the notes above');
-  done.sort((a, b) => a.clip.segs[0][0] - b.clip.segs[0][0]);   // the video's order, so the styles spread along it
+  done.sort((a, b) => a.clip.segs[0][0] - b.clip.segs[0][0]);
 
-  // step 3: write
   fs.mkdirSync(outDir, { recursive: true });
-  for (const f of fs.readdirSync(outDir)) if (f.startsWith(PREFIX) && f.endsWith('.json')) fs.rmSync(path.join(outDir, f));   // last run's clips
+  for (const f of fs.readdirSync(outDir)) if (f.startsWith(PREFIX) && f.endsWith('.json')) fs.rmSync(path.join(outDir, f));
   const clips = done.map(({ clip, g }, k) => {
     writeJSON(path.join(outDir, `${clip.name}.json`), g.file);
     return {
@@ -166,7 +145,6 @@ async function renderIt(manifest) {
   const only = val('--only') ? new Set(val('--only').split(',').map((s) => s.trim()).flatMap((s) => [s, PREFIX + s])) : null;
   const clips = manifest.clips.filter((c) => !only || only.has(c.name));
   if (!clips.length) throw new Error('no clip of that name in the manifest');
-  // every logo a clip names must be a file before anything renders
   const missing = [...new Set(clips.flatMap((c) => c.logos || []))].filter((n) => !fs.existsSync(path.join(LOGOS, `${n}.png`)));
   if (missing.length) throw new Error(`no logo file for ${missing.join(', ')} in ${LOGOS}; plan the clips again`);
   const made = [], failed = [];

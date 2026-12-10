@@ -1,22 +1,4 @@
 #!/usr/bin/env node
-/**
- * youtube-studio.mjs: OPTIONAL. Set an approved video Public by clicking in YouTube Studio itself.
- *
- * Why a browser: a Google Cloud project that has not passed YouTube's audit gets every API upload locked
- * Private, and the API cannot make it Public (youtube.mjs make-public then fails). Until the audit, this
- * presses Visibility, Public, Done, Save in Studio, in its own saved browser profile, then asks the API whether
- * the video really is public. It only ever changes visibility; it never deletes or edits anything else.
- * It launches real Google Chrome through Playwright (Google refuses sign in from the bundled test browser).
- *
- *   youtube-studio.mjs login --client <slug>                 open a window; sign into the channel once
- *   youtube-studio.mjs status --client <slug> [live]         signed in? stopped?
- *   youtube-studio.mjs publish <videoId> --client <slug> --gate <dir> --id <id> [--dry-run] [--headed]
- *
- * --dry-run walks every step with screenshots and presses Undo instead of Save.
- * A Google sign in page stops the run and notifies the owner once; later runs skip the browser until `login`.
- * Profile: YOUTUBE_STUDIO_PROFILE_DIR, default <cache>/<slug>/youtube-studio-profile. Screenshots beside it in shots/.
- * Exit codes: 0 ok, 1 error, 2 no login yet, 4 stopped (signed out).
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';

@@ -1,15 +1,4 @@
 #!/usr/bin/env node
-/**
- * transcribe-words.mjs <audio> [--prompt "<context>"] [--language en]
- * Word level transcript through a Whisper API. Prints JSON [{word,start,end}].
- *
- * Reads OPENAI_API_KEY (and optionally GROQ_API_KEY as a fallback) from the publicist env
- * file. Used for the clip captions: transcribing the exact clip audio guarantees sync.
- * --prompt biases the vocabulary (domain terms it would otherwise mishear); only the last
- * ~224 tokens of the prompt are used. The API refuses files over 25 MB, so a bigger file is
- * squeezed first (16 kHz mono speech, about 100 minutes fits) instead of failing. The times it
- * returns are unchanged: the squeeze keeps the length exactly.
- */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -28,13 +17,10 @@ if (!audio || !fs.existsSync(audio)) { console.error(USAGE); process.exit(1); }
 const keys = { OPENAI_API_KEY: getKey('OPENAI_API_KEY'), GROQ_API_KEY: getKey('GROQ_API_KEY') };
 if (!keys.OPENAI_API_KEY && !keys.GROQ_API_KEY) { console.error(`no OPENAI_API_KEY or GROQ_API_KEY in ${ENV_PATH}`); process.exit(1); }
 
-// Both Whisper services refuse a file over 25 MB. Anything bigger is re encoded as small speech audio
-// (16 kHz mono, 32 kb/s: about 100 minutes in 25 MB) and that copy is sent instead.
 const CAP = 25 * 1024 * 1024 - 64 * 1024;
 let sendPath = audio, tmpDir = null;
 if (fs.statSync(audio).size > CAP) {
   tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cw-words-'));
-  // mp3 first; a build of ffmpeg without the mp3 encoder falls back to AAC in an m4a, which Whisper also reads
   let r = null;
   for (const [name, codec] of [['speech.mp3', 'libmp3lame'], ['speech.m4a', 'aac']]) {
     sendPath = path.join(tmpDir, name);
@@ -64,11 +50,6 @@ async function transcribe(url, key, model) {
   return attachSymbols(raw, d.text || '');
 }
 
-// Whisper's word list strips punctuation and splits numbers ("50% of it" -> "50","of","it";
-// "$1.1 billion" -> "1","1","billion"), which leaves captions without percent signs or
-// decimals. Re attach them from the punctuated `text` by aligning its space separated tokens
-// to the word list (a token may span up to four words). Sentence punctuation is dropped,
-// symbols and inner number punctuation are kept.
 function attachSymbols(words, text) {
   const norm = s => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
   const display = t => t.replace(/^["'“”‘’(\[]+|["'“”‘’)\].,;:!?]+$/g, '');
@@ -83,13 +64,9 @@ function attachSymbols(words, text) {
     else if (j < words.length) { out.push(words[j]); j++; }
   }
   while (j < words.length) out.push(words[j++]);
-  // sanity: if the alignment collapsed (far fewer words than whisper gave), keep the raw list
   return out.length >= words.length * 0.6 ? out : words;
 }
 
-// OpenAI whisper-1 is first: its word level timestamps are reliable, which is what karaoke
-// captions need. Groq's whisper-large-v3 reads text better but its word timing degrades on
-// longer audio (multi word blobs, dropped tails), so it is the fallback only.
 const blobby = ws => ws.some(w => String(w.word).trim().split(/\s+/).length > 3);
 let words = null;
 if (keys.OPENAI_API_KEY) {

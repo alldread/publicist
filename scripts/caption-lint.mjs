@@ -1,40 +1,18 @@
 #!/usr/bin/env node
-/**
- * caption-lint.mjs: the caption rules as a check (rules/captions.md, rules/posting.md section 6).
- *
- *   caption-lint.mjs <file.json> [--client <slug>]   a batch: [{ id, captionShape, caption, hashtags?, captions? }]
- *                                                    or { creatives | posts | concepts | pieces | items: [...] }
- *   caption-lint.mjs --text "..." [--shape line] [--channel instagram] [--client <slug>]
- *
- * A post may carry one caption per channel: captions: { ig, fb, tiktok, yt } (or the long names
- * instagram, facebook, tiktok, youtube). Each is checked on its own channel: the shape band only on
- * Instagram, no link on Instagram, and no "Comment KEYWORD" line on Facebook (Facebook gets the real
- * link instead). `hashtags: [...]` is checked as the caption's hashtag line.
- * With --client, the brand's design.punctuation.hyphen_between_letters: false also refuses a hyphen
- * between letters ("well-known"), and voice.banned_phrases are refused.
- *
- * Exits 1 when a caption breaks a rule; every line says which post, which rule and what to do.
- * With --client the project's own voice.banned_phrases are checked too. gate.mjs check runs this
- * on every second gate, so a caption that breaks a rule never reaches the reviewer.
- */
 import fs from 'node:fs';
 
-export const BANDS = {          // [fewest words, most words] per shape, from the shape menu in rules/captions.md
+export const BANDS = {
   line: [1, 15], tease: [1, 10], question: [1, 25], word: [1, 6], list: [3, 26], blurb: [8, 60], pull: [5, 60], explain: [45, 100], story: [20, 120],
 };
 const DASH = /[‒–—―⸺⸻﹘﹣－−]/;
 const URL = /\bhttps?:\/\/\S+|\bwww\.\S+|\b[\w-]+\.(com|co|io|net|org|ai)\b(\/\S*)?/i;
 const LETTER_HYPHEN = /[A-Za-z]-[A-Za-z]/;
-/** Short and long channel names mean the same channel. */
 export const CHANNEL = { ig: 'instagram', instagram: 'instagram', fb: 'facebook', facebook: 'facebook', tiktok: 'tiktok', tt: 'tiktok', yt: 'youtube', youtube: 'youtube', threads: 'threads', linkedin: 'linkedin', x: 'x', twitter: 'x' };
 const tagsOf = t => String(t).match(/#[\w]+/g) || [];
-/** The caption without its hashtag line. */
 export const bodyOf = text => String(text).split('\n').filter(l => !/^\s*(#\w+\s*)+$/.test(l)).join('\n').trim();
-// the keyword sentence ("Comment PRICING and I will send...") is added by rule, so it does not count against the band
 const KEYWORD_LINE = /[^.!?\n]*\b[Cc]omment\s+["“]?[A-Z0-9]{3,}["”]?\b[^.!?\n]*[.!?]?/g;
 export const wordCount = t => (bodyOf(t).replace(KEYWORD_LINE, ' ').replace(URL, ' ').match(/[A-Za-z0-9$%’']+/g) || []).length;
 
-/** One caption on one channel -> a list of problems (empty when clean). */
 export function lintCaption(text, { shape = null, channel = 'instagram', banned = [], letterHyphen = true } = {}) {
   channel = CHANNEL[channel] || channel;
   const out = []; const t = String(text ?? '');
@@ -56,7 +34,6 @@ export function lintCaption(text, { shape = null, channel = 'instagram', banned 
   return out;
 }
 
-/** A whole batch -> [{ id, problem }], including the mix rules across the batch. */
 export function lintBatch(posts, { banned = [], letterHyphen = true } = {}) {
   const out = [];
   for (const p of posts) {
@@ -82,7 +59,6 @@ export function lintBatch(posts, { banned = [], letterHyphen = true } = {}) {
   return out;
 }
 
-/** The brand's caption settings: { banned, letterHyphen }. Plain defaults when no client is named or it cannot be read. */
 export async function captionRulesFor(slug) {
   if (!slug) return { banned: [], letterHyphen: true };
   try {
@@ -92,7 +68,6 @@ export async function captionRulesFor(slug) {
   } catch { return { banned: [], letterHyphen: true }; }
 }
 
-/** The project's banned phrases, or [] when no client is named or the project cannot be read. */
 export async function bannedFor(slug) {
   if (!slug) return [];
   try { const { loadProject, projectGet } = await import('../lib/env.mjs'); return (projectGet(await loadProject(slug), 'voice.banned_phrases', []) || []).map(String); } catch { return []; }

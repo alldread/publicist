@@ -1,38 +1,4 @@
 #!/usr/bin/env node
-/**
- * format-lab.mjs: the format test. Use TikTok (or another channel the brand names) as the testing ground for new
- * looks: bigger captions, a hook that stays, punch in cuts, a graphic behind the speaker. Each format is scored
- * against the SAME clips in other formats, on the retention numbers (held at 3 seconds, how far through, saves),
- * never raw views. Method: modules/loops/rules/formats.md.
- *
- * Two modes (format-lab/formats.json, or the brand's own copy named by loops.formats.config):
- *   arms   every enabled format at once. One post is one clip in one format; a clip never posts twice inside 48
- *          hours; formats get equal turns; a format is ranked once it has enough measured posts. Only a standout
- *          (clearly ahead of the average AND of the second) is worth switching the house look for.
- *   tests  one A/B question at a time. A PAIR is one moment rendered both ways, posted at least 48 hours apart with
- *          the same caption, order alternated. A test is decided when one side wins 9 of 12 judged pairs.
- *
- * Always checked by a human, twice:
- *   1. a format only runs once it is switched on (`enable <format|test>`) after its samples were looked at;
- *   2. every variant FILE goes through the review page: `gate` (and every tick) puts the variants made since the
- *      last review into a review gate (kind "recut"). A post is booked only when modules/publish/approval.mjs says
- *      that exact file was approved there. The "house" format posts the clip approved at Gate 2, checked the same way.
- *
- *   format-lab.mjs status   --client <slug>                    formats or tests, posts, the ranking so far
- *   format-lab.mjs plan     --client <slug> [--days 3]         what the next tick would book (writes nothing)
- *   format-lab.mjs tick     --client <slug> [--dry-run]        judge, make variants, open a review, book approved posts
- *   format-lab.mjs register <file.json> --client <slug>        add approved clips (rows like the trial ladder's)
- *   format-lab.mjs enable   <format|test|group> --client <slug>   switch a format on (after looking at samples)
- *   format-lab.mjs made     <post id> <mp4> --client <slug>    hand in a variant someone built
- *   format-lab.mjs gate     --client <slug>                    put the made variants into a review gate now
- *   format-lab.mjs record   <post id> --views N --hold3 0.62 --watched 0.41 --saves N --client <slug>
- *   format-lab.mjs judge    --client <slug>                    judge only
- *
- * Clips: the ones registered here plus every clip on the trial ladder (both come from a stamped Gate 2).
- * Numbers: modules/loops/clip-lab.mjs when it exports `postNumbers(slug)` ({ <post slug>: { views, ageH, hold3,
- * pctWatched, saveRate, saves } }), else <cache>/<slug>/state/tiktok-numbers.json in that shape, else `record`.
- * State: lib/store.mjs jsonStore('format-lab'). Tests: modules/loops/tests/format-lab.test.mjs
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -51,7 +17,6 @@ export const DEFAULTS = {
 const D = 86400000;
 const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 
-/** The brand's format test settings with their defaults. */
 export function labConfig(project) {
   const f = projectGet(project, 'loops.formats', {}) || {};
   const tz = defaultZone(project);
@@ -64,9 +29,6 @@ export function labConfig(project) {
   };
 }
 
-// ---- pure core (tested) -------------------------------------------------------------------------------------
-
-/** Deep merge a format's patch onto an edit plan. Arrays and plain values replace; objects merge. */
 export function applyPatch(plan, patch) {
   if (patch === null || typeof patch !== 'object' || Array.isArray(patch)) return patch;
   const out = { ...(plan && typeof plan === 'object' && !Array.isArray(plan) ? plan : {}) };
@@ -74,18 +36,12 @@ export function applyPatch(plan, patch) {
   return out;
 }
 
-/** Clips a test can still use: approved (a review gate and a file), a caption, not yet in this test. Newest first. */
 export function eligibleRoots(roots, pairs, testId) {
   const used = new Set(pairs.filter(p => p.test === testId).map(p => p.root));
   return roots.filter(r => r.gateDir && r.file && r.caption && !used.has(r.id))
     .sort((a, b) => String(b.mainAt || '').localeCompare(String(a.mainAt || '')) || a.id.localeCompare(b.id));
 }
 
-/**
- * Book slots. `want`: [{ key, pairId, notBefore? }] in priority order; `taken`: instants already booked.
- * The slot grid is the brand's times on its posting days, at least leadMin ahead; the halves of a pair (or two posts
- * of one clip) are at least gapH apart.
- */
 export function bookSlots({ now = Date.now(), want, taken = [], lastByPair = {}, days = DEFAULTS.lookahead, tz, times = DEFAULTS.times, weekdays = [1, 2, 3, 4, 5, 6], leadMin = DEFAULTS.leadMin, gapH = DEFAULTS.pairGapH }) {
   const C = makeClock(tz);
   const busy = new Set(taken.map(t => Math.round(t / 60000)));
@@ -107,15 +63,8 @@ export function bookSlots({ now = Date.now(), want, taken = [], lastByPair = {},
   return out;
 }
 
-/** Which half of pair number n posts first: alternate so neither format always gets the earlier day. */
 export const orderFor = n => (n % 2 === 0 ? 'ab' : 'ba');
 
-/**
- * Compare two posts on the retention numbers (rules/formats.md): thin data is never judged; a gap counts only when it
- * is at least 2 points and bigger than what the view counts could wobble; saves count only with 8 saves between them;
- * "ahead" means winning at least two of held at 3 seconds, watched, saves per view, and losing fewer.
- * a, b: { views, ageH, hold3, pctWatched, saveRate, saves }. Returns { verdict: 'too early'|'a ahead'|'b ahead'|'mixed', rows }.
- */
 export function compareCuts(a, b, { minViews = DEFAULTS.minViews, minAgeH = DEFAULTS.minAgeH } = {}) {
   const thin = x => !x || !(Number(x.views) >= minViews) || !(Number(x.ageH) >= minAgeH);
   if (thin(a) || thin(b)) return { verdict: 'too early', rows: [] };
@@ -134,13 +83,11 @@ export function compareCuts(a, b, { minViews = DEFAULTS.minViews, minAgeH = DEFA
   return { verdict, rows };
 }
 
-/** A comparison -> 'a' | 'b' | 'tie' | 'early'. */
 export function pairResult(cmp) {
   if (!cmp || cmp.verdict === 'too early') return 'early';
   return cmp.verdict === 'a ahead' ? 'a' : cmp.verdict === 'b ahead' ? 'b' : 'tie';
 }
 
-/** The state of an A/B test from its judged pairs. */
 export function decide(results, { pairsNeeded = DEFAULTS.pairsNeeded, winsNeeded = DEFAULTS.winsNeeded } = {}) {
   const judged = results.filter(r => r === 'a' || r === 'b' || r === 'tie').slice(0, pairsNeeded);
   const a = judged.filter(r => r === 'a').length, b = judged.filter(r => r === 'b').length, tie = judged.length - a - b;
@@ -152,11 +99,6 @@ export function decide(results, { pairsNeeded = DEFAULTS.pairsNeeded, winsNeeded
   return { state, a, b, tie, judged: judged.length, left: state === 'running' ? left : 0 };
 }
 
-/**
- * The next (clip, format) posts to make in arms mode. roots: [{ id, look }], arms: [{ id, looks? }], posts: [{ root, arm }].
- * Fewest posted format first, then the clip used least; never a (clip, format) twice; a format with `looks` only
- * goes on clips of those looks.
- */
 export function pickNext({ roots, arms, posts, want }) {
   const done = new Set(posts.map(p => `${p.root}|${p.arm}`));
   const armCount = Object.fromEntries(arms.map(a => [a.id, posts.filter(p => p.arm === a.id).length]));
@@ -175,11 +117,6 @@ export function pickNext({ roots, arms, posts, want }) {
   return out;
 }
 
-/**
- * Rank the formats. rows: [{ root, arm, hold3, pctWatched, saveRate }] for posts with enough views. Each number is
- * compared with the average of the SAME clip across its formats, so a strong clip lifts nothing.
- * Returns [{ arm, n, lift, hold3, pctWatched, saveRate, ranked }] best first.
- */
 export function rankArms(rows, { minPosts = DEFAULTS.armMinPosts } = {}) {
   const KEYS = ['hold3', 'pctWatched', 'saveRate'];
   const byRoot = {}; for (const r of rows) (byRoot[r.root] ||= []).push(r);
@@ -201,14 +138,12 @@ export function rankArms(rows, { minPosts = DEFAULTS.armMinPosts } = {}) {
   }).filter(x => x.lift !== null).map(x => ({ ...x, ranked: x.n >= minPosts })).sort((a, b) => Number(b.ranked) - Number(a.ranked) || b.lift - a.lift);
 }
 
-/** Is the top format a standout? Only a clear winner is worth making the default; a narrow lead decides nothing. */
 export function standout(ranked, { lift = DEFAULTS.standoutLift, gap = DEFAULTS.standoutGap } = {}) {
   const r = (ranked || []).filter(x => x.ranked);
   if (r.length < 2) return false;
   return r[0].lift >= lift && r[0].lift - r[1].lift >= gap;
 }
 
-/** The first free Instagram trial slot for a format at or after fromMs (formats marked igTrial). */
 export function trialSlot({ fromMs, now = Date.now(), taken = [], days = 6, tz, times = DEFAULTS.trialTimes, weekdays = [1, 2, 3, 4, 5, 6], leadMin = DEFAULTS.leadMin }) {
   const C = makeClock(tz);
   const busy = new Set(taken.map(t => Math.round(t / 60000)));
@@ -222,7 +157,6 @@ export function trialSlot({ fromMs, now = Date.now(), taken = [], days = 6, tz, 
 
 export const postSlug = (root, fmt) => `${root}-f${String(fmt).replace(/[^a-z0-9]/gi, '').slice(0, 14)}`;
 
-/** Where a variant stands before it may post: 'post' | 'make' | 'review' | 'waiting'. Pure; the tick acts on it. */
 export function variantStage(p, fmt) {
   if (p.failed) return 'failed';
   if (fmt.asShipped) return 'post';
@@ -231,13 +165,10 @@ export function variantStage(p, fmt) {
   return 'post';
 }
 
-// ---- disk and booking -----------------------------------------------------------------------------------------
-
 const readJson = (p, d = null) => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return d; } };
 const run = (cmd, a, o = {}) => { const r = spawnSync(cmd, a, { encoding: 'utf8', maxBuffer: 1 << 26, ...o }); return { code: r.status, out: (r.stdout || '').trim(), err: (r.stderr || '').trim() }; };
 const isUrl = s => /^https?:\/\//i.test(String(s || ''));
 
-/** Every approved clip a format can use: registered here, plus the trial ladder's. */
 function rootsOf(slug, state) {
   const out = new Map();
   for (const c of Object.values(loadTrialState(slug).clips || {})) if (c.gateDir) out.set(c.id, { id: c.id, gateDir: c.gateDir, file: c.file, caption: c.tiktokCaption || c.caption, mainAt: c.mainAt, look: c.look || 'default', planFile: c.planFile || null, duration: c.duration || null });
@@ -245,7 +176,6 @@ function rootsOf(slug, state) {
   return [...out.values()];
 }
 
-/** Numbers per post slug: the clip lab when it offers them, else the numbers file, then anything recorded by hand. */
 async function numbers(slug, state) {
   let got = {};
   try { const lab = await import('./clip-lab.mjs'); if (typeof lab.postNumbers === 'function') got = (await lab.postNumbers(slug)) || {}; } catch {}
@@ -253,7 +183,6 @@ async function numbers(slug, state) {
   return { ...file, ...got, ...(state.recorded || {}) };
 }
 
-/** Make one variant file. Returns the mp4 path or throws; throws { needsMaker } when nobody can make it here. */
 function makeVariant(cfg, root, fmt, slug, outDir) {
   const mp4 = path.join(outDir, `${slug}.mp4`);
   if (fs.existsSync(mp4)) return mp4;
@@ -270,7 +199,6 @@ function makeVariant(cfg, root, fmt, slug, outDir) {
   return mp4;
 }
 
-/** Put every made variant that has not been reviewed into one new review gate. Returns its folder or null. */
 function openReview(project, cfg, state, items, log, dry) {
   const todo = items.filter(x => x.p.mp4 && !x.p.review && !x.p.failed && !x.fmt.asShipped);
   if (!todo.length) return null;
@@ -292,7 +220,6 @@ function openReview(project, cfg, state, items, log, dry) {
   return dir;
 }
 
-/** Book one approved post on the format channel (and an Instagram trial when the format says so). */
 function book(project, cfg, p, fmt, root, slot, dry, state) {
   const appr = fmt.asShipped ? { gateDir: root.gateDir, id: root.id } : p.review;
   const file = fmt.asShipped ? root.file : p.mp4;
@@ -316,14 +243,12 @@ function book(project, cfg, p, fmt, root, slot, dry, state) {
   return out;
 }
 
-// ---- command line ---------------------------------------------------------------------------------------------
-
 export async function main(argv = process.argv.slice(2)) {
   if (wantsHelp(argv) || !argv.length) { console.log(USAGE); return; }
   const VALUE = new Set(['--client', '--views', '--hold3', '--watched', '--saves', '--age-h', '--days']);
   const pos = argv.filter((a, i) => !a.startsWith('--') && !(i > 0 && VALUE.has(argv[i - 1])));
   const flag = n => { const i = argv.indexOf(`--${n}`); return i >= 0 ? argv[i + 1] : null; };
-  const cmd = pos[0]; const DRY = argv.includes('--dry-run') || cmd === 'plan';   // plan is a dry run that says so
+  const cmd = pos[0]; const DRY = argv.includes('--dry-run') || cmd === 'plan';
   if (!['status', 'plan', 'tick', 'register', 'enable', 'made', 'gate', 'record', 'judge'].includes(cmd)) { console.error(USAGE); process.exitCode = 1; return; }
   const project = await loadProject();
   const cfg = labConfig(project);
@@ -362,7 +287,6 @@ export async function main(argv = process.argv.slice(2)) {
   const rootById = new Map(roots.map(r => [r.id, r]));
   const nums = await numbers(project.slug, state);
 
-  // judge: arms rank every format against the same clips; tests judge each pair
   const rows = state.posts.filter(p => p.postedAt && nums[p.slug] && Number(nums[p.slug].views) >= DEFAULTS.minViews).map(p => ({ root: p.root, arm: p.arm, ...nums[p.slug] }));
   const ranking = rankArms(rows, { minPosts: cfg.armMinPosts });
   for (const pr of state.pairs) {
@@ -397,7 +321,6 @@ export async function main(argv = process.argv.slice(2)) {
   if (!cfg.enabled) { log(`off for ${project.slug}: nothing made or booked (set modules.formats: true in brand.yaml)`); return; }
   if (!projectGet(project, `channels.${cfg.channel}`)) { log(`the brand has no "${cfg.channel}" channel; set loops.formats.channel to one of its channels`); return; }
 
-  // open new posts for the look ahead window
   const slotsWanted = cfg.times.length * cfg.lookahead;
   if (config.mode === 'tests') {
     const test = config.tests.find(t => isOn(t) && !state.decided.some(d => d.test === t.id));
@@ -417,7 +340,6 @@ export async function main(argv = process.argv.slice(2)) {
     for (const n of pickNext({ roots: roots.map(r => ({ id: r.id, look: r.look || 'default' })), arms: on, posts: state.posts, want: Math.max(0, slotsWanted - open) })) state.posts.push({ ...n, slug: postSlug(n.root, n.arm), openedAt: new Date().toISOString() });
   }
 
-  // every variant that is not booked yet: make it, send it to review, or book it
   const halves = config.mode === 'tests'
     ? state.pairs.filter(p => !['a', 'b', 'tie'].includes(p.result)).flatMap(pr => { const [f, s] = pr.order === 'ab' ? ['a', 'b'] : ['b', 'a']; return [pr[f], ...(pr[f].postedAt ? [pr[s]] : [])].map(h => ({ p: h, pair: pr.id })); })
     : state.posts.map(p => ({ p, pair: p.root }));
@@ -432,7 +354,6 @@ export async function main(argv = process.argv.slice(2)) {
   openReview(project, cfg, state, work, log, DRY);
   if (cmd === 'gate') { save(); log(`${work.filter(x => x.p.review && !x.p.postedAt).length} variant(s) at review`); return; }
 
-  // book the posts whose file passed review: the channel's own queue counts as taken, so nothing shares a slot
   const { requireApproval, verifyStamp } = await import('../publish/approval.mjs');
   const ready = [];
   for (const x of work) {
@@ -441,7 +362,7 @@ export async function main(argv = process.argv.slice(2)) {
     if (!DRY) {
       if (!x.fmt.asShipped) {
         const v = verifyStamp(appr.gateDir);
-        if (!v.sel) { continue; }                                              // not reviewed yet: it waits, quietly
+        if (!v.sel) { continue; }
         const sel = v.sel; if ((sel.rejected || []).includes(appr.id)) { x.p.failed = 'rejected at review'; continue; }
         if ((sel.fixes || []).some(f => f.id === appr.id)) { x.p.failed = 'sent back for a fix at review'; continue; }
       }

@@ -1,33 +1,4 @@
 #!/usr/bin/env node
-/**
- * catalog-coaching.mjs: build a searchable catalog of a client's recorded calls on
- * Vimeo (coaching calls, workshops, Q&As), so /publicist can find clips that match
- * a week's themes across the whole backlog. Sibling of catalog-episodes.mjs
- * (Riverside); same model: one writer, one tag JSON per call.
- *
- * Always run with --client <slug>. The catalog note is written to the project's
- * paths.coaching_catalog, the tag files to <paths.tags>/coaching/, transcripts to
- * the client's cache folder.
- *
- * Coaching specifics:
- *   - Source = Vimeo. Downloads are enabled on every call, so all are clippable
- *     (no deep-archive issue). clip_status comes straight from privacy.download.
- *   - Auto-caption VTT has NO speaker labels and calls can name members, so the
- *     tagging step identifies the host's teaching by content and leaves member
- *     names out. Treat the catalog as private when the calls are (sources.coaching.private).
- *   - Calls with no Vimeo transcript: `whisper-backfill` makes one (chunked
- *     OpenAI whisper-1) so those calls become searchable.
- *
- * Commands:
- *   build [--dry-run] [--no-download] [--limit N]
- *   ready [--limit N] [--json]        # transcript present, not yet tagged
- *   whisper-backfill [--limit N]      # transcribe calls that have no Vimeo VTT
- *   stats
- *
- * Tag JSON (<paths.tags>/coaching/<id>.json), written by the tagging step:
- *   { "topic", "keywords":[], "pillars":[],
- *     "moments":[ {"start":"mm:ss","end":"mm:ss","title","why","pillar"} ] }
- */
 import { cacheDir, getKey, tool, loadProject, projectGet, wantsHelp } from '../lib/env.mjs';
 import { execFileSync } from 'node:child_process';
 import { spawnSync } from 'node:child_process';
@@ -48,8 +19,6 @@ const HOST = projectGet(PROJECT, 'sources.coaching.host', projectGet(PROJECT, 'n
 const PRIVATE = projectGet(PROJECT, 'sources.coaching.private', true) !== false;
 const FFMPEG = tool('ffmpeg');
 
-// The note and the tag files live in the PROJECT folder (the durable record);
-// transcripts and the manifest are cache and can always be rebuilt.
 const NOTE_PATH = PROJECT.path('coaching_catalog', 'catalogs/coaching.md');
 const CAT_DIR = path.join(cacheDir(PROJECT.slug), 'coaching');
 const TX_DIR = path.join(CAT_DIR, 'transcripts');
@@ -71,7 +40,6 @@ function flag(name, def) {
 function ensureDir(p) { fs.mkdirSync(p, { recursive: true }); }
 function idOf(v) { return (v.uri || '').split('/').pop(); }
 
-// parse a YYYY-MM-DD from the title (bracketed or trailing MM.DD.YYYY), else created_time
 function parseDate(title, createdTime) {
   const m = (title || '').match(/(\d{1,2})[.\/](\d{1,2})[.\/](\d{4})/);
   if (m) {
@@ -102,17 +70,14 @@ function classify(records) {
   }).sort((a, b) => b.date.localeCompare(a.date));
 }
 
-// Make titles that name an individual member generic (private one to one sessions).
-// Group calls are named after the program and are safe. A title is treated as private when
-// it reads "<Host name> : <Someone> ..." or "<First Last> consultation" for anyone but the host.
 const HOST_WORDS = String(HOST).toLowerCase().split(/\s+/).filter(w => w.length > 2);
 const isHost = s => HOST_WORDS.some(w => String(s).toLowerCase().includes(w));
 function sanitizeTitle(title) {
   const t = title || '';
   if (!PRIVATE) return t;
-  const lead = t.match(/^([^:]{3,40})\s:\s/);                                          // "<Host> : <Name> Consultation"
+  const lead = t.match(/^([^:]{3,40})\s:\s/);
   if (lead && isHost(lead[1])) return 'Private one to one session';
-  const m = t.match(/^([A-Z][a-z]+(?:\s+[A-Z][a-z]+)+)\s+(consultation|session|1:1|one on one)/i);   // "<Name> Consultation"
+  const m = t.match(/^([A-Z][a-z]+(?:\s+[A-Z][a-z]+)+)\s+(consultation|session|1:1|one on one)/i);
   if (m && !isHost(m[1])) return 'Private one to one session';
   return t;
 }
@@ -122,7 +87,6 @@ function readTag(id) {
   if (!fs.existsSync(p)) return null;
   try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return null; }
 }
-// a transcript exists if Vimeo had one (downloaded to .vtt) or whisper wrote one
 function transcriptPath(id) {
   for (const ext of ['vtt', 'txt']) {
     const p = path.join(TX_DIR, `${id}.${ext}`);
@@ -233,7 +197,6 @@ async function cmdBuild() {
     for (const e of work) { if (await downloadVtt(e.video_id)) got++; }
   }
 
-  // attach transcript presence (vimeo OR whisper) + tags
   let withTranscript = 0, fromWhisper = 0;
   for (const e of episodes) {
     const tp = transcriptPath(e.video_id);
@@ -262,7 +225,6 @@ async function cmdBuild() {
   };
   await fsp.writeFile(MANIFEST, JSON.stringify(manifest, null, 2));
 
-  // Guard: never let a build with an empty tag folder erase the catalog's tags.
   const untagged = episodes.filter(e => e.has_transcript && !e.tag).length;
   if (withTranscript - untagged === 0 && withTranscript > 0 && fs.existsSync(NOTE_PATH) && !flag('allow-empty')) {
     console.error(`REFUSING to overwrite ${NOTE_PATH}: 0/${withTranscript} calls tagged (tag store empty at ${TAGS_DIR}). This would erase all tags — restore the tag store or pass --allow-empty.`);
@@ -295,7 +257,6 @@ function cmdStats() {
   console.log(`total: ${eps.length} | native transcript: ${fromVimeo} | need whisper: ${eps.length - fromVimeo} | clippable: ${eps.filter(e => e.clip_status === 'live').length}`);
 }
 
-// ---- whisper backfill (chunked OpenAI whisper-1) ----
 function openaiKey() { return getKey('OPENAI_API_KEY'); }
 function ffmpegOk() { return spawnSync(FFMPEG, ['-version'], { encoding: 'utf8' }).status === 0; }
 
@@ -324,7 +285,6 @@ async function cmdWhisperBackfill() {
   if (!fs.existsSync(MANIFEST)) { console.error('run `build` first'); process.exit(1); }
   const manifest = JSON.parse(fs.readFileSync(MANIFEST, 'utf8'));
   let targets = manifest.episodes.filter(e => !e.has_transcript);
-  // --shard=i/n splits the work across parallel workers with no collisions
   const shard = flag('shard');
   if (shard && /^\d+\/\d+$/.test(shard)) {
     const [i, n] = shard.split('/').map(Number);
@@ -340,16 +300,13 @@ async function cmdWhisperBackfill() {
     const outVtt = path.join(TX_DIR, `${id}.vtt`);
     if (fs.existsSync(outVtt) && fs.statSync(outVtt).size > 0) { console.log(`${id} already has transcript`); continue; }
     try {
-      // 1. download smallest progressive file
       process.stderr.write(`[${id}] downloading audio source…\n`);
       const mp4 = path.join(AUDIO_DIR, `${id}.mp4`);
       if (!fs.existsSync(mp4)) execFileSync(process.execPath, [VIMEO, 'download', id, '--client', PROJECT.slug, '--quality', 'smallest', '--out', mp4], { stdio: 'ignore' });
-      // 2. segment audio into ~10-min mono mp3 chunks (<25MB each, Whisper limit)
       const chunkDir = path.join(AUDIO_DIR, id); ensureDir(chunkDir);
       spawnSync(FFMPEG, ['-y', '-i', mp4, '-vn', '-ac', '1', '-ar', '16000', '-b:a', '64k',
         '-f', 'segment', '-segment_time', '600', path.join(chunkDir, 'chunk_%03d.mp3')], { stdio: 'ignore' });
       const chunks = fs.readdirSync(chunkDir).filter(f => f.endsWith('.mp3')).sort();
-      // 3. whisper each chunk, offset-stitch into one VTT
       let cues = [], n = 1;
       for (let i = 0; i < chunks.length; i++) {
         process.stderr.write(`[${id}] whisper chunk ${i + 1}/${chunks.length}\n`);
@@ -361,7 +318,6 @@ async function cmdWhisperBackfill() {
       }
       await fsp.writeFile(outVtt, 'WEBVTT\n\n' + cues.join('\n'));
       console.log(`${id} -> ${outVtt} (${chunks.length} chunks)`);
-      // cleanup heavy audio
       fs.rmSync(mp4, { force: true }); fs.rmSync(chunkDir, { recursive: true, force: true });
     } catch (err) {
       console.error(`[${id}] FAILED: ${err.message}`);

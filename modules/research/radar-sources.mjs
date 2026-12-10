@@ -1,32 +1,33 @@
 #!/usr/bin/env node
-/**
- * radar-sources.mjs: where the trend radar gets real short video data. Every command is best
- * effort: on any failure it prints a JSON object with an "error" field and exits 0, so a sweep
- * degrades to the next source instead of dying.
- *
- * FREE (a headless browser through Playwright, no account):
- *   radar-sources.mjs teaser [--region US] [--period 7]
- *       the public TikTok Creative Center teaser: the top few hashtags and trending video creators.
- *       Logged out it shows about 3 hashtag rows; 3 is the normal yield, not a fault.
- *   radar-sources.mjs render <tiktok music or tag page url> [--scrolls 8]
- *       renders the page and captures the video list it loads: id, creator, plays, caption, date
- *       and the sound on every video. TikTok slows down after a few quick renders; wait a minute.
- *   radar-sources.mjs groups <render.json> [--since YYYY-MM-DD]
- *       groups a render by sound: a sound used by 2 or more different creators is a trend signal.
- *
- * PAID (Apify, optional; needs APIFY_TOKEN; pay per use, usually a few cents a call):
- *   radar-sources.mjs apify hashtag <tag> [--limit 30]      a hashtag's top videos, grouped by sound
- *   radar-sources.mjs apify sound <tiktok music url> [--limit 12]   top videos for one sound
- *   radar-sources.mjs apify trends <hashtag|sound|creator|video> [--limit 20] [--period 7]   chart rows
- *   Add --dry-run to print the call it would make and spend nothing. Runs are started and polled
- *   (never the sync endpoint, which times out while the run keeps billing), and each run carries a
- *   server side timeout so a stuck run cannot keep spending.
- */
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { getKey, wantsHelp } from '../../lib/env.mjs';
 import { arg, has, positionals } from './lib/state.mjs';
+
+const HELP = `
+radar-sources.mjs: where the trend radar gets real short video data. Every command is best
+effort: on any failure it prints a JSON object with an "error" field and exits 0, so a sweep
+degrades to the next source instead of dying.
+
+FREE (a headless browser through Playwright, no account):
+  radar-sources.mjs teaser [--region US] [--period 7]
+      the public TikTok Creative Center teaser: the top few hashtags and trending video creators.
+      Logged out it shows about 3 hashtag rows; 3 is the normal yield, not a fault.
+  radar-sources.mjs render <tiktok music or tag page url> [--scrolls 8]
+      renders the page and captures the video list it loads: id, creator, plays, caption, date
+      and the sound on every video. TikTok slows down after a few quick renders; wait a minute.
+  radar-sources.mjs groups <render.json> [--since YYYY-MM-DD]
+      groups a render by sound: a sound used by 2 or more different creators is a trend signal.
+
+PAID (Apify, optional; needs APIFY_TOKEN; pay per use, usually a few cents a call):
+  radar-sources.mjs apify hashtag <tag> [--limit 30]      a hashtag's top videos, grouped by sound
+  radar-sources.mjs apify sound <tiktok music url> [--limit 12]   top videos for one sound
+  radar-sources.mjs apify trends <hashtag|sound|creator|video> [--limit 20] [--period 7]   chart rows
+  Add --dry-run to print the call it would make and spend nothing. Runs are started and polled
+  (never the sync endpoint, which times out while the run keeps billing), and each run carries a
+  server side timeout so a stuck run cannot keep spending.
+ `;
 
 const API = 'https://api.apify.com/v2';
 export const ACTORS = {
@@ -39,7 +40,6 @@ const POLL_CAP_MS = 10 * 60_000;
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0 Safari/537.36';
 
 const num = (v) => (typeof v === 'number' ? v : (parseInt(v, 10) || null));
-/** the date a TikTok id was minted (the top 32 bits are seconds) */
 export function idDate(id) { try { return new Date(Number(BigInt(id) >> 32n) * 1000).toISOString().slice(0, 10); } catch { return null; } }
 
 export function mapVideo(it) {
@@ -55,7 +55,6 @@ export function mapVideo(it) {
   };
 }
 
-/** videos (mapVideo shape) -> sound groups sorted by how many different creators use the sound */
 export function soundGroups(videos) {
   const groups = new Map();
   for (const v of videos) {
@@ -70,7 +69,6 @@ export function soundGroups(videos) {
   return [...groups.values()].map((g) => ({ ...g, creators: g.creators.size })).sort((a, b) => b.creators - a.creators || b.totalViews - a.totalViews);
 }
 
-/** a rendered page's items -> sounds with 2 or more creators, with how many posted since a date */
 export function groupRender(apiItems, since = '') {
   const g = {};
   for (const it of apiItems || []) {
@@ -87,7 +85,6 @@ export function groupRender(apiItems, since = '') {
     .sort((a, b) => b.creators - a.creators);
 }
 
-/** the teaser page's text -> hashtag rows and creator rows */
 export function parseTeaser(hashtagText = '', videoText = '') {
   const hashtags = []; const videoCreators = [];
   const re1 = /^(\d{1,2})\n(#\S+)\n([^\n]+)\n([\d.,]+[KMB]?)\nPosts\n([\d.,]+[KMB]?)\nViews/gm;
@@ -150,7 +147,6 @@ async function render(url, argv) {
   } finally { await b.close().catch(() => {}); }
 }
 
-// ---- Apify ---------------------------------------------------------------------------------
 async function apifyCall(route, opts, token) {
   const sep = route.includes('?') ? '&' : '?';
   const res = await fetch(`${API}${route}${sep}token=${token}`, { ...opts, headers: { 'Content-Type': 'application/json', ...(opts?.headers || {}) } });
@@ -209,7 +205,7 @@ async function apify(kind, target, argv) {
 export async function main(argv = process.argv.slice(2)) {
   const [cmd, a1, a2] = positionals(argv, ['client', 'region', 'period', 'limit', 'scrolls', 'since']);
   if (!cmd || wantsHelp(argv)) {
-    console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('*/')[0].replace(/^#!.*\n\/\*\*?/, '').replace(/^ \* ?/gm, ''));
+    console.log(HELP);
     return 0;
   }
   let out;

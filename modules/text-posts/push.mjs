@@ -1,36 +1,4 @@
 #!/usr/bin/env node
-/**
- * push.mjs: puts approved LinkedIn, X and Threads posts on the calendar, through Buffer. The sister of
- * scripts/week-push.mjs (Instagram, Facebook, TikTok, YouTube Shorts): same review folder, same signed
- * approval stamp, same "dry run first" rule.
- *
- *   node push.mjs check <gateDir> --client <slug>   is every text post card complete and inside the rules?
- *   node push.mjs plan  <gateDir> --client <slug>   print the calendar it would book (writes text-plan.json in the gate)
- *   node push.mjs dry   <gateDir> --client <slug>   every Buffer payload built and checked, nothing created (needs no key)
- *   node push.mjs real  <gateDir> --client <slug>   book it. Refuses without the review page's stamp and a clean
- *                                                   dry run of the SAME plan. Safe to run again: it books only
- *                                                   what is not booked yet.
- *   flags: --start YYYY-MM-DD (first day to fill), --allow-chat-approval (the owner named these exact posts in
- *          this session; logged), --draft (book them as Buffer drafts instead of auto publish)
- *
- * The cards live in the gate's data.json `creatives`, told apart by kind:
- *   li-text   a long text post                      li-image  one tall picture (fullFile)
- *   li-doc    a document deck: fullFile the PDF, thumb a picture of page one, docTitle, assets the page pictures
- *   li-video  a wide video, three minutes or longer (fullFile, duration, width, height)
- *   x-text    a short post (280 or fewer)           x-story   one long post (the account needs Premium)
- *   x-thread  a chain: thread: ["first", "second", ...], each 280 or fewer
- *   x-image   one picture (fullFile)                x-video   a tall video (fullFile, duration)
- *   x-link    a post that links the new long video (the URL in the text)
- *   x-quote   a take on someone's post (quoteId, the id of the post quoted)
- *   th-text   a Threads post (500 or fewer)         th-image  one picture (fullFile)
- *   th-thread a Threads chain: thread: [...], each 500 or fewer
- * Every card: id, kind, caption (the text as reviewed), source: { label } (where the words came from) and
- * voice: how the words were written ("transcript", "model" or "owner"; the brand decides which are allowed).
- * A card may carry notBefore (ISO time): it is never booked earlier (a link to a video that is not out yet).
- *
- * The calendar, the limits and the taste rules come from brand.yaml `text_posts:` (defaults in
- * projects/example/brand.yaml). Channel ids come from brand.yaml channels.<linkedin|twitter|threads>.
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -53,18 +21,16 @@ export const isTextPost = (c) => TEXT_KINDS.includes(c && c.kind);
 export const channelOf = (kind) => Object.keys(KINDS).find((ch) => KINDS[ch].includes(kind)) || null;
 export const NEEDS_FILE = ['li-image', 'li-doc', 'li-video', 'x-image', 'x-video', 'th-image'];
 
-// ---- settings: every taste is a brand setting with a default ---------------------------------------------
 export const DEFAULTS = {
   linkedin: { enabled: true, days: [1, 2, 3, 4], times: ['12:30'], per_day: 1, per_week: 4, min_chars: 1000, deck_pages: [7, 10], video_min_seconds: 180 },
   twitter: { enabled: true, days: [1, 2, 3, 4, 5, 6], times: ['07:00', '10:00', '13:00'], per_day: 3, per_week: 10, premium: true, max_chars: 280, video_max_seconds: 140, premium_video_max_seconds: 180 },
   threads: { enabled: false, days: [1, 2, 3, 4, 5], times: ['09:00', '17:00'], per_day: 2, per_week: 6, max_chars: 500 },
   rules: { hashtags: 0, no_bait: true, require_source: true, voices: ['transcript', 'model', 'owner'], tracked_links: true, tracked_path: '/go/', link_delay_minutes: 10 },
-  mode: 'auto',               // auto: publishes itself at its time; draft: a dated Buffer draft someone finishes
+  mode: 'auto',
 };
 const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
 const merge = (a, b) => { if (!isObj(b)) return b === undefined ? a : b; const o = { ...a }; for (const [k, v] of Object.entries(b)) o[k] = isObj(v) && isObj(a[k]) ? merge(a[k], v) : v; return o; };
 
-/** The text_posts settings of a project (or the defaults), plus what the checks need from the rest of brand.yaml. */
 export function settingsOf(project) {
   const data = (project && project.data) || {};
   const s = merge(DEFAULTS, data.text_posts || {});
@@ -75,14 +41,12 @@ export function settingsOf(project) {
   return s;
 }
 
-// ---- checks -----------------------------------------------------------------------------------------------
 const DASH = /[‒–—―]/;
 const BAIT = /\b(reply|comment|retweet|repost|like|follow|share)\b[^.?!\n]{0,40}\b(if you|below|to get|for more|and i(?:'|’)ll|this post)\b|\bfollow me\b|\bRT if\b|\blike if\b/i;
 const firstLine = (t) => String(t || '').trim().split('\n')[0].trim();
 const len = (t) => [...String(t || '')].length;
 const partsOf = (c) => (Array.isArray(c.thread) ? c.thread.map(String) : []);
 
-/** Every problem with the text post cards, as plain lines. Empty means ready to show. */
 export function checkCards(cards, s, { gateDir = null, exists = fs.existsSync } = {}) {
   const out = [], R = s.rules;
   for (const c of (cards || []).filter(isTextPost)) {
@@ -101,7 +65,6 @@ export function checkCards(cards, s, { gateDir = null, exists = fs.existsSync } 
     if (NEEDS_FILE.includes(c.kind) && !c.fullFile) out.push(`${who}: no fullFile (the file that gets posted)`);
     if (c.fullFile && !/^https?:/.test(c.fullFile) && !exists(gateDir && !path.isAbsolute(c.fullFile) ? path.join(gateDir, c.fullFile) : c.fullFile)) out.push(`${who}: the file is missing: ${c.fullFile}`);
     if (c.notBefore && Number.isNaN(Date.parse(c.notBefore))) out.push(`${who}: notBefore "${c.notBefore}" is not a date`);
-    // a link to the brand's own site is a tracked link that names the platform and this post, so clicks can be counted
     if (R.tracked_links && s.site) for (const u of all.match(/https?:\/\/[^\s)]+/gi) || []) {
       let q = null; try { q = new URL(u); } catch {}
       if (!q || q.host.replace(/^www\./, '') !== s.site) continue;
@@ -160,9 +123,7 @@ export function checkCards(cards, s, { gateDir = null, exists = fs.existsSync } 
   return out;
 }
 
-// ---- the plan ---------------------------------------------------------------------------------------------
 const hm = (t) => String(t).split(':').map(Number);
-/** Spread kinds so text leads and a day never carries two videos. */
 export function orderMixed(items) {
   const text = items.filter((c) => /-(text|thread|story|quote)$/.test(c.kind)), rich = items.filter((c) => !/-(text|thread|story|quote)$/.test(c.kind));
   const out = [];
@@ -170,10 +131,6 @@ export function orderMixed(items) {
   return out;
 }
 
-/**
- * cards + selections -> { plan, held, flags }.
- * opts: { now (ms), clock (makeClock), start (YYYY-MM-DD), taken: { linkedin: [iso], twitter: [iso], threads: [iso] } }
- */
 export function buildPlan(cards, selections, s, opts) {
   const { clock, now } = opts;
   const byId = new Map(cards.map((c) => [c.id, c]));
@@ -197,7 +154,6 @@ export function buildPlan(cards, selections, s, opts) {
     const dayCount = {}; const takenAt = new Set();
     for (const t of (opts.taken && opts.taken[ch]) || []) { const ms = Date.parse(t); const y = clock.parts(ms).ymd; dayCount[y] = (dayCount[y] || 0) + 1; takenAt.add(Math.round(ms / 6e5)); }
     let queue = picked.filter((c) => channelOf(c.kind) === ch);
-    // a link post rides just behind the thing it links to
     if (ch === 'twitter') for (const c of queue.filter((x) => x.kind === 'x-link' && x.notBefore)) {
       const at = Math.max(nb(c) + s.rules.link_delay_minutes * 60e3, now + 15 * 60e3); book(c, at); const y = clock.parts(at).ymd; dayCount[y] = (dayCount[y] || 0) + 1;
     }
@@ -228,7 +184,6 @@ export function buildPlan(cards, selections, s, opts) {
   return { plan, held, flags };
 }
 
-/** Throws on the first thing that must never be booked. */
 export function guardPlan(plan, s, { exists = fs.existsSync, gateDir = '.' } = {}) {
   const seen = new Set(), perDay = {};
   for (const p of plan) {
@@ -243,7 +198,6 @@ export function guardPlan(plan, s, { exists = fs.existsSync, gateDir = '.' } = {
 
 export const planHash = (plan) => crypto.createHash('sha256').update(JSON.stringify(plan.map((p) => [p.id, p.channel, p.when, p.text, p.thread || [], p.files, p.quoteId || '', p.docTitle || '']))).digest('hex').slice(0, 16);
 
-/** The Buffer payload for one plan row. `urls` are the public URLs of p.files (and the thumb), in order. */
 export function payloadFor(p, { channelId, urls = [], thumbUrl = null, mode = 'auto' }) {
   const payload = { channelId, schedulingType: 'automatic', mode: 'customScheduled', dueAt: p.when, text: p.text, saveToDraft: mode === 'draft' };
   const isVid = (u) => /\.(mp4|mov)(\?|$|>)/i.test(u);
@@ -252,13 +206,12 @@ export function payloadFor(p, { channelId, urls = [], thumbUrl = null, mode = 'a
   if (p.kind === 'x-quote') payload.metadata = { twitter: { retweet: { id: String(p.quoteId), comment: p.text } } };
   if (p.thread) {
     const service = p.channel === 'threads' ? 'threads' : 'twitter';
-    payload.text = p.thread[0];                      // Buffer rejects a chain whose outer text differs from part one
+    payload.text = p.thread[0];
     payload.metadata = { ...(payload.metadata || {}), [service]: { thread: p.thread.map((t) => ({ text: t })) } };
   }
   return payload;
 }
 
-// ---- running ----------------------------------------------------------------------------------------------
 const argv = process.argv.slice(2);
 const has = (n) => argv.includes(`--${n}`);
 const flag = (n) => { const i = argv.indexOf(`--${n}`); return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : null; };
@@ -367,7 +320,7 @@ async function main() {
   if (!dry || dry.hash !== L.hash || dry.results.some((r) => !r.ok)) throw new Error(`no clean dry run of this exact plan (${L.hash}). Run \`push.mjs dry ${gateArg}\` first`);
   const done = (readJson(realFile, []) || []).filter((r) => r.ok), have = new Set(done.map((r) => r.id)), res = [...done];
   for (const p of L.plan) {
-    if (have.has(p.id)) continue;                         // resume: never a second copy
+    if (have.has(p.id)) continue;
     const r = await pushOne(p, L, gateDir, false); res.push(r); writeJson(realFile, res);
     console.log(r.ok ? 'ok ' : 'ERR', r.id.padEnd(22), r.channel.padEnd(9), r.ok ? r.post_id : r.tail);
   }

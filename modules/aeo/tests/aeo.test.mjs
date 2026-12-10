@@ -1,5 +1,3 @@
-// The AEO module: the scoring parser, brand detection, the share maths and the command line.
-// Offline and keyless: no engine is ever called, every answer is a fixture.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -55,7 +53,7 @@ test('names: markup, spacing and a middle initial never hide the brand; near mis
   assert.equal(t('Read The Potting Bench newsletter'), true);
   assert.equal(t('Alex Sampler is someone else'), false);
   assert.equal(t('Sample Alex'), false);
-  assert.equal(t('see example.com'), false);              // a link is a citation, not a mention
+  assert.equal(t('see example.com'), false);
   assert.equal(t(''), false);
   assert.equal(nameMatcher([])('anything'), false);
 });
@@ -91,7 +89,7 @@ test('questions: stable ids, problems listed, a third asked each week and all of
   for (let w = 0; w < 3; w++) for (const q of weeklySample(queries, NOW + w * 7 * DAY)) asked.add(q.id);
   assert.deepEqual([...asked].sort((a, b) => a - b), [1, 3, 5, 6]);
   const sizes = [0, 1, 2].map((w) => weeklySample(queries, NOW + w * 7 * DAY).length);
-  assert.equal(sizes.reduce((a, b) => a + b, 0), queries.length);   // each question once per three weeks, never twice
+  assert.equal(sizes.reduce((a, b) => a + b, 0), queries.length);
 });
 
 test('the scoring parser: prose and fences around the array, case, bad verdicts, unasked pairs and repeats', () => {
@@ -132,7 +130,6 @@ test('counts, score, movement, winners and the report', () => {
   const rep = buildReport({ runs: [{ date: '2026-12-01', rows: r1 }, { date: '2026-12-08', label: 'weekly', rows: r2 }], queries });
   assert.equal(rep.date, '2026-12-08');
   assert.equal(rep.movement.vsDate, '2026-12-01');
-  // a showcase question skipped this week shows its newest older verdict
   assert.deepEqual(rep.races.map((x) => [x.q, x.asOf]), [[1, '2026-12-08'], [3, '2026-12-01'], [6, '2026-12-01']]);
   assert.deepEqual(rep.byCategory['Pricing and margin'], { Recommended: 0, Considered: 1, Mentioned: 0, Absent: 1 });
   assert.equal(rep.history.length, 2);
@@ -154,7 +151,6 @@ test('tracker answers judged, the ai-quoted shape, the counts and the four week 
   const fx = JSON.parse(fs.readFileSync(FIX('tracker-run.json'), 'utf8'));
   const answers = new Map(Object.entries(fx.answers));
   const judged = judgeObservations(fx.observations, answers, BRAND);
-  // o1 names him (middle initial, markup), o2 quotes his blog, o3 failed, o4 unread so the tracker's flags decide
   assert.deepEqual(judged.map((j) => [j.answered, j.named, j.cited]), [[true, true, false], [true, false, true], [false, false, false], [true, true, true]]);
   const watch = watchList(DATA);
   const own = nameMatcher([...BRAND.names, ...BRAND.aliases]);
@@ -176,7 +172,7 @@ test('tracker answers judged, the ai-quoted shape, the counts and the four week 
   h = upsertShareHistory(h, row('a', 40, { chatgpt: { answers: 9, named: 9, cited: 9 } }));
   h = upsertShareHistory(h, row('b', 14, { chatgpt: { answers: 10, named: 1, cited: 0 } }));
   h = upsertShareHistory(h, row('c', 7, { chatgpt: { answers: 10, named: 2, cited: 1 }, gemini: { answers: 5, named: 0, cited: 1 } }));
-  h = upsertShareHistory(h, row('c', 7, { chatgpt: { answers: 10, named: 3, cited: 1 }, gemini: { answers: 5, named: 0, cited: 1 } })); // same run replaces
+  h = upsertShareHistory(h, row('c', 7, { chatgpt: { answers: 10, named: 3, cited: 1 }, gemini: { answers: 5, named: 0, cited: 1 } }));
   assert.equal(h.runs.length, 3);
   const s = fourWeekShare(h, { now: NOW });
   assert.equal(s.runs, 2);
@@ -191,8 +187,6 @@ test('OpenSEO replies: plain JSON or an event stream', () => {
   assert.deepEqual(parseMcpBody('event: message\ndata: {"result":{"a":1}}\n\ndata: {"result":{"a":2}}\n'), { result: { a: 2 } });
   assert.equal(parseMcpBody('garbage'), null);
 });
-
-/* ---- the command line, with a throwaway brand and no keys ---- */
 
 function sandbox() {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'sm-aeo-'));

@@ -1,17 +1,12 @@
-// thumb-rules.mjs: the thumbnail ideas and their checks (pure). The thumbnail and the title together are the first loop
-// the intro of the video has to close, so every idea names the line in the first seconds of the video that pays it off,
-// and code finds that line in the transcript before anything is drawn.
 export const GLOWS = ['gold', 'orange', 'green', 'red', 'blue'];
 export const INTRO_SECONDS = 45;
 const PEOPLE = /\b(man|men|woman|women|person|people|face|faces|hand|hands|crowd|businessman|boy|girl|he|she|portrait)\b/i;
 export const norm = (s) => String(s || '').toLowerCase().replace(/[$,]/g, '').replace(/[^a-z0-9' ]+/g, ' ').replace(/\s+/g, ' ').trim();
 
-/** The words said in the first seconds, as one line with times every few words. */
 export function introText(words, seconds = INTRO_SECONDS) {
   return (words || []).filter((w) => w.start < seconds).map((w) => w.word).join(' ');
 }
 
-/** Where a quote is said: seconds of its first word, or null. Looks only at the first `seconds` of the video. */
 export function paidAt(quote, words, seconds = INTRO_SECONDS) {
   const q = norm(quote).split(' ').filter(Boolean);
   if (q.length < 3) return null;
@@ -81,7 +76,6 @@ export function problemsOf(arr, { title, words, emotions, logos, noDashes = true
   return out;
 }
 
-/** One face per idea, never the same frame twice. picks: {emotion: [{t, score}]} best first. */
 export function assignFaces(concepts, picks) {
   const used = [];
   return concepts.map((c) => {
@@ -92,15 +86,10 @@ export function assignFaces(concepts, picks) {
   });
 }
 
-/** Emotions the speaker actually shows in this video (a face that scored too low is not offered to the planner). */
 export function emotionsOnOffer(picks, floor = 0.3) {
   return Object.entries(picks).filter(([, l]) => l[0] && l[0].score >= floor).map(([e]) => e);
 }
 
-// ---- the research looks and the two packs ----------------------------------------------------------------
-// Six per video: three scene looks and three research looks (the lesson on a board, one sum on a card, a list with one
-// line readable). The launch pair is the most clickable honest title and thumbnail for the first hour; afterwards the
-// video settles on a plainer pair it keeps. What performs in a niche is a brand setting (thumbnails.research).
 export const TITLE_MAX = 70;
 const numbersIn = (s) => (String(s).match(/\d[\d,.]*/g) || []).map((n) => n.replace(/[,.]$/, '').replace(/,/g, ''));
 
@@ -159,7 +148,6 @@ export function lessonProblems(o, { words, transcript, noDashes = true, introSec
   need(Array.isArray(l.caption) && l.caption.length === 2 && l.caption.every((c) => typeof c === 'string' && c.length <= 16), 'list.caption: two parts of 16 characters at most');
   strings.push(l.first, ...(l.caption || []));
   if (noDashes && strings.some((s) => dash(s))) out.push('no hyphens or dashes anywhere');
-  // every number shown must be one the speaker says (the list count is the one number code allows: it counts the items)
   const shown = strings.filter((s) => typeof s === 'string').flatMap(numbersIn).filter((n) => n.length > 0);
   const allowed = new Set([...said, String(l.count), '0', '1', '2', '3']);
   const invented = [...new Set(shown)].filter((n) => !allowed.has(n) && ![...said].some((x) => x.replace(/\.0+$/, '') === n.replace(/\.0+$/, '')));
@@ -167,22 +155,13 @@ export function lessonProblems(o, { words, transcript, noDashes = true, introSec
   return out;
 }
 
-// The research looks a video can keep, in the order they rotate: never the same look on two videos in a row, or every
-// video on the channel looks alike in a few months.
 export const KEEP_STYLES = ['board', 'list', 'proof'];
 export const KEEP_THUMB = { board: 4, proof: 5, list: 6 };
-/** The look the next video keeps: the one used longest ago. recent = styles of earlier videos, newest first. Pure. */
 export function nextKeepStyle(recent = [], styles = KEEP_STYLES) {
   const age = (st) => { const i = recent.indexOf(st); return i < 0 ? Infinity : i; };
   return [...styles].sort((a, b) => age(b) - age(a))[0];
 }
 
-// ---- the layout rules for the cutout on a thumbnail (pure) -----------------------------------------------
-// best = the face from tools/thumb_faces.py {box:[x,y,w,h], jaw, gap, yaw, away}; info = what the compose tool printed
-// {hair_top, reach, hand}. A thumbnail is refused (and the next best face tried) when:
-//   the cutout lost the hair (its top edge is not a tenth of a face above the hairline the landmarks give),
-//   an arm is held out (the cutout reaches past REACH face widths to a side),
-//   and on the calm research looks: the speaker is mid word, turned away, or has a hand up.
 export const REACH = 2.8;
 export function calmProblem(best) {
   if (!best) return 'no face';
@@ -199,7 +178,6 @@ export function faceProblem(best, info, { calm = false, reach = REACH } = {}) {
   return null;
 }
 
-/** A scene thumbnail's words fit the left column: at most 3 lines of about 12 letters (14 characters with spaces). */
 export function wordsFit(lines, { maxLines = 3, maxChars = 14 } = {}) {
   if (!Array.isArray(lines) || !lines.length || lines.length > maxLines) return false;
   return lines.every((l) => Array.isArray(l) && l.length && l.map((w) => w[0]).join(' ').length <= maxChars);

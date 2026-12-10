@@ -1,37 +1,4 @@
 #!/usr/bin/env node
-/**
- * script-on-demand.mjs: write ONE long form teleprompter script for an idea someone picked.
- *
- * Nothing writes a script by itself. A person picks an idea from the ideas bank and asks for its
- * script (`request <ideaId>`, or a button on your own page that adds a line to requests.json).
- * `run` then turns each waiting request into one script:
- *   a. the idea is stamped `writing` (modules/ideas/ideas-state.mjs script, the only writer of the bank)
- *   b. a brief is built from the idea: the story layer, the skeleton, and the transcript passage behind
- *      every linked story (ideas-state.mjs story <ref>)
- *   c. headless Claude drafts the script in the house format (rules/script-format.md), from the brief only
- *   d. optional: the brand's own voice step rewrites it in the person's words (scripts.revoice_command,
- *      for example a writing model trained on their transcripts). Not set: the step is skipped.
- *   e. headless Claude reviews it against the QC method (rules/script-qc.md), the voice file and the fact
- *      lock (every number, name and story must be in the brief): approve, fix (at most 3 small fixes: cut a
- *      sentence, or swap in the person's own words from the brief, never new prose) or reject. A reject or a
- *      failed machine check redrafts ONCE, right away.
- *   f. the script is saved to the brand's scripts folder (<paths.scripts>/<date>/), one row goes into the
- *      topic ledger, and, only when scripts.docs.enabled is true AND --upload was given, it is uploaded as
- *      a Google Doc (scripts-upload.mjs)
- *   g. the idea is stamped `ready` (with the file, and the Doc link when there is one) and the request is
- *      removed. Two failures stamp `failed` with a short reason and remove the request.
- *
- *   node script-on-demand.mjs request <ideaId> --client <slug>    queue one idea
- *   node script-on-demand.mjs cancel <ideaId> --client <slug>     take it off the queue
- *   node script-on-demand.mjs run --client <slug> [--upload]      write every waiting request, oldest first
- *   node script-on-demand.mjs write <ideaId> --client <slug> [--upload]
- *   node script-on-demand.mjs write <ideaId> --client <slug> --dry-run   rehearsal: prints every step, changes nothing, calls no model
- *   node script-on-demand.mjs status --client <slug>              the queue and every idea carrying a script stamp
- *
- * Files: the queue is <paths.scripts>/requests.json; work files (brief, drafts, reviews) are in
- * <paths.scripts>/.work/<ideaId>/. Tests point both folders elsewhere with SM_SCRIPTS_DIR and SM_IDEAS_DIR
- * and pin the date with SM_TODAY. The model is PUBLICIST_MODEL (default opus); SM_CLAUDE_FAKE replaces it.
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -45,9 +12,9 @@ import { scriptConfig, spokenWords, readText, NOTE_LINE, DASHES as DASH_CHARS, a
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const ID_RE = /^[a-z0-9][a-z0-9-]{1,59}$/;
 export const MAX_FIXES = 3;
-export const FIX_MAX_WORDS = 60;                   // a fix is a sentence, not a rewrite
+export const FIX_MAX_WORDS = 60;
 export const FIX_MIN_WORDS = 3;
-export const MAX_WAITING = 12;                     // at most this many requests wait at once
+export const MAX_WAITING = 12;
 export const DEFAULT_CFG = Object.freeze(scriptConfig(null));
 
 const log = (m) => console.log(`[script-writer ${new Date().toISOString()}] ${m}`);
@@ -56,9 +23,6 @@ const words = (s) => (String(s).match(/\S+/g) || []).length;
 const firstLine = (e) => String(e?.message || e).split('\n')[0].slice(0, 200);
 const cfgOf = (cfg) => ({ ...DEFAULT_CFG, ...(cfg || {}) });
 
-// ------------------------------------------------------------------ requests
-
-/** The queue, as a clean list, oldest first. Anything that is not a valid id with a time is dropped. */
 export function parseRequests(obj) {
   const box = obj && typeof obj === 'object' && obj.requests && typeof obj.requests === 'object' && !Array.isArray(obj.requests) ? obj.requests : {};
   const out = [];
@@ -72,7 +36,6 @@ export function parseRequests(obj) {
   return out.sort((a, b) => a.t - b.t || a.id.localeCompare(b.id));
 }
 
-/** Add one request to a queue object. A request already waiting keeps its first time. Returns { box, added, why }. */
 export function addRequest(box, id, now = new Date()) {
   const next = { version: 1, requests: { ...((box && box.requests && typeof box.requests === 'object' && !Array.isArray(box.requests)) ? box.requests : {}) } };
   if (!ID_RE.test(String(id || ''))) return { box: next, added: false, why: 'not a valid idea id' };
@@ -82,11 +45,6 @@ export function addRequest(box, id, now = new Date()) {
   return { box: next, added: true, why: 'queued' };
 }
 
-/**
- * What one waiting request means, given the bank:
- *   drop   the idea left the bank, or its script is already ready and newer than the request
- *   write  everything else (never asked, failed before, or a `writing` stamp left by a run that died)
- */
 export function decide(idea, request) {
   if (!idea) return { action: 'drop', why: 'the idea is not in the bank any more' };
   const s = idea.script;
@@ -94,15 +52,11 @@ export function decide(idea, request) {
   return { action: 'write', why: s ? `was ${s.status}` : 'new request' };
 }
 
-/** `writing` stamps with no request behind them, older than five minutes: a run died part way. */
 export function orphans(ideas, requests, now = Date.now()) {
   const waiting = new Set(requests.map((r) => r.id));
   return (ideas || []).filter((t) => t && t.script && t.script.status === 'writing' && !waiting.has(t.id) && now - Date.parse(t.script.at) > 5 * 60_000).map((t) => t.id);
 }
 
-// ------------------------------------------------------------------ the lock
-
-/** One writer at a time. mkdir is atomic; a lock whose pid is gone is taken over. Returns a release function, or null. */
 export function acquireLock(dir, { pid = process.pid, alive = pidAlive } = {}) {
   fs.mkdirSync(path.dirname(dir), { recursive: true });
   const pidFile = path.join(dir, 'pid');
@@ -110,27 +64,25 @@ export function acquireLock(dir, { pid = process.pid, alive = pidAlive } = {}) {
   try { take(); } catch (e) {
     if (e.code !== 'EEXIST') throw e;
     let holder = NaN, age = Infinity;
-    try { holder = Number(fs.readFileSync(pidFile, 'utf8').trim()); } catch { /* no pid yet */ }
-    try { age = Date.now() - fs.statSync(dir).mtimeMs; } catch { /* gone again */ }
-    if (Number.isInteger(holder) && holder > 0 && alive(holder)) return null;   // someone is writing
-    if (!Number.isInteger(holder) && age < 60_000) return null;                  // being acquired right now
+    try { holder = Number(fs.readFileSync(pidFile, 'utf8').trim()); } catch { }
+    try { age = Date.now() - fs.statSync(dir).mtimeMs; } catch { }
+    if (Number.isInteger(holder) && holder > 0 && alive(holder)) return null;
+    if (!Number.isInteger(holder) && age < 60_000) return null;
     try { fs.rmSync(pidFile, { force: true }); fs.rmdirSync(dir); take(); } catch { return null; }
   }
   let released = false;
   return () => {
     if (released) return; released = true;
-    try { if (fs.readFileSync(pidFile, 'utf8').trim() === String(pid)) { fs.rmSync(pidFile, { force: true }); fs.rmdirSync(dir); } } catch { /* already gone */ }
+    try { if (fs.readFileSync(pidFile, 'utf8').trim() === String(pid)) { fs.rmSync(pidFile, { force: true }); fs.rmdirSync(dir); } } catch { }
   };
 }
 function pidAlive(pid) { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } }
-
-// ------------------------------------------------------------------ running other programs
 
 function command(program, args, { cwd = HERE, input = '', timeout = 300000, env = process.env } = {}) {
   return new Promise((resolve, reject) => {
     const child = spawn(program, args, { cwd, env, detached: true, stdio: ['pipe', 'pipe', 'pipe'] });
     let stdout = '', stderr = '', timedOut = false, force;
-    const stop = (signal) => { try { process.kill(-child.pid, signal); } catch { /* gone */ } };
+    const stop = (signal) => { try { process.kill(-child.pid, signal); } catch { } };
     const timer = setTimeout(() => { timedOut = true; stop('SIGTERM'); force = setTimeout(() => stop('SIGKILL'), 5000); }, timeout);
     child.stdout.on('data', (d) => { stdout += d; if (stdout.length > 32 * 1024 * 1024) stop('SIGTERM'); });
     child.stderr.on('data', (d) => { stderr = (stderr + d).slice(-16000); });
@@ -144,10 +96,7 @@ function command(program, args, { cwd = HERE, input = '', timeout = 300000, env 
     child.stdin.end(input);
   });
 }
-/** The review answer as an object; prose or a code fence around it is fine. */
 export function parseModelJson(text) { return parseJson(text); }
-
-// ------------------------------------------------------------------ names, length and the brief
 
 const titleOf = (idea, level) => (idea.titles || []).find((t) => t && t.level === level && t.title)?.title || '';
 export function titleA(idea) { return titleOf(idea, 'A') || (idea.titles || []).find((t) => t && t.title)?.title || idea.id; }
@@ -157,7 +106,6 @@ export function targetQuery(idea) {
   const cat = String(idea.territory || 'teach');
   return { category: cat.charAt(0).toUpperCase() + cat.slice(1), question: String(q).replace(/"/g, '') };
 }
-/** `YouTube - <date> - <Short Title>.md`. No colons, slashes, quotes or dashes in the short title. */
 export function shortTitle(title) {
   const clean = String(title).replace(/['‘’]/g, '').replace(/[^A-Za-z0-9$% ]+/g, ' ').replace(/\s+/g, ' ').trim();
   if (clean.length <= 60) return clean || 'Untitled';
@@ -165,14 +113,12 @@ export function shortTitle(title) {
 }
 export function fileName(idea, date) { return `YouTube - ${date} - ${shortTitle(titleA(idea))}.md`; }
 export const slugOf = (name) => name.replace(/^YouTube - \d{4}-\d{2}-\d{2} - /, '').replace(/\.md$/, '').toLowerCase().replace(/[^a-z0-9 ]+/g, '').trim().replace(/\s+/g, '-');
-/** The spoken word target for the idea's runtime at the brand's pace (defaults tuned at 175 words a minute). */
 export function wordBand(idea, cfg) {
   const wpm = cfgOf(cfg).wpm;
   const min = Number(String(idea.runtime || '').match(/(\d+(?:\.\d+)?)/)?.[1]) || 10;
   const aim = Math.max(at(1600, wpm), Math.min(at(2400, wpm), Math.round(min * wpm)));
   return { minutes: min, aim, floor: Math.min(at(1700, wpm), Math.round(aim * 0.85)), ceiling: at(2700, wpm) };
 }
-/** One close pointer per script, rotated: the nth script gets pointer n. */
 export function pointerFor(cfg, n = 0) {
   const p = cfgOf(cfg).pointers;
   return p.length ? p[((n % p.length) + p.length) % p.length] : '';
@@ -199,7 +145,6 @@ function ideaText(idea) {
   if ((idea.riffPrompts || []).length) L.push('', 'RIFF PROMPTS', ...idea.riffPrompts.map((x) => `  - ${x}`));
   return L.join('\n');
 }
-/** The brief: everything the writer and the reviewer may use, and nothing else. `story` reads one passage. */
 export async function buildBrief(idea, { story } = {}) {
   const parts = [ideaText(idea), '', 'STORIES (their real words; the only source for stories, quotes, numbers and names)'];
   const found = [];
@@ -210,7 +155,6 @@ export async function buildBrief(idea, { story } = {}) {
     if (/^(coaching|episode|footage):/.test(ref) && story) {
       try {
         const passage = await story(ref);
-        // the first line of the passage names the recording, and a private call's title never goes in a script
         parts.push('Transcript around it (raw, with filler):', passage.split('\n').slice(1).join('\n'));
         found.push({ ref, words: words(passage) });
       } catch (e) { parts.push('(the transcript passage could not be read)'); found.push({ ref, words: 0, error: firstLine(e) }); }
@@ -219,12 +163,9 @@ export async function buildBrief(idea, { story } = {}) {
   return { text: parts.join('\n'), stories: found };
 }
 
-// ------------------------------------------------------------------ the prompts
-
 const stripFront = (s) => String(s || '').replace(/^---\n[\s\S]*?\n---\n/, '').trim();
 const noteSection = (text, from, to) => { const a = text.indexOf(from); if (a < 0) return ''; const b = to ? text.indexOf(to, a + from.length) : -1; return text.slice(a, b > a ? b : undefined).trim(); };
 
-/** The description block's shape, with the brand's own link lines. */
 export function descriptionTemplate(cfg, slug = '<slug>') {
   const c = cfgOf(cfg);
   const links = c.links.map((l) => `${l.label}: ${l.url.replace(/\{slug\}/g, slug)}`);
@@ -243,7 +184,6 @@ export function descriptionTemplate(cfg, slug = '<slug>') {
   ].join('\n');
 }
 
-/** The method the prompts carry: the lane, the format, the QC method, the voice file, the description. */
 export function doctrine(cfg, { project } = {}) {
   const c = cfgOf(cfg);
   const lane = stripFront(readText(path.join(PLUGIN_ROOT, 'modules', 'ideas', 'rules', 'youtube-lane.md')));
@@ -260,7 +200,6 @@ export function doctrine(cfg, { project } = {}) {
   };
 }
 
-/** The phrases people really search, from a search brief file ("## Phrases we can win" bullets). Empty when there is none. */
 export function searchPhrases(file) {
   try {
     if (!file) return '';
@@ -359,11 +298,8 @@ export function parseReview(text) {
   return { verdict: j.verdict, reasons, fixes };
 }
 
-// ------------------------------------------------------------------ mechanical checks and the fix applier
-
 const normWords = (s) => String(s).toLowerCase().replace(/[‘’]/g, "'").replace(/[^a-z0-9$%']+/g, ' ').trim();
 
-/** The read block (hook through close) as [start, end) offsets in the file. */
 export function readBlock(md) {
   const a = md.search(/^##\s+HOOK\b/m), b = md.search(/^##\s+SKELETON\b/m);
   return a >= 0 && b > a ? { start: a, end: b } : null;
@@ -373,7 +309,6 @@ export function spokenOf(md) {
   if (!rb) return '';
   return md.slice(rb.start, rb.end).split('\n').filter((l) => { const t = l.trim(); return t && !/^#/.test(t) && !/^-{3,}$/.test(t) && !NOTE_LINE.test(t) && !/^>/.test(t); }).join('\n');
 }
-/** House style, applied by rule. Number ranges become "10 to 15"; dashes become commas (when the brand bans them). Words are never changed. */
 export function normalizeHouse(md, cfg) {
   const c = cfgOf(cfg);
   const noDashes = c.rules.noDashes !== false;
@@ -391,14 +326,12 @@ export function normalizeHouse(md, cfg) {
     return lead + body;
   }).join('\n');
 }
-/** Take the model's answer down to the file: no fences, nothing before the title line, one trailing newline. */
 export function cleanDraft(text, cfg) {
   let s = String(text).replace(/\r/g, '').trim().replace(/^```(?:markdown|md)?\s*\n/, '').replace(/\n```\s*$/, '');
   const i = s.search(/^# \S/m);
   if (i > 0) s = s.slice(i);
   return normalizeHouse(s, cfg).trim() + '\n';
 }
-/** Every rule a machine can decide. An empty list means the file may go to the review (or be saved). */
 export function checkScript(md, { band, spokenWords: count = spokenWords, cfg } = {}) {
   const c = cfgOf(cfg);
   const p = [];
@@ -432,7 +365,6 @@ export function checkScript(md, { band, spokenWords: count = spokenWords, cfg } 
   }
   return p;
 }
-/** A voice step may reword the canonical intro too. It goes back word for word (the hook paragraph closest to it). */
 export function restoreIntro(md, cfg) {
   const c = cfgOf(cfg);
   const rb = readBlock(md);
@@ -442,11 +374,10 @@ export function restoreIntro(md, cfg) {
   const paras = block.slice(0, hookEnd).split(/\n\s*\n/);
   let best = -1, score = 0;
   paras.forEach((x, i) => { if (/^\s*#/.test(x)) return; const s = jaccard(x, c.intro); if (s > score) { score = s; best = i; } });
-  if (best < 0 || score < 0.35) return md; // checkScript reports it
+  if (best < 0 || score < 0.35) return md;
   paras[best] = c.intro;
   return md.slice(0, rb.start) + paras.join('\n\n') + block.slice(hookEnd) + md.slice(rb.end);
 }
-/** Figures in the spoken text that the brief never shows as digits. Handed to the reviewer, never a verdict by itself. */
 export function strangeFigures(md, brief, cfg) {
   const c = cfgOf(cfg);
   const digits = (s) => (String(s).match(/\$?\d[\d,]*(?:\.\d+)?%?/g) || []).map((x) => x.replace(/[$,%]/g, '').replace(/\.0+$/, ''));
@@ -454,10 +385,6 @@ export function strangeFigures(md, brief, cfg) {
   return [...new Set((spokenOf(md).match(/\$?\d[\d,]*(?:\.\d+)?%?/g) || []).filter((x) => !known.has(x.replace(/[$,%]/g, '').replace(/\.0+$/, ''))))].slice(0, 20);
 }
 
-/**
- * The reviewer's fixes, applied by rule. At most three, each one sentence: a cut, or a swap whose replacement is
- * the person's own words, found word for word in the brief. Anything else refuses the whole set and nothing changes.
- */
 export function applyScriptFixes({ markdown, fixes, brief, cfg }) {
   const c = cfgOf(cfg);
   if (!Array.isArray(fixes) || !fixes.length) return { ok: false, reason: 'no fixes to apply' };
@@ -497,19 +424,8 @@ export function applyScriptFixes({ markdown, fixes, brief, cfg }) {
   return { ok: true, markdown: md.slice(0, rb.start) + tidy + md.slice(rb.end), applied };
 }
 
-// ------------------------------------------------------------------ one script, start to finish
-
-/** A short reason a page can carry: plain words, no dash. */
 export function shortReason(s) { return String(s || 'it did not finish').replace(/[‐-―−-]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140) || 'it did not finish'; }
 
-/**
- * The state machine for one idea. Every outside effect comes in through `deps`, so the tests run it with fakes:
- *   setStatus(status, extra)   writing | ready | failed   (extra: { docUrl, file, note })
- *   attempt(n, redo)           one full pass (draft, voice step, review); returns { ok: true, markdown } or { ok: false, reasons }
- *   ship(markdown)             save (and upload when allowed); returns { file, docUrl } (or just the Doc link)
- *   removeRequest()            take the request off the queue
- * Returns { status: 'ready' | 'failed', ... }. Two failed attempts is `failed`.
- */
 export async function runIdea({ id, deps, log: say = () => {} }) {
   await deps.setStatus('writing');
   let redo = [], last = 'it did not finish';
@@ -523,7 +439,7 @@ export async function runIdea({ id, deps, log: say = () => {} }) {
         await deps.setStatus('ready', out);
         await deps.removeRequest().catch((e) => say(`${id}: the request could not be removed (${firstLine(e)})`));
         return { status: 'ready', ...out, attempts: n };
-      } catch (e) { last = `saving or uploading failed: ${firstLine(e)}`; say(`${id}: ${last}`); break; } // a good script that could not ship is not redrafted
+      } catch (e) { last = `saving or uploading failed: ${firstLine(e)}`; say(`${id}: ${last}`); break; }
     }
     redo = (r && r.reasons) || [];
     last = redo[0] || last;
@@ -535,13 +451,11 @@ export async function runIdea({ id, deps, log: say = () => {} }) {
   return { status: 'failed', note };
 }
 
-/** The line that ties a script file to its idea. Added when the writer left it out. */
 export function ideaLine(md, idea, date) {
   if (new RegExp(`^> Idea: ${idea.id} `, 'm').test(md)) return md;
   return md.replace(/^(> Google Doc:.*)$/m, `$1\n> Idea: ${idea.id} (written on demand, ${date})`);
 }
 
-/** One row in the topic ledger (created with its header the first time). */
 export function ledgerRow(file, { date, name, idea, angle = '' }) {
   const head = '# Script topic ledger\n\nEvery long form script ever written: what it answered, from which angle, and the stories, numbers and frameworks it claimed. Read it before planning a batch; a query comes back only from an angle not used yet.\n\n## The ledger\n\n| Date | Title | Target query | Angle | Key beats |\n|---|---|---|---|---|\n';
   const text = fs.existsSync(file) ? read(file) : head;
@@ -553,8 +467,6 @@ export function ledgerRow(file, { date, name, idea, angle = '' }) {
   fs.writeFileSync(file, `${text.replace(/\n*$/, '\n')}${row}\n`);
   return row;
 }
-
-// ------------------------------------------------------------------ the live wiring
 
 const IDEAS_STATE = path.join(PLUGIN_ROOT, 'modules', 'ideas', 'ideas-state.mjs');
 
@@ -589,11 +501,9 @@ function removeRequest(ctx, id) {
   delete box.requests[id];
   writeJsonAtomic(ctx.requestsFile, box);
 }
-/** How many scripts this brand already has: the close pointer rotates on it. */
 function scriptCount(ctx) {
   try { return fs.readdirSync(ctx.root, { withFileTypes: true }).filter((d) => d.isDirectory() && /^\d{4}-\d{2}-\d{2}$/.test(d.name)).reduce((n, d) => n + fs.readdirSync(path.join(ctx.root, d.name)).filter((f) => /^YouTube - .*\.md$/.test(f)).length, 0); } catch { return 0; }
 }
-/** The file name, never taking over another idea's script that happens to share a title. */
 function pickName(ctx, idea, date) {
   const dir = path.join(ctx.root, date);
   const base = fileName(idea, date);

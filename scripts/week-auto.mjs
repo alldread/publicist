@@ -1,30 +1,4 @@
 #!/usr/bin/env node
-/**
- * week-auto.mjs: starts a client's next week by itself when their schedule is running out.
- * Off unless the project says `modules.auto: true` AND the job is installed (`install` below).
- *
- * The loop, one small step per tick (the installed job runs a tick every 15 minutes):
- *   idle     the last scheduled post is `auto.start_days` away or closer -> start the run
- *            (straight through, no first gate), with Claude Code running by itself
- *   making   the run built its second gate folder -> serve the review page and notify the owner
- *   review   the owner submits the page -> schedule what they approved, after the posts already
- *            scheduled (one reminder when a day is left and they have not decided)
- *   posting  done -> notify; posts they asked to change are listed for a session to fix
- * Nothing is ever scheduled that was not approved on the review page.
- *
- *   week-auto.mjs status    --client <slug>             where the loop is and when it will next act
- *   week-auto.mjs tick      --client <slug> [--dry-run] take the next step if one is due
- *   week-auto.mjs start     --client <slug>             start a run now
- *   week-auto.mjs reset     --client <slug>             back to idle (after a run was handled by hand)
- *   week-auto.mjs install   --client <slug> [--print]   install the 15 minute job (macOS; prints a cron line elsewhere)
- *   week-auto.mjs uninstall --client <slug>             remove it
- *
- * The heavy work is the /publicist command run without a person (`claude --print`), in the mode
- * its "Auto mode" section describes. Notifications: a macOS notification by default; set
- * PUBLICIST_NOTIFY_CMD in the env file to a command of your own (it gets CW_TITLE, CW_BODY and
- * CW_URL in its environment) to send them to a phone.
- * State: <cache>/<slug>/auto/state.json. Log: <cache>/<slug>/auto/auto.log. Tests: tests/week-push.test.mjs
- */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -36,22 +10,14 @@ import { verifyStamp } from '../modules/publish/approval.mjs';
 
 const SELF = path.dirname(fileURLToPath(import.meta.url));
 const USAGE = 'usage: week-auto.mjs <status|tick|start|reset|install|uninstall> --client <slug> [--dry-run] [--print]';
-export const REMIND_DAYS = 1;      // one reminder when this many days are left and there is no decision
-export const RUN_STALE_H = 14;     // a run with no result after this long is treated as failed
-const CAL_EVERY_H = 20;            // the calendar is read once a day, not every tick
+export const REMIND_DAYS = 1;
+export const RUN_STALE_H = 14;
+const CAL_EVERY_H = 20;
 const BASE_TOOLS = ['Bash', 'Read', 'Write', 'Edit', 'Glob', 'Grep', 'WebSearch', 'WebFetch', 'Agent', 'Task', 'Skill'];
 
-// ---- pure core (tested) -----------------------------------------------------------------------------------
-
 const dayNum = ymd => Math.round(Date.parse(`${ymd}T12:00:00Z`) / 86400000);
-/** Whole days from today until the last scheduled day (0 = it posts today, negative or -1 = already out). */
 export const daysLeft = (lastDay, today) => (lastDay ? dayNum(lastDay) - dayNum(today) : -1);
 
-/**
- * What to do now. `s` is the saved state; `f` are the facts read this tick:
- *   { lastDay, today, startDays, gateReady, selections, stamped, runAlive, runExit }
- * Returns { do, why }; do is one of wait, start, serve, fail, post, remind, finish.
- */
 export function nextStep(s, f, now = Date.now()) {
   const left = daysLeft(f.lastDay, f.today);
   const ageH = s.startedAt ? (now - Date.parse(s.startedAt)) / 3600000 : 0;
@@ -85,7 +51,6 @@ export function nextStep(s, f, now = Date.now()) {
 
 export const niceDay = ymd => new Date(`${ymd}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' });
 
-/** The words of the notification that carries the review link. No long dashes (house rule). */
 export function reviewWords({ name, count, lastDay, left }) {
   return {
     title: `${name}: the next posts are ready to review`,
@@ -93,13 +58,11 @@ export function reviewWords({ name, count, lastDay, left }) {
   };
 }
 
-/** The prompt for a run with nobody at the keyboard: the command itself plus the mode it must follow. */
 export function headlessPrompt(commandText, { slug, mode, runDate, gateDir }) {
   const body = commandText.replace(/^---\n[\s\S]*?\n---\n/, '').replace(/\$ARGUMENTS/g, `${slug} straight`).replace(/\$\{CLAUDE_PLUGIN_ROOT\}/g, PLUGIN_ROOT);
   return `${body}\n\n---\nRUN MODE: auto ${mode}\nClient: ${slug}\nRun date: ${runDate}\nReview folder: ${gateDir}\nPlugin folder: ${PLUGIN_ROOT}\nNo one is at the keyboard. Follow the "Auto mode" section above for this mode exactly. Never ask a question, never open a browser, never start review-server.mjs, never wait on a page.\n`;
 }
 
-/** The launchd job for one client (macOS). */
 export function launchdPlist({ label, node, script, slug, logFile, envPath, minutes = 15 }) {
   const x = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   return `<?xml version="1.0" encoding="UTF-8"?>
@@ -118,8 +81,6 @@ export function launchdPlist({ label, node, script, slug, logFile, envPath, minu
 </dict></plist>
 `;
 }
-
-// ---- disk, processes, the page ----------------------------------------------------------------------------
 
 const readJson = (p, d = null) => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return d; } };
 const writeJson = (p, v) => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, JSON.stringify(v, null, 1)); };
@@ -153,7 +114,6 @@ async function ctx() {
     gateDir: runDate => path.join(cacheDir(slug), 'gates', `${runDate}-gate2`) };
 }
 
-/** The last day the main channel has a post scheduled, read from Buffer. null when Buffer cannot be read, 'none' when empty. */
 async function bufferLastDay(C) {
   try {
     const { bufferQueue, trialIds } = await import('./week-push.mjs');
@@ -167,7 +127,7 @@ async function cachedLastDay(C, s, dry) {
   const fresh = s.calCheckedAt && Date.now() - Date.parse(s.calCheckedAt) < CAL_EVERY_H * 3600000;
   if (fresh && 'calLastDay' in s) return s.calLastDay;
   const got = await bufferLastDay(C);
-  if (got === null) return 'calLastDay' in s ? s.calLastDay : undefined;      // Buffer unreadable: keep what we knew, never start a run on a guess
+  if (got === null) return 'calLastDay' in s ? s.calLastDay : undefined;
   s.calLastDay = got === 'none' ? null : got; s.calCheckedAt = new Date().toISOString();
   if (!dry) writeJson(C.STATE, s);
   return s.calLastDay;
@@ -180,7 +140,6 @@ function startRun(C, mode, s) {
   return child.pid;
 }
 
-/** One step run by Claude Code with nobody watching. Started by a tick; writes its exit code for the next tick. */
 function runHeadless(C, mode, runDate) {
   const lock = path.join(C.dir, 'run.lock');
   fs.mkdirSync(C.dir, { recursive: true });
@@ -224,7 +183,6 @@ async function tick(C, dry) {
     selections: Boolean(sel), stamped: Boolean(sel && verifyStamp(gateDir, { sel }).ok), runAlive: pidAlive(s.pid), runExit: runFile ? runFile.exit : null };
   const step = nextStep(s, facts);
   log(`${s.phase || 'idle'} -> ${step.do}: ${step.why}`);
-  // once a day: the trial reels that have come due (their own switch decides whether anything is booked)
   if (!dry && moduleOn(C.project, 'trials', 'trials.enabled') && (!s.trialTickAt || Date.now() - Date.parse(s.trialTickAt) > 20 * 3600000)) {
     const t = sh(process.execPath, [path.join(SELF, '..', 'modules', 'loops', 'trial-ladder.mjs'), 'tick', '--client', C.slug]); log(`trial reels: ${(t.out || t.err).split('\n').pop()}`);
     s.trialTickAt = new Date().toISOString(); writeJson(C.STATE, s);
@@ -253,7 +211,7 @@ async function tick(C, dry) {
   } else if (step.do === 'finish') {
     const after = await bufferLastDay(C); const fixes = (sel?.fixes || []).length;
     notify(`${C.name}: the approved posts are scheduled`, `They are on the calendar${after && after !== 'none' ? ` through ${niceDay(after)}` : ''}.${fixes ? ` ${fixes} post${fixes === 1 ? '' : 's'} you asked to change are waiting: open Claude Code and say "fix the held posts for ${C.slug}".` : ''} The next batch starts by itself ${C.startDays} days before that runs out.`, null, log);
-    writeJson(C.STATE, { phase: 'idle', lastRun: s.runDate, finishedAt: now, trialTickAt: s.trialTickAt });   // no cached calendar: the next tick reads the new one
+    writeJson(C.STATE, { phase: 'idle', lastRun: s.runDate, finishedAt: now, trialTickAt: s.trialTickAt });
   } else if (step.do === 'fail') {
     const tries = (s.tries || 0) + 1;
     if (tries <= 1 && s.mode) { const next = { ...s, tries, startedAt: now }; next.pid = startRun(C, s.mode, next); writeJson(C.STATE, next); log(`retrying ${s.mode} once (${step.why})`); }
@@ -293,7 +251,7 @@ async function main() {
   }
   if (cmd === 'reset') { const s = readJson(C.STATE, {}); if (pidAlive(s.serverPid)) { try { process.kill(s.serverPid); } catch {} } writeJson(C.STATE, { phase: 'idle', resetAt: new Date().toISOString() }); console.log('[week-auto] back to idle'); return; }
 
-  const label = `com.publicist.${C.slug}.auto`;   // the same label modules/loops/schedule-jobs.mjs uses for this job
+  const label = `com.publicist.${C.slug}.auto`;
   const plistPath = path.join(os.homedir(), 'Library', 'LaunchAgents', `${label}.plist`);
   if (cmd === 'install') {
     const plist = launchdPlist({ label, node: process.execPath, script: path.join(SELF, 'week-auto.mjs'), slug: C.slug, logFile: C.LOG, envPath: ENV_PATH });

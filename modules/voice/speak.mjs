@@ -1,18 +1,4 @@
 #!/usr/bin/env node
-/**
- * speak.mjs: the person's spoken voice through ElevenLabs text to speech.
- *
- *   node speak.mjs --client <slug> --text "..." --out voice.mp3 [--dry-run]
- *   node speak.mjs --client <slug> --file script.txt --out voice.mp3 [--dry-run]
- *
- * The voice is the one named in brand.yaml (voice.elevenlabs.voice_id_env holds the NAME of the env variable with
- * the ElevenLabs voice id; the key is ELEVENLABS_API_KEY). Long text is cut at sentence ends into pieces of about
- * 2,500 characters and stitched with ElevenLabs request stitching (previous_request_ids), so the read flows as one.
- * Money and multiples are said as words first ("$2M" -> "two million dollars"; spoken.mjs).
- *
- * --dry-run needs no key and touches no network: it prints the pieces and the character count (ElevenLabs bills by
- * characters) and writes nothing. Markdown headings and [CUE: ...] lines are dropped before speaking.
- */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -23,7 +9,6 @@ import { speakable } from './spoken.mjs';
 
 const API = 'https://api.elevenlabs.io/v1/text-to-speech';
 
-/** Only the words to be said: no headings, cue lines, list markers, bold or links. */
 export function speechText(md) {
   return String(md)
     .split('\n')
@@ -34,14 +19,13 @@ export function speechText(md) {
     .trim();
 }
 
-/** Pieces of at most `max` characters, cut at paragraph ends, then sentence ends, never inside a word. */
 export function chunkText(text, max = 2500) {
   const out = [];
   let cur = '';
   const push = () => { if (cur.trim()) out.push(cur.trim()); cur = ''; };
   const sentences = String(text).split(/(?<=[.!?]["”’)]?)\s+|\n{2,}/).filter((s) => s.trim());
   for (let s of sentences) {
-    while (s.length > max) {                                  // one very long sentence: cut at the last space
+    while (s.length > max) {
       const cut = s.lastIndexOf(' ', max);
       push(); out.push(s.slice(0, cut > 0 ? cut : max).trim()); s = s.slice(cut > 0 ? cut + 1 : max);
     }
@@ -115,7 +99,7 @@ async function main() {
       const list = path.join(tmp, 'list.txt');
       fs.writeFileSync(list, files.map((f) => `file '${f.replace(/'/g, "'\\''")}'`).join('\n'));
       const r = spawnSync(tool('ffmpeg'), ['-y', '-v', 'error', '-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', out], { encoding: 'utf8' });
-      if (r.status !== 0) fs.writeFileSync(out, Buffer.concat(files.map((f) => fs.readFileSync(f))));   // mp3 frames join cleanly without ffmpeg too
+      if (r.status !== 0) fs.writeFileSync(out, Buffer.concat(files.map((f) => fs.readFileSync(f))));
     }
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
   console.log(path.resolve(out));

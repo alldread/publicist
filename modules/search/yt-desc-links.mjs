@@ -1,26 +1,4 @@
 #!/usr/bin/env node
-/**
- * yt-desc-links.mjs: adds one link line near the top of a brand's YouTube descriptions, pointing at the
- * matching article on the brand's site (<site><blog_path>/<slug>) or, when there is no article, at the
- * hub's topic page (search.topic_path, for example /topics/{hub}) or hub article.
- *
- *   node modules/search/yt-desc-links.mjs --client <slug>            DEFAULT. Read only on YouTube. Matches every public
- *                                                                    long video and opens a review page of the changes.
- *   node modules/search/yt-desc-links.mjs --client <slug> --apply [--review <dir>] [--limit N] [--dry-run]
- *                                                                    Writes ONLY the changes approved on that page.
- *   node modules/search/yt-desc-links.mjs --client <slug> --undo     Opens a review page that puts back the old
- *                                                                    descriptions; --apply --review <that dir> writes them.
- * Options: --channel <key> · --include-shorts (Shorts are skipped: their links are not clickable) · --limit N
- *
- * Matching, strongest first (deterministic, no AI):
- *   1. topic map pairs: a question's media.youtube.id links its article when live, else its hub.
- *   2. article title match: the video title says most of what an article title says (IDF weighted overlap
- *      of stemmed words) AND shares a word with the article's excerpt.
- *   3. hub keyword: the video title carries one of a hub's `keywords` (topic map), and none of its `not` words.
- *
- * Quota: listing costs 1 unit per 50 videos, each update 50 (10,000 a day per Google Cloud project).
- * Files: <cache>/<brand>/yt-desc-links/{review/<date>/, applied.jsonl, undone.jsonl}
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -30,16 +8,33 @@ import { serveHint } from '../funnel/approval.mjs';
 import { parsePostMarkdown } from './articles-lib.mjs';
 import { channelsFor, ytFor, checkChannel, listUploads, getVideos, isShort, readJsonl, snippetFor, descOk, planChanges, applyApproved, latestDir, opt, parseLimit } from './youtube.mjs';
 
+const HELP = `yt-desc-links.mjs: adds one link line near the top of a brand's YouTube descriptions, pointing at the
+matching article on the brand's site (<site><blog_path>/<slug>) or, when there is no article, at the
+hub's topic page (search.topic_path, for example /topics/{hub}) or hub article.
+
+  node modules/search/yt-desc-links.mjs --client <slug>            DEFAULT. Read only on YouTube. Matches every public
+                                                                   long video and opens a review page of the changes.
+  node modules/search/yt-desc-links.mjs --client <slug> --apply [--review <dir>] [--limit N] [--dry-run]
+                                                                   Writes ONLY the changes approved on that page.
+  node modules/search/yt-desc-links.mjs --client <slug> --undo     Opens a review page that puts back the old
+                                                                   descriptions; --apply --review <that dir> writes them.
+Options: --channel <key> · --include-shorts (Shorts are skipped: their links are not clickable) · --limit N
+
+Matching, strongest first (deterministic, no AI):
+  1. topic map pairs: a question's media.youtube.id links its article when live, else its hub.
+  2. article title match: the video title says most of what an article title says (IDF weighted overlap
+     of stemmed words) AND shares a word with the article's excerpt.
+  3. hub keyword: the video title carries one of a hub's \`keywords\` (topic map), and none of its \`not\` words.
+`;
+
 const LINE_ARTICLE = 'Read the full breakdown:';
 const LINE_TOPIC = 'Go deeper on this topic:';
 const escRe = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-/** The line this script writes, on the brand's own domain (either wording), so a re run replaces instead of stacking. */
 export const ourLinePattern = (site) => {
   const host = escRe(String(site || 'example.invalid').replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/.*$/, ''));
   return new RegExp(`^(Read the full breakdown|Go deeper on this topic): https?:\\/\\/(www\\.)?${host}\\/\\S*\\s*$`);
 };
 
-// ---------- text normalizing ----------
 const BASE_STOP = `a an the and or but if so of to in on at by for from with into over under about as is are was were be been being
 do does did done doing have has had having it its it's this that these those there here then than too very just
 i me my we our us you your yours he him his she her they them their what why how when where who whom which whose
@@ -49,11 +44,9 @@ business businesses company companies podcast episode ep video shorts short
 best top secret secrets tip tips truth real need needs want wants know knows use using used vs versus
 money million millions billion dollar dollars today now right before after`.split(/\s+/);
 let STOP = new Set(BASE_STOP);
-/** Add the brand's own words (the author's and brand's names, the show) to the stop list: every title says them. */
 export function useStopWords(extra = []) {
   STOP = new Set([...BASE_STOP, ...extra.flatMap((x) => String(x || '').toLowerCase().match(/[a-z0-9]+/g) || [])]);
 }
-// Words that mean the same thing for matching purposes.
 const LEMMA = {
   acquisition: 'acquire', acquisitions: 'acquire', acquiring: 'acquire', acquired: 'acquire', acquires: 'acquire',
   sell: 'sell', selling: 'sell', sold: 'sell', sale: 'sell', seller: 'sell', sellers: 'sell', sells: 'sell',
@@ -85,13 +78,8 @@ function stem(w) {
 export function tokens(s) {
   return [...new Set(normalize(s).split(' ').filter((w) => w && !STOP.has(w) && !/^\$?\d+[a-z]?$/.test(w)).map(stem).filter((w) => !STOP.has(w)))];
 }
-/** A hub's keyword list (plain words or phrases from the topic map) as patterns on normalize(title). */
 export const keywordRegexes = (words = []) => words.filter(Boolean).map((w) => new RegExp(`\\b${normalize(w).split(' ').map(escRe).join('\\s+')}\\w*\\b`));
 
-/**
- * The matcher. articles: [{ slug, title, excerpt, url }], topicMap: the brand's map,
- * hubUrl(hub) -> the hub's page url or null, videos: every video (for the word weights).
- */
 export function buildMatcher(articles, topicMap, videos, { hubUrl = () => null } = {}) {
   const liveSlugs = new Set(articles.map((a) => a.slug));
   const hubs = topicMap.hubs || [];
@@ -146,7 +134,6 @@ export function buildMatcher(articles, topicMap, videos, { hubUrl = () => null }
   };
 }
 
-// ---------- description editing ----------
 export function stripOurLine(desc, ourLine) {
   const lines = String(desc).replace(/\r\n/g, '\n').split('\n');
   for (let i = 0; i < lines.length; i++) {
@@ -158,7 +145,6 @@ export function stripOurLine(desc, ourLine) {
   }
   return lines.join('\n');
 }
-/** The description with our one line after its opening paragraph (or its first line, when that paragraph runs long). */
 export function withLine(desc, m, ourLine) {
   const line = `${m.kind === 'article' ? LINE_ARTICLE : LINE_TOPIC} ${m.url}`;
   const base = stripOurLine(desc || '', ourLine);
@@ -174,7 +160,6 @@ export function withLine(desc, m, ourLine) {
   return [...lines.slice(0, blank), '', line, ...(after.some((l) => l.trim()) ? ['', ...after] : [])].join('\n');
 }
 
-/** The brand's live articles from search.content_dir, with their public URLs. */
 export function readArticles(contentDir, site, blogPath = '/blog') {
   if (!contentDir || !fs.existsSync(contentDir)) return [];
   const base = `${String(site || '').replace(/\/$/, '')}${blogPath.replace(/\/$/, '')}`;
@@ -187,7 +172,6 @@ export function readArticles(contentDir, site, blogPath = '/blog') {
   });
 }
 
-// ---------- CLI ----------
 async function main(argv) {
   const project = await loadProject();
   const OUT = path.join(cacheDir(project.slug), 'yt-desc-links');
@@ -254,7 +238,7 @@ async function main(argv) {
     for (const { k, v } of all.sort((a, b) => String(b.v.snippet.publishedAt).localeCompare(String(a.v.snippet.publishedAt)))) {
       if (isShort(v) && !argv.includes('--include-shorts')) continue;
       const old = v.snippet.description || '';
-      if (cleaned.has(v.id) || old.startsWith('The short answer: ')) continue; // the cleaner lays out its own videos
+      if (cleaned.has(v.id) || old.startsWith('The short answer: ')) continue;
       const m = match(v);
       if (!m) continue;
       const next = withLine(old, m, ourLine);
@@ -273,6 +257,6 @@ async function main(argv) {
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
   const argv = process.argv.slice(2);
-  if (wantsHelp(argv)) { console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(2, 20).map((l) => l.replace(/^ \* ?/, '')).join('\n')); process.exit(0); }
+  if (wantsHelp(argv)) { console.log(HELP); process.exit(0); }
   main(argv).catch((e) => { console.error(`error: ${e.message}`); process.exit(1); });
 }

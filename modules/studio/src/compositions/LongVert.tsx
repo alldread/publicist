@@ -1,12 +1,3 @@
-// LongVert (2026-12-09): a 1080x1920 clip cut from a finished Long plan. Nothing is planned again: the clip
-// is a list of ranges of the long video's own timeline (plan.clip.segs), and every element is read from the long plan
-// at that time and put where a phone has room for it.
-//   the board   y 250 to 858 (a 16:9 window): the speaker's slide when the long video shows one, a definition or key line
-//               when the long video has one, otherwise his words typed big, three or so at a time (the long video's
-//               typed hook, kept running for the whole clip)
-//   the strip   y 858 to 960: one small line of his words while a slide or graphic holds the board
-//   the speaker      y 960 to 1920: the long video's own footage, framed on his face, with the long video's punch ins
-// Instagram's Reels chrome covers the top 14% and the bottom 35%: no words go there (the board and strip sit between).
 import React, { useEffect } from 'react';
 import { AbsoluteFill, Easing, Html5Audio, Img, OffthreadVideo, Sequence, continueRender, delayRender, interpolate, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
 import { Audio } from '@remotion/media';
@@ -20,31 +11,26 @@ const W = 1080, H = 1920;
 const BOARD = { y: 250, h: 608 };
 const STRIP = { y: 858, h: 102 };
 const ZONE = { y: 960, h: 960 };
-const FACE_Y = 1300;          // where his face point sits on the phone frame
-const K = 1.25;               // the footage's scale at rest (1920x1080 source)
+const FACE_Y = 1300;
+const K = 1.25;
 const EASE = Easing.bezier(0.16, 1, 0.3, 1);
 const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
 
 export type VertStyle = 'stack' | 'letterbox' | 'room' | 'push' | 'cutout';
-// The moves (2026-12-09). Every style takes any of them. Left out, a clip cycles through each list:
-// a new graphic move per graphic and a new shot per sentence. The words keep ONE move and ONE place for the whole clip.
-export const GRAPHIC_MOVES = ['rise', 'side', 'pop', 'drop', 'wipe'] as const;   // how a slide or card arrives
-export const WORD_MOVES = ['settle', 'pop', 'mark', 'one', 'type'] as const;       // how his words arrive
-export const SHOTS = ['wide', 'punch', 'drift', 'left', 'tight', 'right'] as const; // how the camera sits on him, changed on a hard cut
+export const GRAPHIC_MOVES = ['rise', 'side', 'pop', 'drop', 'wipe'] as const;
+export const WORD_MOVES = ['settle', 'pop', 'mark', 'one', 'type'] as const;
+export const SHOTS = ['wide', 'punch', 'drift', 'left', 'tight', 'right'] as const;
 export type GraphicMove = typeof GRAPHIC_MOVES[number];
 export type WordMove = typeof WORD_MOVES[number];
 export type Shot = typeof SHOTS[number];
 export type Moves = { graphic?: GraphicMove; words?: WordMove; shot?: Shot };
-// A clip's own visuals (2026-12-09). A long video shows a slide every 20 seconds or so; a phone clip needs something new to look
-// at every 3 to 5. These are made for the clip from what he says in it, drawn in the slides' palette, and they take the
-// board exactly as a slide does (every style, every graphic move). t0 and t1 are the long video's time.
 export type Visual = { t0: number; t1: number; tone?: 'navy' | 'cream' | 'rust' } & (
-  | { kind: 'number'; value: string; label?: string; kicker?: string; logo?: string }                     // one big figure, counted up
-  | { kind: 'stamp'; text: string; sub?: string; logo?: string }                                          // two or three words hit in hard
-  | { kind: 'line'; text: string; mark?: string }                                          // a sentence, one phrase underlined
-  | { kind: 'list'; title?: string; items: string[]; at?: number[] }                       // rows arriving one by one (at: seconds after t0)
-  | { kind: 'versus'; left: { label: string; value: string; logo?: string }; right: { label: string; value: string; logo?: string }; at?: number }   // two blocks, the second later
-  | { kind: 'bars'; bars: { label: string; value: number; show: string; logo?: string }[]; at?: number[] } // bars growing to scale
+  | { kind: 'number'; value: string; label?: string; kicker?: string; logo?: string }
+  | { kind: 'stamp'; text: string; sub?: string; logo?: string }
+  | { kind: 'line'; text: string; mark?: string }
+  | { kind: 'list'; title?: string; items: string[]; at?: number[] }
+  | { kind: 'versus'; left: { label: string; value: string; logo?: string }; right: { label: string; value: string; logo?: string }; at?: number }
+  | { kind: 'bars'; bars: { label: string; value: number; show: string; logo?: string }[]; at?: number[] }
 );
 export type Clip = { segs: [number, number][]; logos?: Record<string, string>; title?: string; style?: VertStyle; moves?: Moves; visuals?: Visual[]; outro?: { video?: string; seconds?: number; channel?: string } };
 type VPlan = EditPlan & { clip?: Clip; overlays?: Overlay[]; punches?: { t0: number; t1: number; z: number; push?: boolean }[] };
@@ -56,17 +42,10 @@ export const clipSegs = (clip?: Clip): Seg[] => {
 };
 const talkDuration = (clip?: Clip) => (clip?.segs || []).reduce((n, [a, b]) => n + (b - a), 0);
 const outroSeconds = (clip?: Clip) => (clip?.outro ? clip.outro.seconds ?? 2.8 : 0);
-/** The clip's whole length: his ranges, then the "watch on YouTube" card when the clip has one. */
 export const clipDuration = (clip?: Clip) => talkDuration(clip) + outroSeconds(clip);
 
 type W3 = { word: string; start: number; end: number };
-/**
- * His words: ONE line, in ONE place for the whole clip (2026-12-09). Up to three words (18
- * characters) at a time, centred, a new group at a sentence end or a pause. Every word of the group holds its place from
- * the start (unsaid words are there but clear), so nothing slides sideways as he talks. `move` is how a word arrives.
- */
 const Caption: React.FC<{ words: W3[]; t: number; y: number; h?: number; size?: number; move?: WordMove }> = ({ words, t, y, h = 120, size = 72, move = 'settle' }) => {
-  // the house captions every clip of his wears (Captions.tsx): Montserrat 900, capitals, white, the spoken word gold, a black edge
   const ink = COLORS.WHITE, hot = COLORS.GOLD2;
   const groups: W3[][] = [];
   let cur: W3[] = [];
@@ -102,7 +81,6 @@ const Caption: React.FC<{ words: W3[]; t: number; y: number; h?: number; size?: 
   );
 };
 
-/** The clip's headline: what holds the board when no graphic is on it (stack), and sits over the picture (letterbox). */
 const Headline: React.FC<{ text: string; y: number; h: number; size?: number }> = ({ text, y, h, size = 104 }) => (
   <div style={{ position: 'absolute', left: 72, width: W - 144, top: y, height: h, display: 'flex', flexDirection: 'column', justifyContent: 'center', fontFamily: SLIDE.face }}>
     <div style={{ width: 120, height: 10, background: SLIDE.rust, marginBottom: 28 }} />
@@ -110,7 +88,6 @@ const Headline: React.FC<{ text: string; y: number; h: number; size?: number }> 
   </div>
 );
 
-/** the speaker's slide in the board: the slide's own wide margins are trimmed so its words read on a phone. */
 const BoardSlide: React.FC<{ src: string; lt: number; dur: number }> = ({ src, lt, dur }) => {
   const a = interpolate(lt, [0, 0.32], [0, 1], { ...clamp, easing: EASE });
   const out = interpolate(lt, [dur - 0.18, dur], [1, 0], clamp);
@@ -121,7 +98,6 @@ const BoardSlide: React.FC<{ src: string; lt: number; dur: number }> = ({ src, l
   );
 };
 
-/** A definition or a key line from the long video, set for the board. */
 const BoardCard: React.FC<{ o: Overlay; lt: number }> = ({ o, lt }) => {
   const dur = o.t1 - o.t0;
   const a = Math.min(interpolate(lt, [0, 0.32], [0, 1], { ...clamp, easing: EASE }), interpolate(lt, [dur - 0.2, dur], [1, 0], clamp));
@@ -155,23 +131,21 @@ const BoardCard: React.FC<{ o: Overlay; lt: number }> = ({ o, lt }) => {
   );
 };
 
-/** One of the clip's own visuals, drawn 1080x608 in the slides' palette. Everything inside it moves on its own clock. */
 const BoardVisual: React.FC<{ v: Visual; lt: number; onCream?: boolean }> = ({ v, lt, onCream }) => {
   const dur = v.t1 - v.t0;
   const out = interpolate(lt, [dur - 0.2, dur], [1, 0], clamp);
   const tone0 = v.tone || (v.kind === 'line' || v.kind === 'list' ? 'cream' : 'navy');
-  const tone = onCream && tone0 === 'cream' ? 'navy' : tone0;   // on the cutout style's cream wall a cream card would vanish
+  const tone = onCream && tone0 === 'cream' ? 'navy' : tone0;
   const bg = tone === 'cream' ? SLIDE.cream : tone === 'rust' ? SLIDE.rust : SLIDE.navy;
   const fg = tone === 'cream' ? SLIDE.ink : SLIDE.cream, hot = tone === 'cream' ? SLIDE.rust : tone === 'rust' ? SLIDE.navy : SLIDE.peach, soft = tone === 'cream' ? SLIDE.muted : 'rgba(245,241,230,.72)';
   const inAt = (at: number, d = 0.34) => interpolate(lt, [at, at + d], [0, 1], { ...clamp, easing: EASE });
   const back = (at: number) => interpolate(lt, [at, at + 0.3], [0, 1], { ...clamp, easing: Easing.out(Easing.back(2)) });
   const wrap: React.CSSProperties = { position: 'absolute', inset: 0, background: bg, opacity: out, fontFamily: SLIDE.face, color: fg, padding: '0 72px', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', justifyContent: 'center' };
   if (v.kind === 'number') {
-    // the figure counts up to its value over 0.7 s (digits only; the signs and letters around them stay put)
     const m = v.value.match(/^([^0-9]*)([0-9][0-9,.]*)(.*)$/);
     const p = interpolate(lt, [0.1, 0.8], [0, 1], { ...clamp, easing: Easing.out(Easing.cubic) });
     let shown = v.value;
-    if (m && Number(m[2].replace(/,/g, '')) >= 10) {   // a single digit (question 3, three partners) never counts up from 0
+    if (m && Number(m[2].replace(/,/g, '')) >= 10) {
       const target = Number(m[2].replace(/,/g, '')), dec = (m[2].split('.')[1] || '').length; const n = target * p; shown = m[1] + (dec ? n.toFixed(dec) : Math.round(n).toLocaleString('en-US')) + m[3]; }
     return (
       <div style={wrap}>
@@ -236,7 +210,6 @@ const BoardVisual: React.FC<{ v: Visual; lt: number; onCream?: boolean }> = ({ v
     );
     return <div style={{ ...wrap, flexDirection: 'row', alignItems: 'center', gap: 28, padding: '0 56px' }}>{block(v.left, a, false)}{block(v.right, b, true)}</div>;
   }
-  // bars: each grows to its share of the biggest, its figure riding the end
   const max = Math.max(...v.bars.map((b) => b.value));
   return (
     <div style={{ ...wrap, gap: 30 }}>
@@ -256,11 +229,6 @@ const BoardVisual: React.FC<{ v: Visual; lt: number; onCream?: boolean }> = ({ v
   );
 };
 
-/**
- * A company's own logo (2026-12-09). A name from plan.clip.logos (or kit/logos, fetched with logo-fetch.mjs), on a white chip so any mark reads
- * on navy, cream or rust.
- */
-// the clip's own logo files (plan.clip.logos {name: path}, staged by render.mjs); a name not there is kit/logos/<name>.png
 let LOGOS: Record<string, string> = {};
 const Logo: React.FC<{ name: string; h: number; style?: React.CSSProperties }> = ({ name, h, style }) => (
   <div style={{ display: 'inline-flex', alignSelf: 'flex-start', background: '#fff', borderRadius: h * 0.2, padding: `${h * 0.16}px ${h * 0.26}px`, boxShadow: '0 6px 18px rgba(8,14,30,.22)', ...style }}>
@@ -268,7 +236,6 @@ const Logo: React.FC<{ name: string; h: number; style?: React.CSSProperties }> =
   </div>
 );
 
-/** Where a board piece (drawn 1080x608) sits: its corner, its width, and for a floating card a radius, shadow and tilt. */
 const Frame: React.FC<{ x?: number; y: number; w?: number; r?: number; lift?: boolean; tilt?: number; move?: GraphicMove; lt?: number; children: React.ReactNode }> = ({ x = 0, y, w = W, r = 0, lift, tilt = 0, move = 'rise', lt = 9, children }) => {
   const a = interpolate(lt, [0, 0.4], [0, 1], { ...clamp, easing: EASE });
   const b = interpolate(lt, [0, 0.36], [0, 1], { ...clamp, easing: Easing.out(Easing.back(1.7)) });
@@ -284,10 +251,6 @@ const Frame: React.FC<{ x?: number; y: number; w?: number; r?: number; lift?: bo
   );
 };
 
-/**
- * The end card (2026-12-09). It rises over the last frame as he finishes: the YouTube mark, "Watch the
- * full video", the video's name. Everything sits inside the Reels safe zone. The chime (a soft shimmer) peaks about 15 dB under his voice.
- */
 const EndCard: React.FC<{ lt: number; video?: string; channel?: string }> = ({ lt, video, channel }) => {
   const up = interpolate(lt, [0, 0.32], [0, 1], { ...clamp, easing: EASE });
   const pop = interpolate(lt, [0.18, 0.5], [0, 1], { ...clamp, easing: Easing.out(Easing.back(2)) });
@@ -307,12 +270,6 @@ const EndCard: React.FC<{ lt: number; video?: string; channel?: string }> = ({ l
   );
 };
 
-// The styles (2026-12-09):
-//   stack      the board over the speaker (the first one made)
-//   letterbox  the YouTube picture itself, whole, with his words big under it
-//   room       closest to the YouTube video: his cutout zoomed out in his own room, the graphics as cards over his head
-//   push       the speaker full screen; he moves down and makes room as a graphic slides in above him
-//   cutout     the speaker cut out and standing on the graphics: a cream and navy board, the slides as tilted cards behind him
 export const LongVert: React.FC<VPlan> = (plan) => {
   useBrand(plan);
   LOGOS = plan.clip?.logos || {};
@@ -324,30 +281,23 @@ export const LongVert: React.FC<VPlan> = (plan) => {
   const talk = talkDuration(plan.clip), outroS = outroSeconds(plan.clip);
   const seg = segs.find((s) => tc >= s.off && tc < s.off + (s.b - s.a)) || segs[segs.length - 1];
   if (!seg) return <AbsoluteFill style={{ background: SLIDE.navy }} />;
-  const t = seg.a + (tc - seg.off);   // the long video's time
+  const t = seg.a + (tc - seg.off);
   const inSeg = (x: number) => x >= seg.a - 0.001 && x < seg.b;
 
-  // what the long video shows at t
-  // a visual made for the clip wins over the long video's slide or card at the same moment: it was drawn for a phone
   const vis = (plan.clip?.visuals || []).find((v) => t >= v.t0 && t < v.t1 && inSeg(v.t0));
   const beat = vis ? undefined : (plan.beats || []).find((b) => t >= b.t0 && t < b.t1 && (b.items || []).some((it) => it.kind === 'slide' && it.src));
   const slide = beat ? beat.items.find((it) => it.kind === 'slide') : null;
   const card = vis ? undefined : (plan.overlays || []).find((o) => (o.kind === 'define' || o.kind === 'line') && t >= o.t0 && t < o.t1);
   const words = (plan.words || []).filter((w) => inSeg(w.start)) as W3[];
   const busy = Boolean(slide || card || vis);
-  // the graphic on the board, and how far in it is (0 to 1, eased both ways): what the push style moves on
   const g0 = slide && beat ? Math.max(beat.t0, seg.a) : card ? Math.max(card.t0, seg.a) : vis ? vis.t0 : 0;
   const g1 = slide && beat ? Math.min(beat.t1, seg.b) : card ? Math.min(card.t1, seg.b) : vis ? Math.min(vis.t1, seg.b) : 0;
-  // a graphic that is up as the clip opens is already settled at frame 0: the first frame is the hook, never an empty
-  // board or a figure still counting up from zero
   const lead = busy && seg.off + g0 - seg.a < 0.35 ? 1.5 : 0;
-  const held = (x: number) => (lead ? Math.max(x, lead) : x);   // time already past every entrance, then running as usual
+  const held = (x: number) => (lead ? Math.max(x, lead) : x);
   const gl = held(t - g0);
   const gp = busy ? Math.min(interpolate(gl, [0, 0.42], [0, 1], { ...clamp, easing: EASE }), interpolate(t, [g1 - 0.32, g1], [1, 0], { ...clamp, easing: Easing.inOut(Easing.cubic) })) : 0;
   const graphic = slide && beat ? <BoardSlide src={slide.src as string} lt={gl} dur={g1 - g0} /> : card ? <BoardCard o={card} lt={held(t - card.t0)} /> : vis ? <BoardVisual v={vis} lt={held(t - vis.t0)} onCream={style === 'cutout'} /> : null;
 
-  // push only: graphics that follow each other within 1.6 s are one block, and he stays down for the whole block instead
-  // of bobbing up and down between them (2026-12-09)
   const spans: [number, number][] = [];
   for (const sg of segs) {
     const put = (x0: number, x1: number) => { const p0 = Math.max(x0, sg.a), p1 = Math.min(x1, sg.b); if (p1 - p0 > 0.3) spans.push([sg.off + p0 - sg.a, sg.off + p1 - sg.a]); };
@@ -361,18 +311,13 @@ export const LongVert: React.FC<VPlan> = (plan) => {
   const block = blocks.find((b) => tc >= b[0] && tc < b[1]);
   const bp = block ? Math.min(block[0] < 0.35 ? 1 : interpolate(tc - block[0], [0, 0.5], [0, 1], { ...clamp, easing: EASE }), interpolate(tc, [block[1] - 0.45, block[1]], [1, 0], { ...clamp, easing: Easing.inOut(Easing.cubic) })) : 0;
 
-  // which moves play now: the clip's own pick, or the next one in each list
   const toClip = (x: number) => { const sg = segs.find((q) => x >= q.a - 0.001 && x < q.b); return sg ? sg.off + x - sg.a : -1; };
   const starts = [...(plan.beats || []).filter((b) => (b.items || []).some((it) => it.kind === 'slide' && it.src)).map((b) => b.t0), ...(plan.overlays || []).filter((o) => o.kind === 'define' || o.kind === 'line').map((o) => o.t0), ...(plan.clip?.visuals || []).map((v) => v.t0)]
     .map((x) => toClip(Math.max(x, segs.find((q) => x < q.b && x >= q.a - 3)?.a ?? x))).filter((x) => x >= 0).sort((p, q) => p - q);
-  const gi = Math.max(0, starts.filter((x) => x <= tc + 0.001).length - 1);          // which graphic this is
+  const gi = Math.max(0, starts.filter((x) => x <= tc + 0.001).length - 1);
   const mv = plan.clip?.moves || {};
-  const gMove = mv.graphic || 'rise';   // one way in for a whole clip (2026-12-09)
-  const wMove = mv.words || 'settle';   // one way for the words in a clip: a change mid clip reads as a mistake
-  // his framing: a new shot on a hard cut at a sentence start, no sooner than 2.8 s after the last (the jump cut that
-  // keeps a talking head moving). wide 1.0, punch 1.1, drift a slow push, left and right a punch set off to a side, tight 1.18
-  // calmer since 2026-12-09: a new shot no sooner than 6 s after the last, wide and punch only (the side shots, the
-  // drift and the tight one stay as a clip's own pick), and none at all where the layout already moves him (push)
+  const gMove = mv.graphic || 'rise';
+  const wMove = mv.words || 'settle';
   const CUT_GAP = 6, CALM: Shot[] = ['wide', 'punch'];
   const shots: { at: number; kind: Shot }[] = [];
   for (const sg of segs) {
@@ -390,7 +335,6 @@ export const LongVert: React.FC<VPlan> = (plan) => {
   const dx = shot === 'left' ? -44 : shot === 'right' ? 44 : 0;
   const s = plan.stage!;
   const segIn = 1;
-  // each range's frames, end to end with no gap; the last one runs past the end so the final frame is never empty
   const span = (sg: Seg, i: number) => ({ from: Math.round(sg.off * fps), durationInFrames: Math.max(1, Math.round((sg.off + sg.b - sg.a) * fps) - Math.round(sg.off * fps)) + (i === segs.length - 1 ? 4 + (outroS ? 12 : 0) : 0) });
   const outro = outroS ? (
     <>
@@ -399,7 +343,6 @@ export const LongVert: React.FC<VPlan> = (plan) => {
       <Sequence from={Math.round((talk + 0.15) * fps)} durationInFrames={Math.round((outroS - 0.15) * fps)} layout="none"><Audio src={staticFile('sfx/shimmer.wav')} volume={(f) => 0.3 * interpolate(f, [(outroS - 0.6) * fps, (outroS - 0.15) * fps], [1, 0], clamp)} /></Sequence>
     </>
   ) : null;
-  /** the speaker (the footage, or his cutout) at scale k with his face point at (540, faceY); dy is the parent's top. */
   const speaker = (k: number, faceY: number, o: { cut?: boolean; dy?: number; shadow?: boolean } = {}) => segs.map((sg, i) => (
     <Sequence key={`${o.cut ? 'c' : 'v'}${i}`} {...span(sg, i)} layout="none">
       <OffthreadVideo src={staticFile(o.cut ? plan.matte! : plan.base)} muted transparent={o.cut} trimBefore={Math.round(sg.a * fps)}
@@ -411,14 +354,11 @@ export const LongVert: React.FC<VPlan> = (plan) => {
       <Html5Audio src={staticFile(plan.base)} trimBefore={Math.round(sg.a * fps)} />
     </Sequence>
   ));
-  // a soft whoosh as a slide lands, like the long video
   const whoosh = plan.sfx !== false ? segs.flatMap((sg, i) => (plan.beats || []).filter((b) => b.t0 >= sg.a && b.t0 < sg.b - 0.5 && (b.items || []).some((it) => it.kind === 'slide'))
     .map((b, j) => <Sequence key={`${i}-${j}`} from={Math.round((sg.off + b.t0 - sg.a) * fps)} durationInFrames={Math.round(0.6 * fps)} layout="none"><Audio src={staticFile('sfx/stage/whoosh.wav')} volume={0.22} /></Sequence>)) : null;
 
   const title = plan.clip?.title || '';
   if (style === 'letterbox') {
-    // the YouTube picture itself (the Long composition, playing the same ranges), 1080x608, the headline over it and
-    // his words in one line under it
     const Y = title ? 470 : 380, sc = W / 1920;
     return (
       <AbsoluteFill style={{ background: '#0b1326' }}>
@@ -438,14 +378,8 @@ export const LongVert: React.FC<VPlan> = (plan) => {
     );
   }
 
-  // where his words sit for the whole clip. room and cutout: over his chest, under his chin (the house place, a little
-  // lower because he is zoomed out). push: over his head, the one place that is free both when he fills the frame and
-  // when he has moved down for a graphic
   const CAP_Y = 268, CHEST_Y = 1462, TOP_Y = 262;
   if (style === 'room') {
-    // his own room behind him (the clean plate, covering the phone), his cutout zoomed out so his head and shoulders
-    // sit in the lower two thirds, the long video's graphics as cards behind his head, his words in one line on top
-    // the parallax the long video uses: as a card comes in he eases back and down a touch and the room slides the other way
     const k = 1.45 * z * (1 + 0.05 * gp), faceY = H - (1080 - s.faceY) * 1.45 + 26 * gp;
     return (
       <AbsoluteFill style={{ background: '#0b1326', overflow: 'hidden' }}>
@@ -460,8 +394,6 @@ export const LongVert: React.FC<VPlan> = (plan) => {
   }
 
   if (style === 'cutout') {
-    // the speaker cut out and standing on the graphics: cream above, a navy floor behind his shoulders, his words in ink in
-    // one line on top, the slides as cards tilted a touch behind his head
     const k = 1.5 * z * (1 + 0.05 * gp), faceY = H - (1080 - s.faceY) * 1.5 + 26 * gp;
     return (
       <AbsoluteFill style={{ background: SLIDE.cream, overflow: 'hidden' }}>
@@ -476,8 +408,6 @@ export const LongVert: React.FC<VPlan> = (plan) => {
   }
 
   if (style === 'push') {
-    // the speaker full screen with his words in one line over his head; when a graphic comes he moves down and back and it
-    // slides in under the words, which never move
     const PANEL = CAP_Y + 130 + BOARD.h + 12, DOWN = PANEL + 330;
     const k = (H / 1080 - 0.43 * bp) * z, faceY = s.faceY * (H / 1080) + (DOWN - s.faceY * (H / 1080)) * bp;
     return (
@@ -495,10 +425,7 @@ export const LongVert: React.FC<VPlan> = (plan) => {
     );
   }
 
-  // stack: the board over the speaker. The board holds the clip's headline until a graphic takes it. the speaker is the top
-  // layer (2026-12-09): his room fills the lower part, and his cutout sits on it in the same place with his
-  // head rising over the line onto the board. No fade over the footage. His words sit over his chest, like room and cutout.
-  const SEAM = 940, FY = 1180, KA = 1.4;   // 1.4 fills to the bottom edge and lifts his hair about 110 px over the line
+  const SEAM = 940, FY = 1180, KA = 1.4;
   return (
     <AbsoluteFill style={{ background: SLIDE.navy }}>
       <div style={{ position: 'absolute', left: 0, top: SEAM, width: W, height: H - SEAM, overflow: 'hidden', background: '#0b1326' }}>

@@ -1,26 +1,4 @@
 #!/usr/bin/env node
-/**
- * intake.mjs: notice a new recording in the brand's recordings folder, wait until it is finished, then
- * hand it on: copy it to where the edit runs (this computer, or the GPU box) and start the edit command the
- * brand names. Off unless the brand says modules.intake: true. It never posts anything.
- *
- *   intake.mjs scan   --client <slug>                 the takes newer than the high water mark: ready, skipped, recording
- *   intake.mjs run    --client <slug> [--dry-run] [--now] [--only "<file>"]
- *                                                     hand on each ready take, one at a time, inside the window
- *   intake.mjs status --client <slug>                 one line per take handed on or failing
- *
- * Settings (brand.yaml, intake:):
- *   folder       where recordings land (an OBS folder, a synced folder). Read only: nothing there is moved or deleted.
- *   window       "21:00-07:00": copies only run in these hours (brand zone), so a big copy never slows the day.
- *   min_minutes, min_mb_per_minute   below these a take is a test and is skipped (defaults 4 and 100).
- *   send_to      local (default) or gpu (the GPU box from lib/gpu.mjs, into GPU_WORKDIR/intake/)
- *   dest         for local: where the copy goes (default <cache>/<slug>/intake)
- *   on_new       a command run after each copy, with {file} and {slug} filled in (quoted for you), for
- *                example the long form module's edit command. Empty: the owner is notified instead.
- * The first run ever sets the high water mark to now, so old recordings already in the folder are never sent.
- * A take that fails is tried again next run; after 3 failures one notification goes out.
- * State: <cache>/<slug>/state/intake.json
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -36,7 +14,6 @@ const USAGE = 'usage: intake.mjs scan|run|status --client <slug> [--dry-run] [--
 const MAX_FAILS = 3;
 const shq = s => `'${String(s).replace(/'/g, `'\\''`)}'`;
 
-/** The on_new command with {file} and {slug} filled in, each quoted for the shell. */
 export function fillCommand(template, vars) {
   return String(template).replace(/\{(\w+)\}/g, (m, k) => (k in vars ? shq(vars[k]) : m));
 }
@@ -66,7 +43,6 @@ async function main() {
   const rules = { ...RULES, minMinutes: Number(cfg.min_minutes ?? RULES.minMinutes), minMbPerMin: Number(cfg.min_mb_per_minute ?? RULES.minMbPerMin) };
   const rows = fs.readdirSync(folder).filter(n => !n.startsWith('.')).map(name => { const st = fs.statSync(path.join(folder, name)); return st.isFile() ? { name, size: st.size, mtime: st.mtimeMs / 1000 } : null; }).filter(Boolean);
   let takes = describeTakes(rows, { now, tz, rules });
-  // a take whose name carries no time needs its length measured once
   for (const t of takes.filter(t => t.kind === 'waiting')) { const r = rows.find(x => x.name === t.name); if (r) r.seconds = seconds(path.join(folder, t.name)); }
   takes = newTakes(describeTakes(rows, { now, tz, rules }), state.highWater).filter(t => !only || t.name === only);
   if (cmd === 'scan') { for (const t of takes) console.log(`${t.kind.padEnd(9)} ${t.name.padEnd(32)} ${t.minutes ?? '?'} min, ${gb(t.size)}${t.why ? `  (${t.why})` : ''}${state.takes[t.name] ? `  [${state.takes[t.name].status}]` : ''}`); if (!takes.length) console.log('no new recordings'); return; }

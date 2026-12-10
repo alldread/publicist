@@ -1,32 +1,9 @@
 #!/usr/bin/env python3
-"""
-card-mock.py — one still per proof card, taken from the clip as it plays, for the review gate (the owner sees each card before it ships).
-
-"Show me the screenshots you intend to use before you do it." At the review gate every clip with proof cards
-(an article headline, a YouTube card, a web page) shows each card on the real frame at play size with the speaker in front,
-and a Remove button per card. This makes those stills and the list the gate reads.
-
-The still is the FINAL render's own frame at the middle of the card's time on screen (crop: the hook bar plus the
-video, about 540 px wide), so what gets approved is exactly what plays. Only when the render is missing (or
---composite) is it rebuilt: the base frame, the card at its measured spot with a soft shadow, the speaker's matte on top
-That rebuild has no hook text and no card animation, so the render wins.
-
-Usage: python card-mock.py <slug>.edit.json --out-dir <dir> [--video <final.mp4>] [--width 540] [--composite]
-  --video      the render to read (default <plan dir>/<slug>.mp4)
-  writes       <dir>/<slug>.card-<id>.jpg per card and <dir>/<slug>.cards.json:
-               [{id, proof, title, sub, url, t0, t1, mock}] (t0/t1 = seconds the card is on screen, mock = the jpg's file name)
-               a plan with no proof cards writes [] and exits 0
-
-Which cards: the ones the studio renderer really draws (plan-core.js renderableCues: render !== false, confidence over the
-floor, never three things at once) that are proof or picture cards (kind proof, web or image) with a src. The layout
-(where the video and the hook sit per look) and each card's window (runTiming, for a run of cards) come from
-plan-core.js itself through node, so this never drifts from the renderer.
-"""
 import argparse, json, os, subprocess, sys
 try:
     import cv2
     import numpy as np
-except ImportError:   # --help still works before the Python packages are installed (pip install -r requirements.txt)
+except ImportError:
     if not ({'-h', '--help'} & set(sys.argv)):
         raise
     cv2 = np = None
@@ -36,7 +13,6 @@ CORE = os.path.join(HERE, '..', 'studio', 'src', 'plan-core.js')
 FFMPEG = os.environ.get('FFMPEG_PATH') or 'ffmpeg'
 CARD_KINDS = ('proof', 'web', 'image')
 
-# plan-core.js does the layout and the timing; node prints {layout, inset, cues:[{..., enter, exit}]}
 NODE = r"""
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -49,21 +25,17 @@ const cues = renderableCues(p).map((c) => ({ ...c, ...runTiming(c) }));
 console.log(JSON.stringify({ layout: layoutFor(p), inset: insetFor(p), cues }));
 """
 
-
 def plan_info(plan_path):
     out = subprocess.run(['node', '--input-type=module', '-e', NODE, CORE, plan_path], capture_output=True, text=True)
     if out.returncode:
         sys.exit(f'[card-mock] plan-core failed: {out.stderr.strip()}')
     return json.loads(out.stdout)
 
-
 def grab(path, t):
-    """One frame at t seconds, exact (ffmpeg decodes up to it), as a BGR array; None when there is none."""
     r = subprocess.run([FFMPEG, '-v', 'error', '-ss', f'{max(0, t):.3f}', '-i', path, '-frames:v', '1', '-f', 'image2pipe', '-vcodec', 'png', '-'], capture_output=True)
     if r.returncode or not r.stdout:
         return None
     return cv2.imdecode(np.frombuffer(r.stdout, np.uint8), cv2.IMREAD_COLOR)
-
 
 def rounded_mask(h, w, r):
     m = np.zeros((h, w), np.uint8)
@@ -71,9 +43,7 @@ def rounded_mask(h, w, r):
     for cx, cy in ((r, r), (w - r, r), (r, h - r), (w - r, h - r)): cv2.circle(m, (cx, cy), r, 255, -1)
     return m.astype(np.float32) / 255
 
-
 def composite(plan, info, cue, t, plan_dir):
-    """The fallback: a 1080x1920 canvas rebuilt from the base, the card and the speaker's matte (no hook, no animation)."""
     W, H = (plan.get('size') or [1080, 1920])
     lay, inset = info['layout'], info['inset']
     base = plan['base'] if os.path.isabs(plan['base']) else os.path.join(plan_dir, plan['base'])
@@ -82,7 +52,6 @@ def composite(plan, info, cue, t, plan_dir):
         sys.exit(f'[card-mock] no frame at {t:.2f}s in {base}')
     alpha_path = base[:-4] + '.alpha.mp4' if base.endswith('.mp4') else None
     a = grab(alpha_path, t) if alpha_path and os.path.exists(alpha_path) else None
-    # where the base sits on the canvas: the inset (bars, BL) or the video band of the look, cover fit
     if inset:
         x, y, w, h = int(inset['x']), int(inset['y']), int(inset['w']), int(inset['h'])
     else:
@@ -111,9 +80,8 @@ def composite(plan, info, cue, t, plan_dir):
         full = canvas.copy(); full[y0:y1, x0:x1] = c[y0 - cy:y1 - cy, x0 - cx:x1 - cx]
         canvas = canvas * (1 - m[..., None]) + full * m[..., None]
         if cue.get('placement') == 'behind':
-            canvas = canvas * (1 - person[..., None]) + room * person[..., None]   # the speaker on top, then the card, then the room
+            canvas = canvas * (1 - person[..., None]) + room * person[..., None]
     return canvas.astype(np.uint8)
-
 
 def main():
     ap = argparse.ArgumentParser(description='Review gate stills of every proof card, from the final render.')
@@ -132,7 +100,6 @@ def main():
         print(f'[card-mock] warning: {os.path.basename(video)} is older than the plan; re render first or the stills may not match', file=sys.stderr)
     if not use_render:
         print(f'[card-mock] {"--composite" if args.composite else "no render at " + video}: rebuilding each frame from the base and the matte (no hook text)', file=sys.stderr)
-    # the crop: the hook bar plus the video (bars: hook above, coaching: hook below, full frame: the whole canvas)
     H = (plan.get('size') or [1080, 1920])[1]
     y0 = max(0, min(int(lay['videoTop']), int(lay['hookTop'])))
     y1 = min(H, max(int(lay['videoTop']) + int(lay['videoH']), int(lay['hookTop']) + int(lay['hookH'])))
@@ -157,7 +124,6 @@ def main():
         json.dump(cards, fh, indent=1)
     print(f'[card-mock] {slug}: {len(cards)} card(s), from the {"render" if use_render else "base + matte"} -> {out}', file=sys.stderr)
     print(out)
-
 
 if __name__ == '__main__':
     main()

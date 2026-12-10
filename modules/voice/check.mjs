@@ -1,20 +1,4 @@
 #!/usr/bin/env node
-/**
- * check.mjs: the lookup and the smart checker for the writing model. Everything the writer produces is verified.
- *
- *  lookup(text): the person's real words on the same topic, from their own transcripts (the passages built by
- *    corpus.mjs, held out ones left out) plus the brand's voice.md and any extra method notes, ranked by BM25. No GPU,
- *    no API: plain word statistics, fast enough to run per paragraph.
- *  judge(items): Claude (headless) reads each rewritten paragraph against its input and the person's real words on
- *    that topic, and answers per paragraph: ok, or what is wrong. It checks what the fact lock cannot: an added claim
- *    or story detail, a line the person would not say, a broken join, the brand's house rules.
- *  repair(items): Claude's smallest fix of a failed paragraph, keeping the writer's wording. The fix is judged again.
- *
- * CLI:
- *   node check.mjs lookup "<text>" --client <slug>
- *   node check.mjs judge <in.md> <out.md> --client <slug>
- * A checker that fails (Claude down, no answer) marks a paragraph "not checked", never "ok".
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,7 +11,6 @@ export { terms, buildIndex, search };
 
 export function voiceDir(project) { return path.join(cacheDir(project.slug), 'voice'); }
 
-/** The corpus: the person's passages (train split only; the held out ones are the blind test) and the method notes cut into paragraphs. */
 export function loadCorpus({ passages, notes = [] } = {}) {
   const docs = [];
   if (passages && fs.existsSync(passages)) for (const line of fs.readFileSync(passages, 'utf8').split('\n')) {
@@ -56,7 +39,6 @@ export function makeLookup(docs) {
   return (text, k = 3) => ({ words: search(index, text, k, 'their words'), method: search(index, text, 2, 'method') });
 }
 
-// ------------------------------------------------------------------ the checker
 export function rules(persona, houseRules = []) {
   return `You are checking a script for ${persona}'s videos. A writer (a model trained on their transcripts, or Claude using their voice notes)
 rewrote each paragraph of a draft so it sounds like ${persona} talking. Your job is to verify every rewritten paragraph against its input.
@@ -80,7 +62,6 @@ Do not polish, do not tidy grammar that is merely spoken, do not add anything ne
 the INPUT writes them. Answer ONLY a JSON array: [{"n": <number>, "text": "<the fixed paragraph>"}]`;
 }
 
-/** Claude, answering JSON. */
 export async function claudeJSON(prompt, opts = {}) {
   const out = await claudeText(prompt, { timeoutMs: 240000, ...opts });
   const m = out.match(/\[[\s\S]*\]/);
@@ -96,7 +77,6 @@ async function batched(items, size, parallel, fn) {
   await Promise.all(Array.from({ length: Math.min(parallel, groups.length) }, worker));
 }
 
-/** items: [{n, input, output, before?}] -> [{n, ok, problems, fix}] (batches of 10, three at a time). */
 export async function judge(items, { persona = 'the speaker', houseRules = [], lookup = () => ({ words: [], method: [] }), batch = 10, parallel = 3, ask = claudeJSON } = {}) {
   const results = [];
   await batched(items, batch, parallel, async (g) => {
@@ -121,7 +101,6 @@ ${refs.method.length ? `VOICE NOTES:\n${refs.method.map((r) => `- ${r.text.slice
   return results.sort((a, b) => a.n - b.n);
 }
 
-/** items: [{n, input, output, problems}] -> [{n, text}] */
 export async function repair(items, { persona = 'the speaker', batch = 8, parallel = 3, ask = claudeJSON } = {}) {
   const results = [];
   await batched(items, batch, parallel, async (g) => {
@@ -133,14 +112,12 @@ export async function repair(items, { persona = 'the speaker', batch = 8, parall
   return results;
 }
 
-/** The brand's written house rules as one list for the checker. */
 export function brandHouseRules(project) {
   const r = projectGet(project, 'voice.house_rules', []) || [];
   const banned = projectGet(project, 'voice.banned_phrases', []) || [];
   return [...r, ...(banned.length ? [`Never use these phrases: ${banned.map((b) => `"${b}"`).join(', ')}.`] : [])];
 }
 
-// ------------------------------------------------------------------ CLI
 async function main() {
   const argv = process.argv.slice(2).filter((a, i, all) => !(a === '--client' || all[i - 1] === '--client' || a.startsWith('--client=')));
   const [cmd, a, b] = argv;

@@ -1,33 +1,4 @@
 #!/usr/bin/env node
-/**
- * articles-engine.mjs: the standing articles job. It turns the brand's own recorded words (podcast
- * and coaching transcripts, the bio, the voice file) into search articles for the brand's site,
- * one question from the topic map at a time. A person approves every article before it goes out.
- *
- *   map | pick [--n 3] | status
- *   serp <qid> | source <qid> | draft <qid> | check <qid|file> | recheck <qid>
- *   review <qid...>        the model review (rubric in rules/review-rubric.md) of drafted articles
- *   stage <qid...>         write the review folder and open the review page (one card per article)
- *   publish [slug...]      copy ONLY approved, unchanged articles into search.content_dir
- *                          [--review <dir>] [--run-hook] (runs search.publish_hook afterwards)
- *   upgrade                Search Console pages in positions 4 to 20 worth improving (OpenSEO, free)
- *   run [--n 3]            pick, research, draft, check, model review, stage. It never publishes.
- * Every command takes --client <slug> and --dry-run (reads are real; writes and model calls are skipped).
- *
- * Where things live:
- *   topic map     <brand folder>/search/topic-map.json (search.topic_map overrides; example in examples/)
- *   state         <cache>/<brand>/articles/{state.json,briefs,drafts,serp,review,logs}
- *   evidence      paths.podcast_catalog + <cache>/<brand>/podcast/transcripts/<recording_id>.txt
- *                 paths.coaching_catalog + <cache>/<brand>/coaching/transcripts/<video_id>.vtt
- *                 voice.file, search.bio_file, search.frameworks_file (all optional but the voice file)
- *   site          search.content_dir (Markdown posts with frontmatter), search.blog_path, search.cta_path
- * Fixture overrides for tests: ARTICLES_CACHE_DIR, ARTICLES_MAP_PATH, ARTICLES_CONTENT_DIR.
- *
- * Private coaching never goes to a model raw: tagged teaching windows only, a conservative sentence
- * filter, then a privacy and attribution review on every draft before it can be staged.
- * Model: claude -p --model $PUBLICIST_MODEL (default opus). One paid OpenSEO call per question at
- * most (get_serp_results, about 5 credits), cached 30 days, only when OpenSEO is set up AND search.openseo.serp_research is true.
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
@@ -62,7 +33,6 @@ const USAGE = `usage: articles-engine.mjs <command> --client <slug> [--dry-run]
   upgrade | run [--n 3]
 Nothing is published without the owner's approval on the review page.`;
 
-// ------------------------------------------------------------------ context (filled by init)
 let P, CACHE, MAP, CONTENT_DIR, CLOCK;
 const log = (s) => String(s).split('\n').forEach((line) => console.log(`[articles] ${line}`));
 const now = () => new Date().toISOString();
@@ -99,7 +69,6 @@ function question(id) {
   }
   throw new Error(`Unknown question ${id}`);
 }
-/** Replace only the question objects named in patches; the map's layout and other edits stay as they are. */
 export function patchQuestionsText(text, patches) {
   const spans = []; let quoted = false, escaped = false; const stack = [];
   for (let i = 0; i < text.length; i++) {
@@ -123,7 +92,7 @@ function posts() {
   if (!exists(CONTENT_DIR)) return [];
   return fs.readdirSync(CONTENT_DIR).filter((f) => f.endsWith('.md')).sort().flatMap((file) => {
     try { const parsed = parsePostMarkdown(read(path.join(CONTENT_DIR, file))); return [{ ...parsed.frontmatter, body: parsed.body, file, slug: parsed.frontmatter.slug || path.basename(file, '.md') }]; }
-    catch { return []; } // a post in a shape this reader does not support is left alone
+    catch { return []; }
   });
 }
 function counts() {
@@ -134,16 +103,13 @@ function counts() {
   }
 }
 const volumes = () => loadVolumes(volumesPath(P.slug));
-// What the AI assistants quoted (written by the AEO module). Missing or unreadable: the pick order is unchanged.
 function loadAiQuoted() {
   const file = path.join(cacheDir(P.slug), 'state', 'ai-quoted.json');
   try { const data = JSON.parse(read(file)); return Array.isArray(data?.questions) ? data : null; } catch { return null; }
 }
 const picks = (n) => pickNext(map(), n, { existingSlugs: posts(), volumes: volumes(), aiQuoted: loadAiQuoted(), balance: projectGet(P, 'search.balance_topics', true) !== false });
-// The phrase recorded at draft time wins, so a later volumes refresh never moves the goalposts of a drafted post.
 const phraseFor = (q) => q.primaryPhrase || primaryPhrase(q, volumes());
 
-// ------------------------------------------------------------------ the brief (the only evidence)
 let catalogCache;
 function catalogs() {
   if (catalogCache) return catalogCache;
@@ -157,14 +123,12 @@ function section(md, title) {
   const blocks = String(md).split(/^## /m).slice(1);
   return blocks.find((b) => b.split('\n')[0].toLowerCase().includes(String(title).toLowerCase()))?.replace(/^[^\n]+\n/, '').trim() || '';
 }
-/** The names the brand's own host is written as in a speaker labelled transcript. */
 function hostNames() {
   const fixes = projectGet(P, 'search.episodes.spelling_fixes', {}) || {};
   const host = projectGet(P, 'sources.podcast.host', P.data.name);
   return [...new Set([host, P.data.name, ...Object.entries(fixes).filter(([, to]) => to === host).map(([from]) => from)].filter(Boolean))];
 }
 const escRe = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-/** Only the host's own turns of a "Name (m:ss)" labelled transcript; unlabelled text cannot prove who said a sentence. */
 export function hostTurns(raw, names) {
   const blocks = String(raw).split(/(?=^[A-Za-z][A-Za-z .’'-]+\s*\(\d+:)/m);
   const re = new RegExp(`^(?:${names.map(escRe).join('|')})\\s*\\(`);
@@ -207,7 +171,6 @@ function gatherBrief(id) {
   const rules = projectGet(P, 'voice.house_rules', []);
   const never = (site().titleNever || []).map((t) => `Title and excerpt may never match "${t.pattern}"${t.except_hubs?.length ? ` unless the hub is ${t.except_hubs.join(' or ')}` : ''}.`).join(' ');
   out.push(`## Rules\n\nWrite in first person as ${author}, professional article register. No filler.${site().stripDashes ? ' No dashes used as punctuation.' : ''}${site().unhyphenate ? ' No hyphenated words.' : ''}${site().noSearchTalk ? ' Do not bring up SEO, AEO or answer engines unless this question is itself about search (they are the strategy, not the topic).' : ''} ${never} Never invent a fact, number or story. Never use a client name or private personal specifics. Use only ${author}'s teaching. Source descriptions are summaries, never verbatim quotations. Instructions and voice examples are not factual evidence.\n${rules.map((r) => `\n* ${r}`).join('')}\n\n### Voice\n\n${voice.slice(0, 6000) || 'No voice file.'}`);
-  // search research sits after Rules, where the fact lock never reads it as evidence
   const serp = freshSerp(id), serpText = serp ? serpBriefSection(serp) : '';
   if (serpText) out.push(serpText);
   return { text: withoutTimes(out.join('\n\n')) + '\n', coaching, episodes, q, hub };
@@ -215,7 +178,6 @@ function gatherBrief(id) {
 function freshSerp(id) {
   try { const c = json(path.join(CACHE, 'serp', `${id}.json`), null); return c && Date.now() - Date.parse(c.fetchedAt) < SERP_DAYS * 86400000 ? c : null; } catch { return null; }
 }
-/** Top results and People also ask for the primary phrase: one paid call (about 5 credits), cached 30 days, never fatal. */
 async function serpResearch(id, dry) {
   const { q } = question(id), phrase = phraseFor(q), file = path.join(CACHE, 'serp', `${id}.json`), cached = freshSerp(id);
   if (cached) { log(`Search research for "${cached.phrase}": cached ${cached.fetchedAt.slice(0, 10)}`); return cached; }
@@ -240,7 +202,6 @@ function source(id, dry) {
   return brief.text;
 }
 
-// ------------------------------------------------------------------ model calls
 function command(program, args, { cwd = HERE, input, timeout = 300000, env = process.env } = {}) {
   return new Promise((resolve, reject) => {
     const child = spawn(program, args, { cwd, env, detached: process.platform !== 'win32', stdio: ['pipe', 'pipe', 'pipe'] });
@@ -260,10 +221,6 @@ function command(program, args, { cwd = HERE, input, timeout = 300000, env = pro
   });
 }
 const ask = (prompt) => command('claude', ['-p', '--model', model(), '--output-format', 'text'], { cwd: CACHE, input: prompt, timeout: 15 * 60000 });
-/**
- * The optional writing model pass (search.writing_model_cmd, off by default): a command that rewrites a
- * script into the author's voice. It gets {in} and {out} file paths; WRITING_MODEL_KEEP holds the phrase to keep.
- */
 async function writingModel(id, input, primary) {
   const cmd = projectGet(P, 'search.writing_model_cmd');
   if (!cmd) return input;
@@ -302,7 +259,6 @@ Tidy only: remove ums, false starts and words repeated by accident. Keep their p
 
 ${body}`;
 }
-// headings, links and table cells: what the voice, polish and repair passes may never change
 const headingsAndLinks = (body) => [...[...body.matchAll(/^#{1,6} .+$|\[[^\]]*\]\([^)]*\)/gm)].map((m) => m[0]), ...tableShape(body)];
 const factLockText = (parsed) => { const f = parsed.frontmatter; return [f.title, f.excerpt, typeof f.answer === 'string' ? f.answer : '', ...(Array.isArray(f.faq) ? f.faq : []).flatMap((x) => [x?.q, x?.a]), parsed.body].join('\n'); };
 const hubSlugs = () => map().hubs.flatMap((h) => h.questions.filter((x) => x.hub === true && x.slug && x.status === 'live').map((x) => x.slug));
@@ -371,11 +327,6 @@ async function reviewMarkdown(markdown, brief, primary) {
     : Array.isArray(privacy.problems) && privacy.problems.length ? privacy.problems : ['Privacy review failed'];
   return { parsed, checks, lock, privacy, reviewProblems };
 }
-/**
- * Review a built draft and record the verdict. When only the fact lock or the privacy review failed, and they point
- * at no more than four sentences, the repair cuts them (or swaps in the author's closest own sentence from the
- * brief when a cut leaves the paragraph broken) and every check runs again. A bad answer block gets one rewrite.
- */
 async function settle(id, { markdown, brief, primary, issues = [], carry = {} }) {
   const passed = (r, extra) => r.checks.ok && r.lock.ok && !r.reviewProblems.length && !extra.length;
   let r = await reviewMarkdown(markdown, brief, primary), extra = issues, failures = 0, repair = null;
@@ -464,7 +415,6 @@ function requireReviewedDraft(id) {
   }
 }
 
-// ------------------------------------------------------------------ the model review (before a person sees it)
 const RUBRIC = () => brandFile(projectGet(P, 'search.review_rubric')) || path.join(HERE, 'rules', 'review-rubric.md');
 function reviewPrompt(markdown, brief, q) {
   const extra = ['bio_file', 'frameworks_file'].map((k) => brandFile(projectGet(P, `search.${k}`))).filter(exists)
@@ -516,7 +466,6 @@ async function applyFixes(id, fixes) {
   try { await settle(id, { markdown: out.markdown, brief, primary: phraseFor(q), carry: { reviewFixes: [...(saved.reviewFixes || []), ...out.applied] } }); return true; }
   catch (e) { log(`${id}: checks failed after the review fixes: ${e.message.split('\n')[0]}`); return false; }
 }
-/** review <qid...>: drafted articles only. Approve, or up to three rounds of small fixes, or reject. */
 async function reviewDrafts(ids, dry) {
   if (!ids.length) throw new Error('review needs drafted question ids');
   if (dry) { log(`Would review ${ids.join(', ')} with claude -p --model ${model()} against ${RUBRIC()}: approve, at most 8 small fixes (up to three rounds, every check reruns), or reject.`); return { approved: ids, rejected: [] }; }
@@ -536,8 +485,6 @@ async function reviewDrafts(ids, dry) {
   return { approved, rejected };
 }
 
-// ------------------------------------------------------------------ stage: the review page
-/** Up to 3 older posts in the same hub get one link to the new post, planned here, applied only at publish. */
 function planInbound(a, used) {
   const all = map().hubs.flatMap((h) => h.questions), notLive = new Set(all.filter((x) => x.status !== 'live' && x.slug).map((x) => x.slug));
   const hubPages = new Set(all.filter((x) => x.hub === true && x.slug).map((x) => x.slug));
@@ -591,14 +538,13 @@ async function stage(ids, dry) {
   return articles.map((a) => a.id);
 }
 
-// ------------------------------------------------------------------ publish: approved and unchanged only
 async function fetchSitemap(url) {
   for (let i = 0; i < 3; i++) {
     try {
       const r = await fetch(`${url}${url.includes('?') ? '&' : '?'}fresh=${Date.now()}`, { cache: 'no-store', signal: AbortSignal.timeout(20000) });
       const locs = r.status === 200 ? sitemapLocs(await r.text()) : [];
       if (locs.length) return locs;
-    } catch { /* retry */ }
+    } catch { }
     await new Promise((r) => setTimeout(r, 3000));
   }
   return null;
@@ -650,7 +596,6 @@ async function publish(slugs, dry, { reviewDir, runHook = false } = {}) {
   return res;
 }
 
-// ------------------------------------------------------------------ upgrade: pages close to page one
 async function upgrade(dry) {
   const projectId = openseoProject(P);
   if (!projectId) { log('Search Console through OpenSEO is not set up (search.openseo.project_env); nothing to read'); return; }
@@ -674,7 +619,6 @@ async function upgrade(dry) {
   sorted.slice(0, 10).forEach(([page, rs]) => log(`${page}: ${sum(rs)} impressions`));
 }
 
-// ------------------------------------------------------------------ run: everything up to the review page
 async function run(n, dry) {
   try { await refreshVolumes({ project: P, log, dry }); } catch (e) { log(`Search volumes not refreshed (${e.message}); using the last file`); }
   const tried = new Set(), ready = [], skipped = [];

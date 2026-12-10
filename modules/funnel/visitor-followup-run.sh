@@ -1,13 +1,4 @@
 #!/bin/bash
-# visitor-followup-run.sh: the nightly visitor follow up PLAN for one brand.
-#
-# Usage: bash modules/funnel/visitor-followup-run.sh <client slug> [--dry-run]
-#
-# It only plans: it sorts new visitors into types and puts the confident ones on a review page.
-# Nothing is sent. After the owner approves and submits the page, sending is a separate,
-# deliberate step: node modules/funnel/visitor-followup.mjs send --review <dir> --client <slug>
-# This script installs nothing; call it from your own scheduler if you want it nightly.
-# Holds a lock, and alerts through lib/notify.mjs after the second failure in a row.
 
 set -u
 SLUG="${1:-}"
@@ -40,7 +31,6 @@ echo "[visitors] plan $(date) client=$SLUG ${DRY}"
 node "$HERE/visitor-followup.mjs" plan --client "$SLUG" $DRY
 rc=$?
 [ -n "$DRY" ] && exit $rc
-# 2 means not set up yet (no personas file): nothing to plan, not a failure.
 [ $rc -eq 2 ] && { echo "[visitors] not set up yet, skipped"; exit 0; }
 
 if [ $rc -ne 0 ]; then

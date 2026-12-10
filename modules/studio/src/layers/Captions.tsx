@@ -1,5 +1,3 @@
-// Karaoke captions: Montserrat 900, uppercase, white with the spoken word in gold, a few words per group,
-// never a group across a cut. Same geometry as coaching-clip.mjs, now at the clip's full frame rate.
 import React, { useMemo } from 'react';
 import { Easing, interpolate, useCurrentFrame, useVideoConfig } from 'remotion';
 import type { EditPlan, Layout } from '../types';
@@ -13,14 +11,9 @@ export const Captions: React.FC<{ plan: EditPlan; layout: Layout }> = ({ plan, l
   const groups = useMemo(() => groupWords(plan.words, plan.captions.perGroup), [plan.words, plan.captions.perGroup]);
   const g = groupAt(groups, t);
   if (!g) return null;
-  // the group pops in over 0.2 s with a touch of overshoot, then sits still until its last word is done
   const pop = interpolate(t, [g.start - 0.05, g.start + 0.17], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.out(Easing.back(1.3)) });
   const fade = interpolate(t, [g.start - 0.05, g.start + 0.1], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
-  // a split layout (two faces, show card) puts the captions at the seam between the panels
   const atSeam = (plan.captions.seamSpans || []).some(([s, e]) => t >= s && t < e);
-  // the stage look (2026-11-18): the captions ride the same settle curve as the paper (on the seam, under a full
-  // screen graphic, over his chest). On footage they are the house captions; on the paper they turn to ink and the
-  // spoken word sits on the gold block
   const st = plan.look === 'stage' ? stageAt(plan, t) : null;
   const top = st ? st.capCy - layout.capH / 2 : atSeam ? 880 - layout.capH / 2 : layout.capTop;
   if (st && st.onPaper) {
@@ -35,14 +28,13 @@ export const Captions: React.FC<{ plan: EditPlan; layout: Layout }> = ({ plan, l
       </div>
     );
   }
-  // the stage look keeps a group on one line (the house rule: three words, one line): a long group shrinks to fit
   const chars = g.words.reduce((n, w) => n + w.word.trim().length, 0) + (g.words.length - 1);
   const fit = st ? Math.min(layout.capSize, Math.floor((W - 2 * layout.capPad) / Math.max(1, chars * 0.84))) : layout.capSize;
   return (
     <div style={{ position: 'absolute', left: layout.capPad, width: W - 2 * layout.capPad, top, height: layout.capH, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
       <div style={{
         display: 'flex', flexWrap: st ? 'nowrap' : 'wrap', justifyContent: 'center', alignItems: 'baseline', gap: '6px 28px',
-        fontFamily: (layout as any).capFamily || FONTS.caption, fontWeight: layout.capWeight, fontSize: fit, lineHeight: 1.22, textAlign: 'center', textTransform: layout.capTransform,   // the bars look: regular case, 700; every other look: uppercase 900
+        fontFamily: (layout as any).capFamily || FONTS.caption, fontWeight: layout.capWeight, fontSize: fit, lineHeight: 1.22, textAlign: 'center', textTransform: layout.capTransform,
         opacity: fade, scale: String(0.9 + 0.1 * pop),
       }}>
         {g.words.map((w, i) => {

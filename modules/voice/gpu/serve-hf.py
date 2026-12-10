@@ -1,11 +1,6 @@
-"""serve-hf.py [adapter_dir] [port]: serve the writing model straight from the trained adapter (no GGUF conversion).
-Answers GET /health and POST /completion ({"prompt", "n_predict", "temperature", "top_p", "min_p", "repeat_penalty",
-"stop"} -> {"content"}), the same calls as llama.cpp's llama-server, so voice.mjs works with either. One request at a
-time. Listens on 127.0.0.1 only: reach it from another computer through an ssh tunnel (train.mjs serve does that).
-"""
 import os, sys, json, threading
 ROOT = os.environ.get('VOICE_ROOT') or os.path.dirname(os.path.abspath(__file__))
-_sf = os.path.join(ROOT, 'settings.env')  # written by train.mjs push: base model, epochs, ports (no keys)
+_sf = os.path.join(ROOT, 'settings.env')
 if os.path.exists(_sf):
     for _l in open(_sf, encoding='utf8'):
         if '=' in _l and not _l.startswith('#'):
@@ -23,7 +18,6 @@ FastLanguageModel.for_inference(model)
 END = tok.convert_tokens_to_ids(END_TOKEN)
 lock = threading.Lock()
 
-
 def complete(req):
     ids = tok(req['prompt'], return_tensors='pt', add_special_tokens=False).to('cuda')
     t = float(req.get('temperature', 0.7))
@@ -36,7 +30,6 @@ def complete(req):
         if s in text:
             text = text.split(s)[0]
     return text
-
 
 class H(BaseHTTPRequestHandler):
     def _send(self, code, obj):
@@ -57,7 +50,6 @@ class H(BaseHTTPRequestHandler):
 
     def log_message(self, *a):
         pass
-
 
 print(f'serving {ADAPTER} on 127.0.0.1:{PORT}', flush=True)
 ThreadingHTTPServer(('127.0.0.1', PORT), H).serve_forever()

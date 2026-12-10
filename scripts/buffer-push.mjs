@@ -1,46 +1,4 @@
 #!/usr/bin/env node
-/**
- * buffer-push.mjs: create one Buffer post on one channel, through the Buffer command line tool.
- *
- * Buffer takes media by PUBLIC URL (it has no file upload). So:
- *   - media that is already an http(s) URL is used as it is;
- *   - a local file is uploaded first to a public Supabase Storage bucket
- *     (SUPABASE_URL + SUPABASE_SERVICE_KEY + SUPABASE_BUCKET in the env file).
- *
- * RULE: every post has a time (--when is required). Never "share now", never an untimed queue add.
- *   no flag    a DRAFT dated for that time. Someone finishes and approves it in Buffer.
- *   --auto     publishes by itself at --when.
- *   --notify   a reminder post: Buffer reminds the owner at --when to finish it by hand
- *              (for example to add music to a silent reel on Instagram).
- *   --trial    with --auto, an Instagram reel only: a TRIAL reel, shown to people who do not follow the
- *              account. `--trial manual` (the default) never shares it to followers by itself;
- *              `--trial automatic` lets Instagram do that. Read back after it is created, and deleted
- *              if Buffer did not store the trial setting.
- *
- * Usage:
- *   buffer-push.mjs --client <slug> --channel instagram --type reel --text "..." \
- *      --media /path/clip.mp4 --when 2030-01-15T09:00:00-06:00 [--first-comment "..."] [--dry-run]
- *
- *   --client    the project. Its brand.yaml maps each channel name to the NAME of the env
- *               variable that holds the Buffer channel id (channels.<name>.buffer_channel_env).
- *   --channel   instagram | facebook | youtube | tiktok | linkedin | twitter (a name in the project),
- *               or a raw Buffer channel id. Without --client the id is read from BUFFER_CH_<NAME>.
- *   --type      post | reel | carousel | story (Instagram and Facebook; default reel for video, post for an image)
- *   --media     local path or http(s) URL. Repeat it for a carousel.
- *   --title     required for YouTube: the Short's title.
- *   --category  YouTube category id (default: the project's posting.youtube_category_id, else 22).
- *   --when      required. ISO 8601 with an offset, e.g. 2030-01-15T09:00:00-06:00 (schedule.mjs prints these).
- *   --tag       a Buffer tag id (repeatable).
- *   --gate      the review gate the post was approved in, and --id the item's id there. REQUIRED for a real send:
- *               the review page's signed stamp must approve that id, and every local --media must be, byte for byte,
- *               a file of that approved item (modules/publish/approval.mjs). week-push.mjs passes them for you.
- *   --source    a file made mechanically from an approved one (a zoomed trial reel): the approved original to check.
- *   --allow-chat-approval  the owner named this exact post in this session; logged, and loud. Never on a guess.
- *   --dry-run   check everything and print the payload. Uploads nothing, creates nothing, and needs no key.
- *               When a key is present and the media are already URLs it also asks Buffer to validate the payload.
- *
- * Prints the created post's id (or the checked payload on --dry-run).
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
@@ -68,12 +26,11 @@ const dryRun = !!flag('dry-run');
 const MIME = { '.mp4': 'video/mp4', '.mov': 'video/quicktime', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg' };
 const KNOWN = ['instagram', 'facebook', 'youtube', 'tiktok', 'linkedin', 'twitter'];
 
-// the Buffer tool: the copy installed in the plugin folder first, then one on PATH
 const BUF = bufferCmd();
 const runBuffer = (args, tool = BUF) => execFileP(tool.cmd, [...tool.pre, ...args], { env: { ...process.env }, maxBuffer: 1 << 24 });
 
 function resolveChannel(name, project) {
-  if (/^[0-9a-f]{16,}$/i.test(name)) return name;   // already an id
+  if (/^[0-9a-f]{16,}$/i.test(name)) return name;
   let id = '';
   if (project) {
     if (!projectGet(project, `channels.${name}`)) die(`project "${project.slug}" has no channel "${name}" (channels in the project: ${Object.keys(projectGet(project, 'channels', {})).join(', ') || 'none'})`);
@@ -87,7 +44,7 @@ function resolveChannel(name, project) {
 }
 
 async function hostMedia(src) {
-  if (/^https?:\/\//.test(src)) return src;   // already public
+  if (/^https?:\/\//.test(src)) return src;
   if (!fs.existsSync(src)) die(`media not found: ${src}`);
   const ext = path.extname(src).toLowerCase();
   if (!MIME[ext]) die(`unsupported media type "${ext}" (${path.basename(src)}); use mp4, mov, png or jpg`);
@@ -118,10 +75,6 @@ async function hostMedia(src) {
   const notify = !!flag('notify');
   const firstComment = flag('first-comment');
   const tagIds = flagAll('tag');
-  // --trial [manual|automatic]: an Instagram TRIAL reel, shown to people who do not follow the account.
-  // manual (the default) never shares it to followers by itself; automatic lets Instagram do that when it
-  // performs. After a real create the post is read back; if Buffer did not store the trial setting the post
-  // is deleted, so a trial can never go out as a normal reel.
   const trialRaw = flag('trial');
   const trial = trialRaw ? (trialRaw === true ? 'manual' : String(trialRaw)) : null;
   if (trial && !['manual', 'automatic'].includes(trial)) die('--trial takes manual or automatic');
@@ -131,8 +84,6 @@ async function hostMedia(src) {
   if (Number.isNaN(Date.parse(String(when)))) die(`--when "${when}" is not a real date`);
   if (auto && notify) die('--auto and --notify cannot be used together');
 
-  // the human check: a real send needs the review page's signed approval for this item and these exact files.
-  // Checked before anything is uploaded, so an unapproved file never leaves this machine.
   if (!dryRun) {
     const ap = approvalArgs(argv);
     const source = flag('source'); if (source === true) die('--source needs a file');
@@ -156,13 +107,11 @@ async function hostMedia(src) {
   if (type === true) die('--type needs a value');
   if (type && !['post', 'reel', 'carousel', 'story'].includes(type)) die(`--type must be post, reel, carousel or story, not "${type}"`);
   if (!type && channelName === 'instagram') type = isVideo ? 'reel' : 'post';
-  // neither Instagram nor Facebook has a "carousel" post type in Buffer: several images on a post IS the carousel
   if (type === 'carousel') { if (urls.length < 2) die('a carousel needs at least two --media'); type = 'post'; }
   if (channelName === 'instagram' && !urls.length) die('an Instagram post needs --media');
 
   const assets = urls.map(u => (isVid(u) ? { video: { url: u } } : { image: { url: u } }));
 
-  // customScheduled + dueAt. saveToDraft keeps it a draft; --auto publishes by itself; --notify is a reminder post.
   const payload = {
     channelId,
     schedulingType: notify ? 'notification' : 'automatic',
@@ -184,7 +133,6 @@ async function hostMedia(src) {
   } else if (trial) {
     die('--trial is for Instagram only');
   } else if (channelName === 'facebook') {
-    // a video on a plain Facebook "post" becomes a video post, which avoids the Reels size rules
     payload.metadata = { facebook: { type: type || 'post' } };
   } else if (channelName === 'youtube') {
     const ytTitle = flag('title');
@@ -201,7 +149,6 @@ async function hostMedia(src) {
   const haveKey = !!getKey('BUFFER_API_KEY');
   const localOnly = dryRun && (!haveKey || urls.some(u => u.startsWith('<')) || channelId.startsWith('<'));
   if (localOnly) {
-    // nothing leaves this machine: the payload as it would be sent, with the channel id hidden
     const shown = { ...payload, channelId: channelId.startsWith('<') ? channelId : '<channel id: set>' };
     console.log(JSON.stringify(shown, null, 2));
     console.log(`dry-run OK (${modeLabel} @ ${when}; checked on this machine only${haveKey ? '' : ', no BUFFER_API_KEY set'})`);
@@ -217,7 +164,6 @@ async function hostMedia(src) {
     let id = '';
     try { const j = JSON.parse(stdout); id = j.id || j.post?.id || ''; } catch {}
     if (trial) {
-      // Prove it is a trial before anyone relies on it. No proof, no post.
       let stored = null, why = '';
       try {
         if (!id) throw new Error('Buffer returned no post id');

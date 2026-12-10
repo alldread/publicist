@@ -1,7 +1,4 @@
-/* Look "sheet": a printed sheet. The display face speaks (statements, big figures), the label face
-   counts (labels, rows, list text), hairlines and a short tab open a ledger. Default ground: light.
-   Default emphasis: marker. Ported from a printed deal sheet system: one voice face that never goes
-   small, one data face that never goes big, never both inside one sentence. */
+
 .look-sheet{--ax:84px}
 .look-sheet .hook{font-weight:700;letter-spacing:-.018em;line-height:1.04}
 .look-sheet.f-square .hook{--hook-size:84px}

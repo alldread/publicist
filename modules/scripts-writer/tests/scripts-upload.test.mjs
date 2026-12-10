@@ -1,4 +1,3 @@
-// The rules, the length and overlap checks, and the Google Doc gate. Keyless and offline: a fake gws records calls.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -6,8 +5,6 @@ import path from 'node:path';
 import { scriptProblems, parseCues, lengthBand, at, spokenText, scriptConfig } from '../script-rules.mjs';
 import { mdToHtml, spokenWords, normWords, stripIntro, comparePair, overlapReport, lengthRows, uploadAllowed } from '../scripts-upload.mjs';
 import { CFG, INTRO, goodScript, para, tmp, runScript, FIX } from './helpers.mjs';
-
-// ---------------------------------------------------------------- script-rules
 
 test('scriptProblems: a good script passes; headings, dashes, banned words and length are caught', () => {
   const s = goodScript();
@@ -58,8 +55,6 @@ test('scriptConfig: defaults with no brand, files and lists read from a brand', 
   assert.equal(c.links.length, 1);
 });
 
-// ---------------------------------------------------------------- the teleprompter HTML
-
 test('mdToHtml: the read is large, the skeleton small, scaffolding dropped, the brand accent on headings', () => {
   const html = mdToHtml(goodScript(), 'T', { accent: '#E0A526' });
   assert.match(html, /<h2 style="[^"]*#E0A526[^"]*">HOOK \/ INTRO/);
@@ -69,8 +64,6 @@ test('mdToHtml: the read is large, the skeleton small, scaffolding dropped, the 
   assert.ok(!html.includes('<script'), 'nothing runs in a Doc');
   assert.ok(html.includes('&lt;') || !goodScript().includes('<'), 'text is escaped');
 });
-
-// ---------------------------------------------------------------- length and overlap
 
 test('lengthRows: words, minutes and THIN or LONG per script', () => {
   const rows = lengthRows([{ name: 'ok', md: goodScript() }, { name: 'thin', md: goodScript().replace(para(60, 'One'), '').replace(para(60, 'Two'), '') }, { name: 'long', md: goodScript().replace(para(60, 'One'), para(300, 'Long')) }], 175);
@@ -108,8 +101,6 @@ test('cli: length and overlap read the brand folder for the date', () => {
   r = runScript('scripts-upload.mjs', ['length', '--date', '2026-11-18', '--client', 'sample'], { env: { SM_SCRIPTS_DIR: dir } });
   assert.equal(r.status, 1);
 });
-
-// ---------------------------------------------------------------- the upload gate (the only outbound step)
 
 test('uploadAllowed: only brand enabled AND --upload, never with --dry-run', () => {
   const on = { docs: { enabled: true } }, off = { docs: { enabled: false } };

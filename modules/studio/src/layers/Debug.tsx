@@ -1,6 +1,3 @@
-// --debug: the tracker's view drawn on top (green face box, fingertip, a status line), like a reference clip, plus the
-// measured cards (2026-10-24): each live card's rect in gold, its must read region dashed, its mode and shares, and
-// the camera's move since the card's anchor frame (red while the camera track is on a held frame).
 import React from 'react';
 import { useCurrentFrame, useVideoConfig } from 'remotion';
 import type { EditPlan } from '../types';

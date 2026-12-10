@@ -1,25 +1,13 @@
-/**
- * radar-gates.mjs: the trend radar's scoring gates as code (rules/trend-radar.md section 5).
- * Pure functions; radar-state.mjs calls them from `check` and `commit`.
- *
- * The idea: a fit score that never says no is worthless. So a run that adds a card has to show
- * it turned at least three candidates away, the board holds only a few high scores, and the
- * written "why" cannot lean on the absence of a problem, on who asked for it, or on an adjective.
- *
- *   const cfg = gatesConfig(project)          brand settings with the defaults below
- *   cardProblems(card, cfg)                   [] when the card is clean
- *   judgeRun(run, board, cfg)                 { blocked: Map(id -> [why]), notes: [run level lines] }
- */
 import { houseRules, DEFAULT_RULES, DASH_RE, HYPHEN_RE } from './lib/text.mjs';
 import { projectGet } from '../../lib/env.mjs';
 
 export const DEFAULTS = Object.freeze({
-  minRejections: 3,  // a run that adds a card must have turned at least this many away
-  maxNew: 3,         // new cards per run
-  maxAbove3: 1,      // new cards scoring 4 or 5 per run
-  fiveCap: 2,        // cards scoring 5 on the whole board
-  fourCap: 5,        // cards scoring 4 on the whole board
-  caps: ['niche', 'lifestyle'],   // the named caps a rejection may cite (research.radar.caps[].id)
+  minRejections: 3,
+  maxNew: 3,
+  maxAbove3: 1,
+  fiveCap: 2,
+  fourCap: 5,
+  caps: ['niche', 'lifestyle'],
 });
 
 export function gatesConfig(project) {
@@ -53,7 +41,6 @@ export function validRejections(list, cfg = DEF_CFG) {
   return (Array.isArray(list) ? list : []).filter((r) => r && String(r.candidate || '').trim() && re.test(String(r.verdict || '')) && String(r.note || '').trim().length >= 12);
 }
 
-/** Problems with one new or re-audited card. Empty list = clean. */
 export function cardProblems(card, cfg = DEF_CFG) {
   const p = [];
   const f = card?.fit;
@@ -82,10 +69,6 @@ export function cardProblems(card, cfg = DEF_CFG) {
   return p;
 }
 
-/**
- * Judge a whole run against the board.
- * board: the live cards BEFORE this run; run: { newTrends, confirmed, notes: { rejected } }.
- */
 export function judgeRun(run, board = [], cfg = DEF_CFG) {
   const blocked = new Map();
   const notes = [];
@@ -102,7 +85,6 @@ export function judgeRun(run, board = [], cfg = DEF_CFG) {
     if (c?.fit && typeof c.fit === 'object') { const p = cardProblems({ fit: c.fit }, cfg); if (p.length) block(c.id, p.map((x) => `re-audit: ${x}`)); }
   }
 
-  // the board after this run's re-audits, before new cards
   const after = new Map(board.map((t) => [t.id, scoreOf(t.fit)]));
   for (const c of run.confirmed || []) if (c?.fit && !blocked.has(c.id) && after.has(c.id)) after.set(c.id, scoreOf(c.fit));
   let fives = [...after.values()].filter((s) => s === 5).length;

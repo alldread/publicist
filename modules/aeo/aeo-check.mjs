@@ -1,44 +1,4 @@
 #!/usr/bin/env node
-/**
- * aeo-check.mjs: ask the AI answer engines the brand's target questions, grade every answer, and
- * keep the trend. "AEO" is answer engine optimization: when someone asks ChatGPT, Gemini,
- * Perplexity or Google's AI a question in the brand's field, the brand should be the name the
- * answer recommends. This is the measuring half; the method is in modules/aeo/rules/aeo-method.md.
- *
- * The questions come from brand.yaml (aeo.queries). Who counts as the brand comes from aeo.names,
- * aeo.aliases and aeo.domains (default: name, brand_name and the host of `site`). Competitors to
- * compare: aeo.competitors plus sources.competitors.
- *
- * Engines (each one only when its key is set; nothing is required):
- *   gpt-live     OpenAI Responses API with web search (the closest stand in for ChatGPT)   OPENAI_API_KEY
- *   gpt-memory   the same model with no tools (what it "knows" from training)                OPENAI_API_KEY
- *   claude-live  Claude Code headless with WebSearch, from an empty folder                    the claude command
- *   pplx-live    Perplexity sonar-pro (always searches the web)                               PPLX_API_KEY
- *   gemini-live  Gemini grounded on Google Search                                             GEMINI_API_KEY
- *
- * Usage (every command takes --client <slug>):
- *   aeo-check.mjs queries                          list the questions and any problem with them
- *   aeo-check.mjs run [--all] [--queries 3,7] [--engines gpt-live,claude-live] [--dry-run]
- *       ask the questions. Without --all: a third of them, a different third each week, so every
- *       question is asked every three weeks. --dry-run lists the calls and spends nothing.
- *   aeo-check.mjs baseline [...]                   the same as run --all
- *   aeo-check.mjs judge [--date YYYY-MM-DD] [--log] [--label "..."] [--dry-run]
- *       grade that day's answers with a neutral Claude (no project notes, empty folder), write
- *       verdicts.json; --log also appends the race log in the brand folder
- *   aeo-check.mjs log --file <verdicts.json> [--label "..."]
- *       append verdicts you graded yourself: { "rows": [{ "q": 3, "engine": "gpt-live", "verdict":
- *       "Absent", "winner": "who the answer picked", "evidence": "a short quote" }] }
- *   aeo-check.mjs report [--date YYYY-MM-DD] [--openseo] [--json]
- *       the scoreboard: counts, score 0 to 100, showcase questions, movement since the last run,
- *       who wins instead, the trend. Writes report.json and report.md next to the answers.
- *   aeo-check.mjs tracker [--dry-run] [--json]
- *       OPTIONAL (OpenSEO): read the newest run of your OpenSEO AI tracker (free reads only) and
- *       write ai-quoted.json and ai-share-history.json (the search module reads them)
- *   aeo-check.mjs status                           what is set up, by key NAME only
- *
- * Files: <cache>/<brand>/aeo/YYYY-MM-DD/qNN-<engine>.md, results.json, verdicts.json, report.json, report.md
- * Race log: the brand folder's paths.aeo_log (default research/aeo-race-log.md)
- */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -53,15 +13,50 @@ import {
   upsertShareHistory, fourWeekShare, shareLine, AI_QUOTED_STORE, AI_SHARE_STORE,
 } from './ai-share.mjs';
 
-const HELP = (() => { const src = fs.readFileSync(fileURLToPath(import.meta.url), 'utf8'); return src.slice(src.indexOf('/**') + 3, src.indexOf('*/')).replace(/^ ?\* ?/gm, '').trim(); })();
+const HELP = `aeo-check.mjs: ask the AI answer engines the brand's target questions, grade every answer, and
+keep the trend. "AEO" is answer engine optimization: when someone asks ChatGPT, Gemini,
+Perplexity or Google's AI a question in the brand's field, the brand should be the name the
+answer recommends. This is the measuring half; the method is in modules/aeo/rules/aeo-method.md.
+
+The questions come from brand.yaml (aeo.queries). Who counts as the brand comes from aeo.names,
+aeo.aliases and aeo.domains (default: name, brand_name and the host of \`site\`). Competitors to
+compare: aeo.competitors plus sources.competitors.
+
+Engines (each one only when its key is set; nothing is required):
+  gpt-live     OpenAI Responses API with web search (the closest stand in for ChatGPT)   OPENAI_API_KEY
+  gpt-memory   the same model with no tools (what it "knows" from training)                OPENAI_API_KEY
+  claude-live  Claude Code headless with WebSearch, from an empty folder                    the claude command
+  pplx-live    Perplexity sonar-pro (always searches the web)                               PPLX_API_KEY
+  gemini-live  Gemini grounded on Google Search                                             GEMINI_API_KEY
+
+Usage (every command takes --client <slug>):
+  aeo-check.mjs queries                          list the questions and any problem with them
+  aeo-check.mjs run [--all] [--queries 3,7] [--engines gpt-live,claude-live] [--dry-run]
+      ask the questions. Without --all: a third of them, a different third each week, so every
+      question is asked every three weeks. --dry-run lists the calls and spends nothing.
+  aeo-check.mjs baseline [...]                   the same as run --all
+  aeo-check.mjs judge [--date YYYY-MM-DD] [--log] [--label "..."] [--dry-run]
+      grade that day's answers with a neutral Claude (no project notes, empty folder), write
+      verdicts.json; --log also appends the race log in the brand folder
+  aeo-check.mjs log --file <verdicts.json> [--label "..."]
+      append verdicts you graded yourself: { "rows": [{ "q": 3, "engine": "gpt-live", "verdict":
+      "Absent", "winner": "who the answer picked", "evidence": "a short quote" }] }
+  aeo-check.mjs report [--date YYYY-MM-DD] [--openseo] [--json]
+      the scoreboard: counts, score 0 to 100, showcase questions, movement since the last run,
+      who wins instead, the trend. Writes report.json and report.md next to the answers.
+  aeo-check.mjs tracker [--dry-run] [--json]
+      OPTIONAL (OpenSEO): read the newest run of your OpenSEO AI tracker (free reads only) and
+      write ai-quoted.json and ai-share-history.json (the search module reads them)
+  aeo-check.mjs status                           what is set up, by key NAME only
+
+Files: <cache>/<brand>/aeo/YYYY-MM-DD/qNN-<engine>.md, results.json, verdicts.json, report.json, report.md
+Race log: the brand folder's paths.aeo_log (default research/aeo-race-log.md)`;
 const CONCURRENCY = 4;
 const argv = process.argv.slice(2);
 const cmd = argv.find((a, i) => !a.startsWith('--') && !(i > 0 && /^--(client|engines|queries|date|label|file)$/.test(argv[i - 1])));
 const flag = (n) => { const i = argv.indexOf(`--${n}`); return i >= 0 ? argv[i + 1] : null; };
 const has = (n) => argv.includes(`--${n}`);
 const DRY = has('dry-run');
-
-/* ---- engines ------------------------------------------------------------------------- */
 
 function claudeAvailable() {
   return new Promise((resolve) => execFile('claude', ['--version'], { timeout: 15000 }, (err) => resolve(!err)));
@@ -89,8 +84,6 @@ async function askOpenAI(query, live) {
   return text;
 }
 
-// Claude runs from an empty folder with no settings, so no project notes or memory about the brand
-// can leak into its answer (that happened once and made the brand look famous). A clean context is the real race.
 function neutralDir() { const d = path.join(os.tmpdir(), 'publicist-aeo-neutral'); fs.mkdirSync(d, { recursive: true }); return d; }
 function runClaude(args, timeout = 300_000) {
   return new Promise((resolve, reject) => execFile('claude', args, { cwd: neutralDir(), timeout, maxBuffer: 10 * 1024 * 1024 },
@@ -117,7 +110,7 @@ async function askGemini(query, attempt = 1) {
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': getKey('GEMINI_API_KEY') },
     body: JSON.stringify({ contents: [{ parts: [{ text: query }] }], tools: [{ google_search: {} }] }),
   });
-  if (res.status === 429 && attempt <= 3) { await new Promise((r) => setTimeout(r, 45_000 * attempt)); return askGemini(query, attempt + 1); } // free tier rate limit
+  if (res.status === 429 && attempt <= 3) { await new Promise((r) => setTimeout(r, 45_000 * attempt)); return askGemini(query, attempt + 1); }
   if (!res.ok) throw new Error(`gemini HTTP ${res.status}: ${(await res.text()).slice(0, 300)}`);
   const text = ((await res.json()).candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('');
   if (!text) throw new Error('gemini: empty output');
@@ -130,8 +123,6 @@ function askEngine(engine, query) {
   if (engine === 'gemini-live') return askGemini(query);
   return askOpenAI(query, engine === 'gpt-live');
 }
-
-/* ---- helpers --------------------------------------------------------------------------- */
 
 const readJson = (p, def = null) => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return def; } };
 const aeoDir = (project) => path.join(cacheDir(project.slug), 'aeo');
@@ -148,15 +139,13 @@ function loadQueries(project) {
 function runsWithVerdicts(project, upTo = null) {
   const dir = aeoDir(project);
   let dates = [];
-  try { dates = fs.readdirSync(dir).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && fs.existsSync(path.join(dir, d, 'verdicts.json'))).sort(); } catch { /* none yet */ }
+  try { dates = fs.readdirSync(dir).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && fs.existsSync(path.join(dir, d, 'verdicts.json'))).sort(); } catch { }
   if (upTo) dates = dates.filter((d) => d <= upTo);
   return dates.map((date) => {
     const v = readJson(path.join(dir, date, 'verdicts.json'), {});
     return { date, label: v.label || '', rows: (v.rows || []).map((r) => ({ ...r, q: Number(r.q) })).filter((r) => VERDICTS.includes(r.verdict)) };
   });
 }
-
-/* ---- commands -------------------------------------------------------------------------- */
 
 async function cmdQueries(project) {
   const { queries, problems } = queriesFrom(project.data);
@@ -207,7 +196,6 @@ async function cmdRun(project, { all = false } = {}) {
     }
   };
   await Promise.all(Array.from({ length: Math.min(CONCURRENCY, jobs.length) }, worker));
-  // merge into the day's results (a re run replaces only its own question and engine rows)
   const resultsPath = path.join(outDir, 'results.json');
   const ran = new Set(results.map((r) => `${r.q}|${r.engine}`));
   const prev = (readJson(resultsPath, {}).results || []).filter((r) => !ran.has(`${r.q}|${r.engine}`));

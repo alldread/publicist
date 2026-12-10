@@ -1,23 +1,3 @@
-/**
- * openseo.mjs: OPTIONAL. Read what the real ChatGPT and Gemini apps and Google AI Overviews said,
- * from an OpenSEO AI visibility tracker you set up yourself.
- *
- * Why: the race check (aeo-check.mjs run) asks the developer APIs. They are close to the apps
- * people use but not the same, they cannot see Google AI Overviews, and they keep no record of
- * which pages an answer quoted. OpenSEO asks the real apps on a schedule and keeps the sources.
- *
- * FREE READS ONLY. This file calls get_ai_visibility_results, get_ai_visibility_answer,
- * get_ai_visibility_sources and get_ai_visibility_trend. It never calls a tool that runs a check,
- * changes a schedule, saves a tracker or estimates a cost: those spend money or change your setup.
- * Set the tracker up (and its schedule) in OpenSEO itself.
- *
- * Settings:
- *   OPENSEO_MCP_URL     the OpenSEO MCP address (default http://localhost:3001/mcp, a self hosted copy)
- *   OPENSEO_MCP_TOKEN   only if your OpenSEO asks for a bearer token
- *   brand.yaml search.openseo.project_env   the NAME of the env variable holding the OpenSEO project id (aeo.openseo.project_env overrides it)
- *
- * Nothing set up, or OpenSEO not running: every function returns null and says why once.
- */
 import { projectKey } from '../../lib/env.mjs';
 import { openseoCall, parseMcpBody } from '../search/openseo.mjs';
 import { brandIdentity, judgeObservations, competitorNames, watchList, nameMatcher, bareDomain, domainMatcher } from './ai-share.mjs';
@@ -39,7 +19,6 @@ export async function mcpCall(name, args) {
 
 export { parseMcpBody };
 
-/** Every observation of the newest run and every readable answer. Throws when there is nothing yet. */
 export async function readTrackerRun(projectId) {
   const obs = []; let runId = null, run = null, cursor = null;
   for (let page = 0; page < RESULT_PAGES; page++) {
@@ -55,18 +34,12 @@ export async function readTrackerRun(projectId) {
   for (let i = 0; i < todo.length; i += ANSWER_BATCH) {
     await Promise.all(todo.slice(i, i + ANSWER_BATCH).map(async (o) => {
       try { answers.set(o.id, await mcpCall('get_ai_visibility_answer', { projectId, observationId: o.id })); }
-      catch { unread++; } // judged from the tracker's own flags instead
+      catch { unread++; }
     }));
   }
   return { runId, run, obs, answers, unread };
 }
 
-/**
- * The summary the search brief and the AEO report show: per app, how many answers named the brand
- * or quoted its sites, who got named instead, which sites get quoted, the week on week trend.
- * Question text is shown only for questions marked `showcase: true` in aeo.queries; the rest are
- * carried by their number. Returns null when OpenSEO is not set up or not running (never throws).
- */
 export async function openseoSection(project, { log = (m) => console.error(m) } = {}) {
   const P = openseoProject(project);
   if (!P) { log('[aeo] OpenSEO is not set up for this brand (search.openseo.project_env); the real app section is left out'); return null; }
@@ -104,7 +77,7 @@ export async function openseoSection(project, { log = (m) => console.error(m) } 
     try {
       const t = await mcpCall('get_ai_visibility_trend', { projectId: P, days: 7 });
       trend = { comparison: t.comparison || 'no_data', change: t.mentions ? t.mentions.change ?? null : null, current: t.mentions ? t.mentions.current ?? null : null, previous: t.mentions ? t.mentions.previous ?? null : null };
-    } catch { /* the trend is optional */ }
+    } catch { }
 
     const qs = ((data.aeo && data.aeo.queries) || []).filter((q) => q && q.text);
     const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '');

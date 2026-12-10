@@ -1,11 +1,3 @@
-// comfy.mjs: run a saved ComfyUI workflow and bring its files back. Shared by the cutout, long form and thumbnail
-// modules (the SAM matte, the painted room plate, thumbnail backgrounds).
-//
-// Where ComfyUI is (lib/gpu.mjs settings, never a hard coded address):
-//   COMFY_URL   its address as seen from this computer. Files go up through /upload/image and come back through /view.
-//   GPU_HOST    with no COMFY_URL: ComfyUI is reached over ssh on the box. Then COMFY_DIR must name ComfyUI's own folder
-//               on the box (the one with input/ and output/), and files go up and down with scp.
-// Neither set: http://127.0.0.1:8188, a ComfyUI on this computer.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,7 +7,6 @@ import { comfy, hasGpuHost, gpuSsh, gpuOs, gpuCopyTo, gpuCopyFrom } from '../../
 export const WORKFLOWS = path.join(path.dirname(path.dirname(fileURLToPath(import.meta.url))), 'workflows');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/** The model files the workflows name. Each can be renamed in the env file when the box keeps them under another name. */
 export const MODELS = {
   sam3: () => getKey('COMFY_SAM3_CKPT', 'sam3.1_multiplex_fp16.safetensors'),
   zimage: () => getKey('COMFY_ZIMAGE_UNET', 'z_image_turbo_bf16.safetensors'),
@@ -26,18 +17,15 @@ export const MODELS = {
   qwenEditVae: () => getKey('COMFY_QWEN_EDIT_VAE', 'qwen_image_2.1_vae_bf16.safetensors'),
 };
 
-/** Direct HTTP (COMFY_URL, or a ComfyUI on this computer) or through ssh on the GPU box. */
 export const direct = () => Boolean(getKey('COMFY_URL')) || !hasGpuHost();
 export const comfyBase = () => (getKey('COMFY_URL') || 'http://127.0.0.1:8188').replace(/\/$/, '');
 const comfyDir = () => getKey('COMFY_DIR').replace(/\\/g, '/').replace(/\/$/, '');
 
-/** Is ComfyUI answering? */
 export async function comfyUp() {
   const j = await comfy('GET', '/system_stats');
   return Boolean(j && (j.system || j.devices));
 }
 
-/** A one line reason when ComfyUI cannot be used, or '' when it can. */
 export async function comfyProblem() {
   if (!direct() && !comfyDir()) return 'COMFY_DIR is not set (ComfyUI\'s folder on the GPU box; needed when ComfyUI is reached over ssh)';
   if (!(await comfyUp())) return hasGpuHost() || getKey('COMFY_URL') ? `ComfyUI is not answering (${getKey('COMFY_URL') || `on ${getKey('GPU_HOST')}`})` : 'there is no GPU box set up (GPU_HOST or COMFY_URL) and no ComfyUI on this computer';
@@ -50,7 +38,6 @@ async function http(route, opts = {}) {
   return r;
 }
 
-/** Put a file in ComfyUI's input folder. Returns the name a LoadImage / LoadVideo node takes ("sub/name.ext"). */
 export async function upload(file, subfolder = 'publicist') {
   const name = path.basename(file);
   if (direct()) {
@@ -68,7 +55,6 @@ export async function upload(file, subfolder = 'publicist') {
   return `${subfolder}/${name}`;
 }
 
-/** Fill {{PLACEHOLDERS}} in a saved API format workflow. Strings are JSON escaped; numbers go in bare. */
 export function loadWorkflow(name, vars) {
   let txt = fs.readFileSync(path.join(WORKFLOWS, name), 'utf8');
   for (const [k, v] of Object.entries(vars)) {
@@ -91,10 +77,6 @@ async function get(route) {
   return j;
 }
 
-/**
- * Queue a workflow and wait for it. Returns the output file records [{filename, subfolder, type}] (inputs echoed back
- * by LoadVideo are left out). A big video decode can keep ComfyUI's web server quiet for minutes: waited out (15 min).
- */
 export async function runWorkflow(workflow, { label = 'ComfyUI', onTick, maxMin = 240 } = {}) {
   const res = await post('/prompt', { prompt: workflow, client_id: 'publicist' });
   if (!res?.prompt_id) throw new Error(`${label}: ComfyUI refused the job (${JSON.stringify(res?.error || res?.node_errors || res).slice(0, 200)})`);
@@ -123,7 +105,6 @@ export async function runWorkflow(workflow, { label = 'ComfyUI', onTick, maxMin 
   }
 }
 
-/** Bring one output file back to dest. */
 export async function download(rec, dest) {
   fs.mkdirSync(path.dirname(dest), { recursive: true });
   if (direct()) {
@@ -137,7 +118,6 @@ export async function download(rec, dest) {
   return dest;
 }
 
-/** Run a workflow and download its first output matching `match` to dest. */
 export async function runToFile(workflow, dest, { label, match = /./, onTick } = {}) {
   const files = await runWorkflow(workflow, { label, onTick });
   const f = files.find((x) => match.test(x.filename));
@@ -145,9 +125,6 @@ export async function runToFile(workflow, dest, { label, match = /./, onTick } =
   return download(f, dest);
 }
 
-// ---- the graphs written in code (pictures) ----
-
-/** Z-Image Turbo, text to picture. */
 export function textToImage(text, { w = 1344, h = 768, seed = 1, steps = 8, prefix = 'publicist/picture' } = {}) {
   return {
     1: { class_type: 'UNETLoader', inputs: { unet_name: MODELS.zimage(), weight_dtype: 'default' } },
@@ -163,7 +140,6 @@ export function textToImage(text, { w = 1344, h = 768, seed = 1, steps = 8, pref
   };
 }
 
-/** Qwen Image edit: a picture changed by an instruction (the empty room behind the speaker, a sketch of a photo). */
 export function editImage(source, text, { seed = 7, prefix = 'publicist/edit' } = {}) {
   return {
     1: { class_type: 'UNETLoader', inputs: { unet_name: MODELS.qwenEdit(), weight_dtype: 'default' } },
@@ -178,7 +154,6 @@ export function editImage(source, text, { seed = 7, prefix = 'publicist/edit' } 
   };
 }
 
-/** SAM 3 on one still: a white on black mask of `subject`. */
 export function stillMask(source, subject = 'person', { prefix = 'publicist/still-mask' } = {}) {
   return {
     1: { class_type: 'LoadImage', inputs: { image: source } },

@@ -1,11 +1,3 @@
-// looks.js: the three looks for the 16:9 graphics kit (Kit.tsx), built from the brand (theme.js): its accent, its ink
-// and its light colour, its display and body faces, a slow glow and faint film grain. Plain JS so the palette lint test
-// can read it. Every piece takes a `look`, so one cue renders in any of them:
-//   paper  a light page: the brand's paper, ink text, the accent darkened enough to read on it
-//   night  a dark page: the brand's ink, light text, the accent as it is
-//   glass  frosted panels over a blurred still (kit/backdrop.jpg in the cache's public folder or <project>/kit/, a picture of the speaker's own room you drop
-//          in; without it, the dark page shows through)
-// Refreshed whenever a render applies its brand.
 import { COLORS, FONTS, alpha, mix, onBrand } from '../../theme.js';
 
 export const LOOKS = {};
@@ -48,7 +40,6 @@ function build(C) {
 build(COLORS);
 onBrand((C) => build(C));
 
-// colors only, for the palette lint
 export const lookColors = () => {
   const out = {};
   for (const [k, l] of Object.entries(LOOKS)) for (const [f, v] of Object.entries(l)) if (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)) out[`${k}.${f}`] = v;

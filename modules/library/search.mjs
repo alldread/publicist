@@ -1,13 +1,4 @@
 #!/usr/bin/env node
-/**
- * search.mjs: find moments on a topic across every catalog the brand has (footage, podcast, coaching).
- *
- *   node search.mjs "seasonal cash flow" --client <slug> [--k 10] [--kind footage|podcast|coaching] [--json]
- *
- * Searches the tag files (topic, keywords, every moment's title and why) with BM25 word statistics: no API, no
- * index to keep. Each hit names the file and the minute, ready to clip. Items not yet tagged are found by their
- * transcript words too (marked "untagged") so nothing in the library is invisible.
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,7 +7,6 @@ import { buildIndex, search } from './bm25.mjs';
 
 const readJson = (p, d = null) => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return d; } };
 
-/** Where each catalog keeps its tags and what an id points to. */
 export function sources(project) {
   const tags = project.path('tags', 'catalogs/tags');
   const cache = cacheDir(project.slug);
@@ -32,7 +22,6 @@ export function sources(project) {
   return out;
 }
 
-/** Every moment and every tagged file as a search document. */
 export function documents(srcs) {
   const docs = [];
   for (const s of srcs) {
@@ -51,7 +40,7 @@ export function documents(srcs) {
       const id = f.slice(0, -4);
       if (tagged.has(id)) continue;
       const lines = fs.readFileSync(path.join(s.tagtxt, f), 'utf8').split('\n').filter(Boolean);
-      for (let i = 0; i < lines.length; i += 4) { // about a minute per document
+      for (let i = 0; i < lines.length; i += 4) {
         const block = lines.slice(i, i + 4);
         const start = (block[0].match(/^(\d{1,3}:\d{2})/) || [])[1];
         docs.push({ kind: s.kind, type: 'untagged', id, ...s.meta(id), start, text: block.map((l) => l.replace(/^\d{1,3}:\d{2}\s+/, '')).join(' ') });
@@ -64,7 +53,6 @@ export function documents(srcs) {
 export function find(docs, query, { k = 10, kind = null } = {}) {
   const pool = kind ? docs.filter((d) => d.kind === kind) : docs;
   const hits = search(buildIndex(pool), query, k * 3);
-  // a moment beats the file it came from; keep at most one file level hit per id when its moments matched
   const seen = new Set(hits.filter((h) => h.type === 'moment').map((h) => h.id));
   return hits.filter((h) => !(h.type === 'file' && seen.has(h.id))).slice(0, k);
 }

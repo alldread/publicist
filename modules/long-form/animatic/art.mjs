@@ -1,18 +1,4 @@
 #!/usr/bin/env node
-// art.mjs: the art of the mock video (the animatic): sketched poses of the speaker and a painted room behind them.
-// Fed real photos or frames of the speaker (talking, pointing at the camera, pointing at a board; posed gags read as
-// fake). Never a generated person: every pose is a redrawing of a real picture.
-//
-//   node art.mjs sketch <videoDir> <photo> [<photo> ...] [--note "<pose note>"] [--seed 7]
-//        each photo -> a pencil storyboard sketch (Qwen Image edit through ComfyUI), cut out -> <videoDir>/art/cut/<name>.png
-//        Without a GPU box: the photo itself, cut out with rembg (the animatic then shows the real photo poses).
-//   node art.mjs room <videoDir> <photo> [--style watercolor|pencil|<words>]
-//        the room behind the speaker redrawn as a painting -> <videoDir>/art/bg/room.png (1920x1080)
-//        Without a GPU box: the photo itself, softened. No photo at all: room --gradient paints the brand gradient.
-//   node art.mjs room <videoDir> --gradient --client <slug>
-//
-// The parallax (yt-kit-map.mjs planCamera and the studio's Animatic): the room moves at 0.35x of the camera's shift and
-// 0.6x of its zoom, the sketch at 1.0x, so the speaker reads in front of the room. See rules/animatic.md.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

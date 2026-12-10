@@ -1,40 +1,4 @@
 #!/usr/bin/env node
-/**
- * podcast-clip.mjs: cut a simple vertical, captioned clip from a podcast episode with ffmpeg.
- *
- * This is the plain path (sentence captions from the episode SRT, no hook, no um cut). The
- * house clip with the tight cut, the hook and word by word captions is coaching-clip.mjs,
- * which takes --recording too. Use this one for a quick cut or an intro + clip combo.
- *
- * Pulls only the needed window over HTTP (Riverside signed URLs support byte ranges),
- * so it never downloads the full 2GB episode. Burns captions sliced from the episode
- * SRT (timestamps rebased to the clip), formats to 1080x1920, and can prepend an
- * animated GSAP intro (rendered to MP4 elsewhere) for the "animation -> clip" combo.
- *
- * Source (one of):
- *   --src <path|url>            local file or direct/signed video URL
- *   --recording <id>           Riverside recording id; resolves a fresh signed URL (add --client <slug>)
- *     [--track=composed|participant]   (default composed)
- *
- * Window (start required; one of end/dur):
- *   --start <t>   --end <t>   |   --start <t> --dur <seconds>
- *   (t = seconds, or HH:MM:SS(.ms), or MM:SS)
- *
- * Captions:
- *   --srt <path>     episode SRT to slice + burn (omit for no captions)
- *   --no-captions    force off
- *   --clean          drop standalone filler cues (uh, um, like, you know)
- *   --font <name>    caption font (default Arial)
- *
- * Layout / output:
- *   --layout fill|crop|fit   (default fill = blurred background, video centered)
- *   --intro <path>           MP4 to prepend (normalized + concatenated)
- *   --out <path>             output (default <cache>/<client>/clips/<name>.mp4)
- *
- * Examples:
- *   node podcast-clip.mjs --recording <id> --start 0:01:30 --dur 35 --srt ep.srt
- *   node podcast-clip.mjs --src clip.mp4 --start 30 --end 65 --srt ep.srt --intro intro.mp4
- */
 import { cacheDir, clientSlug, tool, wantsHelp } from '../lib/env.mjs';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
@@ -48,7 +12,6 @@ const execFileP = promisify(execFile);
 const SELF_DIR = path.dirname(fileURLToPath(import.meta.url));
 const W = 1080, H = 1920, FPS = 30;
 
-// ---- CLI ----
 const argv = process.argv.slice(2);
 if (wantsHelp(argv)) { console.log('usage: podcast-clip.mjs (--src <path|url> | --recording <id> [--track=composed|participant]) --start <t> (--end <t> | --dur <sec>) [--client <slug>] [--srt <path>] [--clean] [--no-captions] [--layout fill|crop|fit] [--intro <mp4>] [--out <path>]'); process.exit(0); }
 function flag(name, def) {
@@ -56,7 +19,6 @@ function flag(name, def) {
   if (i === -1) return def;
   const a = argv[i];
   if (a.startsWith(`--${name}=`)) return a.slice(name.length + 3);
-  // bare --name: take next token as value unless it's another flag (then boolean true)
   const next = argv[i + 1];
   if (next != null && !next.startsWith('--')) return next;
   return true;
@@ -92,12 +54,10 @@ if (end == null && dur == null) die('need --end or --dur');
 const duration = dur != null ? dur : (end - start);
 if (!(duration > 0)) die('clip duration must be positive');
 
-// ---- helpers ----
 function ffmpegBin() { return tool('ffmpeg'); }
 
 async function resolveSource() {
   if (srcArg) return srcArg;
-  // resolve a fresh signed URL right before use (they expire ~60s)
   const out = execFileSync(process.execPath, [path.join(SELF_DIR, 'riverside.mjs'), 'signed-url', recording, `--track=${track}`, ...(clientSlug(argv) ? ['--client', clientSlug(argv)] : [])], { encoding: 'utf8' });
   return out.trim();
 }
@@ -123,7 +83,6 @@ function parseSrt(text) {
   return cues;
 }
 
-// Slice cues overlapping the window, rebase to clip-relative time, drop fillers if --clean.
 function sliceCues(cues, clipStart, clipDur) {
   const sel = [];
   for (const c of cues) {
@@ -141,10 +100,7 @@ function sliceCues(cues, clipStart, clipDur) {
   return sel;
 }
 
-// Many ffmpeg builds ship without libass and drawtext. So caption text is drawn in a headless
-// browser (Playwright) to transparent PNGs, then composited
-// with the core `overlay` filter. Returns [{png, s, e}] or null if Playwright is missing.
-const CAP_W = W, CAP_H = 460, CAP_Y = 1120; // overlay band sits in the lower third
+const CAP_W = W, CAP_H = 460, CAP_Y = 1120;
 async function renderCaptionPngs(sel, dir) {
   let chromium;
   try { ({ chromium } = await import('playwright')); }
@@ -175,7 +131,6 @@ async function renderCaptionPngs(sel, dir) {
   }
 }
 
-// Base layout filter producing the given output label from input [0:v].
 function layoutBase(outLabel) {
   if (layout === 'crop') {
     return `[0:v]scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},fps=${FPS}[${outLabel}]`;
@@ -183,9 +138,6 @@ function layoutBase(outLabel) {
   if (layout === 'fit') {
     return `[0:v]scale=${W}:${H}:force_original_aspect_ratio=decrease,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2:color=black,fps=${FPS}[${outLabel}]`;
   }
-  // fill: blurred cover background + centered foreground.
-  // Blur at 1/4 resolution then upscale — the upscale itself softens, so a small
-  // sigma is enough. Full-res gblur with a large sigma is pathologically slow.
   return `[0:v]split=2[bg][fg];` +
     `[bg]scale=${W / 4}:${H / 4}:force_original_aspect_ratio=increase,crop=${W / 4}:${H / 4},gblur=sigma=6,eq=brightness=-0.12,scale=${W}:${H}[bgb];` +
     `[fg]scale=${W}:-2[fgs];` +
@@ -193,7 +145,6 @@ function layoutBase(outLabel) {
 }
 
 async function buildBody(src, bodyOut, tmp) {
-  // Prepare captions (browser-rendered PNGs) when an SRT is supplied.
   let caps = null;
   if (srtPath && !noCaptions) {
     if (!fs.existsSync(srtPath)) die(`srt not found: ${srtPath}`);
@@ -206,25 +157,20 @@ async function buildBody(src, bodyOut, tmp) {
     }
   }
 
-  // Build filter graph: layout base, then overlay each caption PNG with enable timing.
   const parts = [layoutBase(caps && caps.length ? 'base' : 'outv')];
   const imgInputs = [];
   if (caps && caps.length) {
     let cur = 'base';
     caps.forEach((c, i) => {
       imgInputs.push('-i', c.png);
-      const inIdx = i + 1; // input 0 is the video
+      const inIdx = i + 1;
       const next = i === caps.length - 1 ? 'outv' : `ov${i}`;
-      // commas inside the expression are escaped (no shell, no quotes) so the filter parser keeps them
       parts.push(`[${cur}][${inIdx}:v]overlay=0:${CAP_Y}:enable=between(t\\,${c.s.toFixed(2)}\\,${c.e.toFixed(2)})[${next}]`);
       cur = next;
     });
   }
   const fc = parts.join(';');
 
-  // -ss and -t BEFORE -i: limit the input read to just the clip window. This both
-  // bounds the output duration AND (over HTTP) pulls only the needed bytes. Putting
-  // -t after -i would attach it to the next input and let the encode run to EOF.
   const args = [
     '-y',
     '-ss', String(start),
@@ -246,7 +192,6 @@ async function buildBody(src, bodyOut, tmp) {
 }
 
 async function normalizeIntro(introSrc, introOut) {
-  // Force intro to exact output specs + silent stereo audio so concat is clean.
   const fc = `[0:v]scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},fps=${FPS},setsar=1[v]`;
   const args = [
     '-y', '-i', introSrc,
@@ -262,11 +207,8 @@ async function normalizeIntro(introSrc, introOut) {
 }
 
 async function concatParts(parts, finalOut) {
-  // Re-encode concat via filter so differing GOP/timestamps don't break.
   const inputs = parts.flatMap(p => ['-i', p]);
   const n = parts.length;
-  // Normalize every input to identical size/SAR/fps so concat won't reject on a
-  // tiny SAR mismatch (e.g. 2560:2559 vs 1:1 coming out of scale/overlay).
   const norm = parts.map((_, i) => `[${i}:v:0]scale=${W}:${H},setsar=1,fps=${FPS}[v${i}]`).join(';');
   const streams = parts.map((_, i) => `[v${i}][${i}:a:0]`).join('');
   const fc = `${norm};${streams}concat=n=${n}:v=1:a=1[v][a]`;

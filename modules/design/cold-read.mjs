@@ -1,18 +1,4 @@
 #!/usr/bin/env node
-/**
- * cold-read.mjs: a stranger reads the words before anything ships.
- *
- *   node cold-read.mjs <batchDir> prompt               writes <batchDir>/cold-read-prompt.md
- *   node cold-read.mjs <batchDir> judge <answers.json> judges a reader's answers into <batchDir>/cold-read.json
- *   node cold-read.mjs <batchDir> run                  both, with a fresh headless Claude as the reader
- *
- * The reader sees ONLY the words printed on the creatives (no caption, no aha, no brief) and says
- * what each piece means and which words carry it. A piece passes when the reader's aha lands on the
- * payoff and nothing confused them. cold-read.json carries a hash of the words, so any edit after
- * the read makes lint.mjs ask for a new one. Use a reader that has never seen the batch: in a
- * session, a fresh subagent given only the prompt file; at night, `run` (claude -p, a new process).
- * At most three rounds: if a piece still fails after three rewrites, drop it.
- */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -21,7 +7,6 @@ import { getKey, wantsHelp } from '../../lib/env.mjs';
 import { coldReadPrompt, judgeColdRead } from './words.mjs';
 import { loadBatch } from './build.mjs';
 
-/** Pull the first JSON list out of a reader's reply (it may wrap it in a code fence). */
 export function parseAnswers(text) {
   const s = String(text);
   const fenced = s.match(/```(?:json)?\s*([\s\S]*?)```/);

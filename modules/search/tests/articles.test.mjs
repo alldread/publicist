@@ -1,5 +1,3 @@
-// Articles engine pure parts: keyword matching, the fact lock, inbound links, the review parser and
-// fix applier, and the article checks. Offline, keyless, no model.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as lib from '../articles-lib.mjs';

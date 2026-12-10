@@ -1,25 +1,4 @@
 #!/usr/bin/env node
-/**
- * doctor.mjs: check that this machine is ready for a content week, and set up what is missing.
- *
- *   node scripts/doctor.mjs                 check only; changes nothing
- *   node scripts/doctor.mjs --client <slug> also check that project's file and which of its keys are set
- *   node scripts/doctor.mjs --install       install what is missing, then check again:
- *        - the Node packages, into this plugin folder and modules/studio (never globally)
- *        - the headless browser Playwright drives (Chromium)
- *        - a private Python environment at ~/.config/publicist/venv with the packages in
- *          scripts/requirements.txt and every modules/<module>/requirements.txt (a large download)
- *        - the commit check (git config core.hooksPath .githooks), when this is a git checkout
- *        - the RNNoise model clip-master.mjs uses, into ~/.config/publicist/models/
- *        - ~/.config/publicist/.env from .env.example, if there is none (readable only by you)
- *        - the projects home folder (~/Publicist/projects), where your clients' folders live
- *   --install --no-python   skip the Python environment (clips then need --engine none and lose the um cut)
- *
- * It prints key NAMES and whether each is set. It never prints a value.
- * The plugin folder is replaced when the plugin updates, so the Node packages are installed
- * again after an update (run --install; it takes under a minute). Everything else lives
- * outside the plugin folder and survives updates.
- */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -31,7 +10,7 @@ if (wantsHelp(argv)) { console.log('usage: doctor.mjs [--client <slug>] [--insta
 const install = argv.includes('--install');
 const noPython = argv.includes('--no-python');
 const rows = [];
-const add = (state, what, fix = '') => rows.push({ state, what, fix });   // state: ok | warn | fail
+const add = (state, what, fix = '') => rows.push({ state, what, fix });
 const run = (cmd, args, opts = {}) => spawnSync(cmd, args, { encoding: 'utf8', maxBuffer: 1 << 26, ...opts });
 const say = m => process.stderr.write(m + '\n');
 
@@ -46,7 +25,6 @@ const pyPackages = file => fs.readFileSync(file, 'utf8').split('\n').map(l => l.
   .map(l => l.split(/[<>=!~\[; ]/)[0].toLowerCase()).filter(Boolean);
 const isGitCheckout = () => { const r = run('git', ['-C', PLUGIN_ROOT, 'rev-parse', '--show-toplevel']); return r.status === 0 && fs.realpathSync(r.stdout.trim()) === fs.realpathSync(PLUGIN_ROOT); };
 
-// ---------- install ----------
 if (install) {
   say('[doctor] installing Node packages into the plugin folder...');
   const npm = run('npm', ['install', '--omit=dev', '--no-audit', '--no-fund'], { cwd: PLUGIN_ROOT, stdio: 'inherit' });
@@ -103,7 +81,6 @@ if (install) {
   }
 }
 
-// ---------- checks ----------
 const major = Number(process.versions.node.split('.')[0]);
 add(major >= 20 ? 'ok' : 'fail', `Node ${process.versions.node}`, 'install Node 20 or newer');
 
@@ -126,7 +103,7 @@ for (const pkg of ['yaml', 'playwright', '@bufferapp/cli']) {
   const has = fs.existsSync(path.join(PLUGIN_ROOT, 'node_modules', pkg, 'package.json'));
   add(has ? 'ok' : 'fail', `Node package ${pkg}`, 'run: node scripts/doctor.mjs --install');
 }
-{ // the newer Buffer tool: only trial reels need it (it reads the trial setting back)
+{
   const has = fs.existsSync(path.join(PLUGIN_ROOT, 'node_modules', 'buffer-cli-2', 'package.json'));
   add(has ? 'ok' : 'warn', `Node package buffer-cli-2${has ? '' : ' (needed only for trial reels)'}`, 'run: node scripts/doctor.mjs --install');
 }
@@ -167,7 +144,6 @@ for (const t of ['gws']) {
   add(r.status === 0 ? 'ok' : 'warn', `${t} ${r.status === 0 ? 'found' : 'not found'}`, 'optional: the Google Workspace command line tool, only needed to archive finished files to Google Drive');
 }
 
-// the env file: names only, never values
 add(fs.existsSync(ENV_PATH) ? 'ok' : 'warn', `env file ${fs.existsSync(ENV_PATH) ? 'found' : 'missing'}: ${ENV_PATH}`, 'run --install to create it from .env.example, then fill in the keys');
 if (fs.existsSync(ENV_PATH)) {
   const mode = fs.statSync(ENV_PATH).mode & 0o777;
@@ -189,7 +165,6 @@ const need = [
 ];
 for (const [name, why, level] of need) add(getKey(name) ? 'ok' : level, `key ${name} ${getKey(name) ? 'is set' : 'is NOT set'} (${why})`, `add ${name}=... to ${ENV_PATH}`);
 
-// a project
 const slug = clientSlug(argv);
 add(fs.existsSync(projectsHome()) ? 'ok' : 'warn', `projects home ${fs.existsSync(projectsHome()) ? 'found' : 'missing'}: ${projectsHome()}`, 'run /social-setup to create your first client');
 if (slug) {
@@ -210,7 +185,6 @@ if (slug) {
       const tz = data.posting && data.posting.timezone;
       let tzOk = false; try { new Intl.DateTimeFormat('en-US', { timeZone: tz }); tzOk = !!tz; } catch {}
       add(tzOk ? 'ok' : 'fail', `posting.timezone ${tzOk ? tz : 'is missing or unknown'}`, 'use a name like America/Chicago');
-      // every *_env field must be a variable NAME, and is reported set or not set
       const walk = (o, trail) => {
         if (!o || typeof o !== 'object') return;
         for (const [k, v] of Object.entries(o)) {
@@ -222,15 +196,12 @@ if (slug) {
         }
       };
       walk(data, '');
-      // a plain secret pasted into the project file by mistake
       const raw = fs.readFileSync(path.join(dir, 'brand.yaml'), 'utf8');
-      // the patterns are spelled in pieces so a search of the repo for key prefixes stays empty
       if (new RegExp('(s' + 'k-[A-Za-z0-9]{20,}|ey' + 'J[A-Za-z0-9_-]{20,}|[0-9a-f]{32,})').test(raw)) add('fail', 'brand.yaml seems to contain a key or an id', 'move it to the env file and name the variable here instead');
     } catch (e) { add('fail', `project "${slug}" does not load: ${e.message}`); }
   }
 }
 
-// ---------- report ----------
 const mark = { ok: 'OK  ', warn: 'WARN', fail: 'FAIL' };
 for (const r of rows) console.log(`${mark[r.state]}  ${r.what}${r.state !== 'ok' && r.fix ? `\n        fix: ${r.fix}` : ''}`);
 const fails = rows.filter(r => r.state === 'fail').length, warns = rows.filter(r => r.state === 'warn').length;

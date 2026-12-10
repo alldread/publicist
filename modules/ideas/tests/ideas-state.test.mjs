@@ -1,5 +1,3 @@
-// The ideas engine: the card gates, the AI test record, kills, the board rules, the script stamp
-// and the page. Offline, keyless, no model: canned replies stand in for the plain model.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -11,7 +9,6 @@ import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const MOD = path.resolve(HERE, '..');
 const ROOT = path.resolve(MOD, '..', '..');
-// Fixture transcripts and canned model replies, written to a temp folder so the repo carries no fixture files.
 const FIXTURE_FILES = {
  "call-100200300.vtt": "WEBVTT\n\n00:25:30.000 --> 00:25:44.000\nSo how do you hire for the counter?\n\n00:25:44.000 --> 00:26:05.000\nWhat I ask every new hire on day one is which plant they would never sell to a beginner, and that one question tells me more than the whole interview.\n\n00:26:05.000 --> 00:26:30.000\nIf they say nothing, they have never watched a customer kill a plant and come back angry. That person is not ready for the counter yet.\n",
  "episode-a1b2c3d4.txt": "Jordan Host (11:50.200)\nWelcome back. Today we are talking about pricing in the slow months.\n\nAlex Sample (12:10.000)\nThe first spring we raised prices on the perennials by ten percent, I was sure we would lose half our regulars. We lost two customers and the margin went up eleven points. Nobody asked about the price, they asked whether the plants would come back next year.\n\nJordan Host (13:05.500)\nSo what did you learn from that?\n\nAlex Sample (13:20.000)\nThat the price was never the thing people were worried about. They were worried about wasting a season.\n",
@@ -23,7 +20,6 @@ for (const [name, body] of Object.entries(FIXTURE_FILES)) fs.writeFileSync(path.
 const SCRIPT = path.join(MOD, 'ideas-state.mjs');
 const YAML = (await import('yaml')).default;
 
-// ---- one sandbox for the whole file: a brand, two catalogs, a pinned date, canned model replies
 const BOX = fs.mkdtempSync(path.join(os.tmpdir(), 'sm-ideas-'));
 const HOME = path.join(BOX, 'home');
 const brandDir = path.join(HOME, 'projects', 'testbrand');
@@ -107,7 +103,6 @@ async function passingTest() {
 }
 const errorsOf = (r) => r.report.rejected.map((x) => x.note).join(' | ');
 
-// ---- small pure pieces ------------------------------------------------------------------------
 test('weekOf: a Sunday writes for the next Monday, any other day for its own week', () => {
   assert.equal(I.weekOf('2026-12-06'), '2026-12-07');
   assert.equal(I.weekOf('2026-12-07'), '2026-12-07');
@@ -127,11 +122,9 @@ test('refs, moments and transcripts: refOf, parseRef, readCues, quoteMatch', asy
   assert.match(cues[3].text, /wasting a season/, 'the last block runs to the end of the file');
   const vtt = I.readCues({ transcript: path.join(FIX, 'call-100200300.vtt') });
   assert.equal(vtt[1].t, 1544);
-  // the quote on a card is cleaned for camera, so filler may be cut, the words may not change
   assert.equal(I.quoteMatch('We lost two customers and, um, the margin went up eleven points.', rec).ok, true);
   assert.equal(I.quoteMatch('We doubled every price and nobody noticed at all.', rec).ok, false);
   assert.equal(I.quoteMatch('too short', rec).ok, false);
-  // a moment time far past the end of a recording is not trusted
   const m = I.momentsOf({ durationMin: 10, tag: { moments: [{ start: '5:00', end: '159:00' }] } });
   assert.equal(m[0].end, 300 + 180);
 });
@@ -143,7 +136,6 @@ test('the name screen flags a stray capitalized name and leaves the brand and pl
   assert.deepEqual(I.nameHits('Will it grow back in May?', { free: E.cfg.namesFree }), []);
 });
 
-// ---- the AI test ------------------------------------------------------------------------------
 test('aitest: the stricter of two graders counts, the record is saved, coverage decides', async () => {
   await open();
   const rec = await passingTest();
@@ -165,7 +157,6 @@ test('a grader stub is thrown away: judgeOk wants real reasons', () => {
   assert.equal(I.judgeOk(I.parseJudge('noise {"summary": "x"} more'), ['a']), false);
 });
 
-// ---- the card gates ---------------------------------------------------------------------------
 test('a clean card passes every gate, and a private story loses its link', async () => {
   await open();
   const rec = await passingTest();
@@ -211,7 +202,6 @@ test('each important rule fails a card with a plain reason', async () => {
     const r = await I.applyRun({ ideas: [idea] }, { dry: true });
     assert.match(errorsOf(r), want, `expected ${want} for ${mutate}`);
   }
-  // names the writer looked at and listed are fine
   const ok = goodIdea(rec.testId, { namesOk: ['Margaret'] });
   ok.viewerAfter = 'Knows what Margaret learned at the counter about a wasted season.';
   assert.deepEqual((await I.applyRun({ ideas: [ok] }, { dry: true })).report.rejected, []);
@@ -224,7 +214,6 @@ test('a card resting on a failing or fake AI test is refused', async () => {
   process.env.SM_CLAUDE_FAKE = path.join(FIX, 'fake-model-pass.json');
   let r = await I.applyRun({ ideas: [goodIdea(bad.testId)] }, { dry: true });
   assert.match(errorsOf(r), /AI test on record says reject/);
-  // a fixture record never carries a card when the canned model is not in use
   const good = await passingTest();
   delete process.env.SM_CLAUDE_FAKE;
   r = await I.applyRun({ ideas: [goodIdea(good.testId)] }, { dry: true });
@@ -248,7 +237,6 @@ test('the core cap: one idea a week reads as the core subject, the second is tur
   const r = await I.applyRun({ ideas: [a, b] }, { dry: true });
   assert.deepEqual(r.report.accepted.map((x) => x.id), ['the-price-was-never-the-worry']);
   assert.deepEqual(r.report.rejected.map((x) => x.gate), ['core-cap'], errorsOf(r));
-  // the same two cards with one story shared: the better score keeps it
   b.stories[0] = { ...a.stories[0] };
   b.territory = 'people';
   b.titles[0].title = 'The plant I would never sell a beginner';
@@ -258,7 +246,6 @@ test('the core cap: one idea a week reads as the core subject, the second is tur
   assert.deepEqual(r2.report.rejected.map((x) => x.gate), ['story-reuse'], errorsOf(r2));
 });
 
-// ---- kills and the gates they raise -----------------------------------------------------------
 test('three kills for one reason raise that gate', async () => {
   const E = await open();
   const k = (id, reason) => ({ id, reason, at: '2026-12-01T00:00:00Z' });
@@ -274,7 +261,6 @@ test('three kills for one reason raise that gate', async () => {
   assert.match(errorsOf(r), /fun factor 3 is under the floor of 4/);
 });
 
-// ---- the command line: commit, page, script stamp, export, kill -------------------------------
 test('commit, the page, the script stamp, export and kill, through the command line', async () => {
   const dir = freshState();
   const base = ['--client', 'testbrand', '--dir', dir];
@@ -300,12 +286,10 @@ test('commit, the page, the script stamp, export and kill, through the command l
   assert.match(html, /I raised prices ten percent and lost two customers/);
   assert.doesNotMatch(html, /coaching:100200300|episode:a1b2c3d4|private-call/, 'no ref and no private link on the page');
 
-  // the same id again is a dedup, the same type this week needs --replace
   res = cli(['commit', runFile, ...base]);
   assert.equal(res.status, 2);
   assert.match(res.stderr, /dedup/);
 
-  // the script stamp
   res = cli(['script', 'the-price-was-never-the-worry', '--status', 'writing', ...base]);
   assert.equal(res.status, 0, res.stderr);
   res = cli(['script', 'the-price-was-never-the-worry', '--status', 'ready', ...base]);
@@ -322,7 +306,6 @@ test('commit, the page, the script stamp, export and kill, through the command l
   idea = JSON.parse(fs.readFileSync(path.join(dir, 'ideas.json'), 'utf8')).ideas[0];
   assert.equal(idea.script.note, 'the model timed out', 'no dash reaches the page');
 
-  // export for the weekly run
   res = cli(['export-bank', '--with-meta', ...base]);
   const bank = JSON.parse(res.stdout);
   assert.equal(bank.ideas[0].ideaId, 'the-price-was-never-the-worry');
@@ -332,11 +315,9 @@ test('commit, the page, the script stamp, export and kill, through the command l
   assert.deepEqual(JSON.parse(res.stdout), [], 'a stale run exports nothing');
   assert.match(res.stderr, /exporting nothing/);
 
-  // storyboard block
   res = cli(['storyboard', 'the-price-was-never-the-worry', ...base]);
   assert.match(res.stdout, /\*\*Idea:\*\* the-price-was-never-the-worry/);
 
-  // a thumbs down is permanent: by id and by title
   res = cli(['kill', 'the-price-was-never-the-worry', '--reason', 'nope', ...base]);
   assert.notEqual(res.status, 0);
   res = cli(['kill', 'the-price-was-never-the-worry', '--reason', 'done-it', '--note', 'told it last month', ...base]);
@@ -355,8 +336,8 @@ test('the board: aging, the older cap, and an idea with a script never leaves on
   const old = (i, total, firstSeen, extra = {}) => ({ id: `older-idea-${i}`, type: 'judgment', week: I.weekOf(firstSeen), firstSeen, titles: [{ level: 'A', title: `Older idea number ${i}` }], score: { total }, funFactor: { score: 3 }, stories: [], ...extra });
   const ideas = [];
   for (let i = 1; i <= 9; i++) ideas.push(old(i, 28 + (i % 5), '2026-11-02'));
-  ideas.push(old(10, 28, '2026-11-02', { script: { status: 'writing', at: '2026-12-01T00:00:00Z' } }));   // lowest score, but chosen
-  ideas.push(old(11, 35, '2026-10-01'));                                                                // 67 days: too old
+  ideas.push(old(10, 28, '2026-11-02', { script: { status: 'writing', at: '2026-12-01T00:00:00Z' } }));
+  ideas.push(old(11, 35, '2026-10-01'));
   E.S.write('ideas.json', { week: '2026-11-30', runStatus: { lastRun: '2026-11-30T12:00:00Z' }, ideas });
   const r = await I.applyRun({ ideas: [] }, { isRun: false });
   const ids = r.board.ideas.map((t) => t.id);
@@ -381,7 +362,6 @@ test('a storyboard note with the idea line promotes the idea off the board', asy
   fs.rmSync(ENV.SM_STORYBOARDS_DIR, { recursive: true, force: true });
 });
 
-// ---- the page -----------------------------------------------------------------------------------
 test('the page: public cards only, escaped text, one card per idea, brand colors', async () => {
   const E = await open();
   const rec = await passingTest();

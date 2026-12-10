@@ -1,16 +1,10 @@
-# whisper_words.py: word timed transcript of one media file with faster-whisper large-v3.
-# Runs on the GPU box (copied there by ingest.mjs and run with GPU_PYTHON) or on this computer.
-# Installs nothing. The model downloads on first use into the Hugging Face cache (set HF_HOME to move it);
-# set WHISPER_MODEL_DIR to keep the model in a folder of your own, and HF_HUB_OFFLINE=1 to forbid downloads.
-#   python whisper_words.py <media> <out.json> [--device auto|cuda|cpu] [--language en]
-# out.json: {"words": [{"word", "start", "end", "prob"}], "language", "duration"}
 import os, sys, json, time, argparse
 ap = argparse.ArgumentParser()
 ap.add_argument('src'); ap.add_argument('out')
 ap.add_argument('--device', default='cuda'); ap.add_argument('--language', default='en')
 args = ap.parse_args()
 try:
-    import torch   # its lib folder carries the CUDA cuBLAS and cuDNN libraries that CTranslate2 needs on Windows
+    import torch
     os.environ['PATH'] = os.path.join(os.path.dirname(torch.__file__), 'lib') + os.pathsep + os.environ['PATH']
     has_cuda = torch.cuda.is_available()
 except Exception:

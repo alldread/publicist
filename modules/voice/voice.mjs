@@ -1,25 +1,4 @@
 #!/usr/bin/env node
-/**
- * voice.mjs: write in the person's own spoken voice, checked.
- *
- * Commands (all take --client <slug>):
- *   revoice <in.md> [--out <file>] [--unchecked] [--writer model|claude]
- *        Rewrite the spoken paragraphs of a script (hook, sections, close; a file with no such headings is spoken
- *        throughout). Headings, [EDITOR: ...] style cue lines, notes and every other non spoken line pass through
- *        byte for byte, and cues land again right before the words they cue. Default out: <in>.voice.md, plus
- *        <out>.check.json listing every paragraph: rewritten, fixed in round N, or kept as written, with reasons.
- *        Checked by default: the fact lock on every try, then Claude reads every paragraph (check.mjs), failures are
- *        repaired and judged again (four rounds), and a paragraph that never passes keeps the input.
- *   say [--skeleton] <text | --file f>     one passage, printed (notes with --skeleton, else a draft). Fact locked.
- *   status                                 which writer would be used, and is the model up
- *
- * The writer: the trained writing model when VOICE_MODEL_URL answers (see docs/voice.md for serving it), else Claude
- * with the brand's voice.md. Both go through the same fact lock and checker.
- *
- * Fact lock: numbers, money, percentages, names and proper nouns are compared with the input after every try.
- * Anything missing, changed or added means a retry (up to 3), then the input paragraph is kept and flagged.
- * Money stays written as in the input ($2M stays $2M).
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -33,11 +12,6 @@ import { judge, repair, corpusFor, makeLookup, brandHouseRules, claudeJSON } fro
 
 const wc = (s) => String(s).split(/\s+/).filter(Boolean).length;
 
-// ------------------------------------------------------------------ the core (pure, testable)
-/**
- * Rewrite every spoken paragraph of a script. generate({ text, mode, keep, attempt }) returns the writer's text.
- * Returns { output, report }.
- */
 export async function revoiceMarkdown(md, { generate, tries = 3, log = () => {}, house = {} }) {
   const blocks = parseScript(md);
   const report = { paragraphs: [] };
@@ -53,7 +27,6 @@ export async function revoiceMarkdown(md, { generate, tries = 3, log = () => {},
     let done = null;
     for (let attempt = 1; attempt <= tries && !done; attempt++) {
       let out;
-      // the person's words are never held to the graphics' cue phrases (keep: []); the cues move to their words below
       try { out = await generate({ text, mode: 'draft', keep: [], attempt }); } catch (e) { reasons.push(`writer error: ${e.message}`); continue; }
       out = restoreNumberForms(text, houseRules(String(out || '').replace(/\s+/g, ' ').trim(), house));
       const ratio = wc(out) / Math.max(1, wc(text));
@@ -86,17 +59,12 @@ export async function revoiceMarkdown(md, { generate, tries = 3, log = () => {},
 
 const paras = (text) => parseScript(text).filter((b) => b.kind === 'para').map((b) => paragraphParts(b).text);
 
-/**
- * The checked rewrite: the writer, the fact lock, then the judge on every paragraph; failures are repaired by the
- * smallest edit and judged again, up to `rounds` rounds. A paragraph that never passes keeps the input.
- * judgeFn(items) -> [{n, ok, problems, fix}], repairFn(items) -> [{n, text}]. Returns { output, report }.
- */
 export async function revoiceChecked(md, { generate, judgeFn, repairFn, rounds = 4, keepPhrases = [], log = () => {}, house = {} }) {
   const inputs = paras(md);
   const keepFor = (text) => keepPhrases.filter((k) => String(text).toLowerCase().includes(k.toLowerCase()));
-  const accepted = new Map();   // input paragraph -> the accepted rewrite (or the input itself once it falls back)
-  const status = new Map();     // paragraph number -> {status, notes}
-  const repaired = new Map();   // input paragraph -> the repaired text, tried first next round
+  const accepted = new Map();
+  const status = new Map();
+  const repaired = new Map();
   for (let round = 0; round < rounds; round++) {
     const gen = async (a) => {
       if (accepted.has(a.text)) return accepted.get(a.text);
@@ -112,7 +80,6 @@ export async function revoiceChecked(md, { generate, judgeFn, repairFn, rounds =
     const open = [];
     inputs.forEach((input, i) => {
       if (accepted.has(input)) return;
-      // a paragraph the writer could not rewrite this round goes back next round; only the last round settles on the input
       if (outs[i] === input && res.report.paragraphs[i]?.status === 'fallback' && round < rounds - 1) return;
       if (outs[i] === input) { accepted.set(input, input); status.set(i + 1, { status: 'kept as written', notes: res.report.paragraphs[i]?.notes || [] }); return; }
       open.push({ n: i + 1, input, output: outs[i], before: i ? outs[i - 1] : '' });
@@ -142,7 +109,6 @@ export async function revoiceChecked(md, { generate, judgeFn, repairFn, rounds =
   return { output: final.output, report };
 }
 
-// ------------------------------------------------------------------ CLI
 function flags(argv) {
   const pos = [], f = {};
   for (let i = 0; i < argv.length; i++) {

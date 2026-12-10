@@ -1,10 +1,4 @@
 #!/usr/bin/env node
-/**
- * The example brand's drawings, kept as code so the repo holds no image files.
- * `node art.mjs <dir>` writes art/seedling.svg and art/tag.svg into <dir> (demo.sh does this).
- * Real posts use the brand's own photos: a cut out PNG with a transparent background, dropped in
- * the batch folder or the brand folder and named in concepts.json as picture.src.
- */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -23,7 +17,6 @@ export const ART = {
   <path d="M206 520 L190 680" stroke="#C7683E" stroke-width="10" stroke-linecap="round" opacity=".55"/>
 </svg>
 `,
-  // three pots in a row, one price tag on a string: the season, priced once
   'tag.svg': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 560" width="900" height="560">
   <g fill="#B65A33"><path d="M60 330 H260 L240 540 H80 Z"/><path d="M350 330 H550 L530 540 H370 Z"/><path d="M640 330 H840 L820 540 H660 Z"/></g>
   <g fill="#9E4C2A"><path d="M52 318 H268 V352 H52 Z"/><path d="M342 318 H558 V352 H342 Z"/><path d="M632 318 H848 V352 H632 Z"/></g>

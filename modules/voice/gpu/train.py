@@ -1,17 +1,6 @@
-"""train.py: QLoRA fine tune of a base model into the person's writing model (Unsloth, one 24 GB card). Runs on the GPU box.
-
-Folder layout (VOICE_ROOT, default: the folder this file sits in):
-  data/train.jsonl, data/eval.jsonl   each line {"text": the whole conversation in the serving template}
-  out/lora                            the trained adapter (written here)
-  out/train-log.json                  every logged step, runtime, peak memory
-Settings (environment): VOICE_BASE_MODEL (default unsloth/Qwen3-14B-unsloth-bnb-4bit), VOICE_EPOCHS (2), VOICE_RANK (32),
-VOICE_LR (1e-4), VOICE_MAXLEN (2048), VOICE_TEMPLATE (chatml-nothink for Qwen3, chatml for other ChatML models).
-The loss is on the answer only (train_on_responses_only): the model learns to write like them, not to write prompts.
-A stopped run picks up from its last checkpoint.
-"""
 import json, os, time
 ROOT = os.environ.get('VOICE_ROOT') or os.path.dirname(os.path.abspath(__file__))
-_sf = os.path.join(ROOT, 'settings.env')  # written by train.mjs push: base model, epochs, ports (no keys)
+_sf = os.path.join(ROOT, 'settings.env')
 if os.path.exists(_sf):
     for _l in open(_sf, encoding='utf8'):
         if '=' in _l and not _l.startswith('#'):
@@ -31,7 +20,6 @@ EPOCHS = float(os.environ.get('VOICE_EPOCHS', '2'))
 RANK = int(os.environ.get('VOICE_RANK', '32'))
 LR = float(os.environ.get('VOICE_LR', '1e-4'))
 MAXLEN = int(os.environ.get('VOICE_MAXLEN', '2048'))
-# where the prompt and the answer start in each template (must match lib.mjs TEMPLATES)
 TEMPLATES = {'chatml-nothink': ('<|im_start|>user\n', '<|im_start|>assistant\n<think>\n\n</think>\n\n'),
              'chatml': ('<|im_start|>user\n', '<|im_start|>assistant\n')}
 INSTR, RESP = TEMPLATES[os.environ.get('VOICE_TEMPLATE', 'chatml-nothink')]

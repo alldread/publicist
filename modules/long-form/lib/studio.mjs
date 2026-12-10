@@ -1,14 +1,3 @@
-// studio.mjs: the long form module's door into the studio module (modules/studio, the Remotion project with the Long,
-// LongVert, youtube/Animatic, Stage and ThumbWall compositions). This module never draws a frame itself: it writes a plan
-// (JSON props) and asks the studio's render command for the video.
-//
-// The render command is the studio's render.mjs (docs/studio.md):
-//   node modules/studio/render.mjs <plan.json> --composition Reel|Long|LongVert --out <file.mp4> [--client <slug>]
-//   node modules/studio/render.mjs --props <props.json> --composition Animatic|ThumbWall|YTGraphic|YTKit --out <file>
-// Media paths in a plan are absolute; the studio copies them into its own public folder. STUDIO_RENDER in the env file
-// can point at another command with the same arguments.
-// plan-core.js (the studio's own plan checks, validatePlan and validateLongPlan) is used when the studio is installed;
-// without it the beats are built the same way and only the studio's extra checks are skipped (said in the log).
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -19,7 +8,6 @@ import { MODULES } from './job.mjs';
 export const STUDIO = path.join(MODULES, 'studio');
 
 let core;
-/** The studio's plan-core.js module, or null when the studio is not installed. */
 export async function planCore() {
   if (core !== undefined) return core;
   const file = path.join(STUDIO, 'src', 'plan-core.js');
@@ -34,15 +22,10 @@ export function renderCommand() {
   return null;
 }
 
-/** Is there a studio to render with? '' when yes, else the reason. */
 export function studioProblem() {
   return renderCommand() ? '' : 'the studio module (modules/studio) is not installed, so there is nothing to render with';
 }
 
-/**
- * Render a plan. args: extra arguments for the render command. onLine sees every output line (progress: "NN%").
- * Resolves with the output text; rejects with the render's own last error line.
- */
 export function studioRender(planFile, { composition, out, args = [], onLine, props = false } = {}) {
   const cmd = renderCommand();
   if (!cmd) return Promise.reject(new Error(studioProblem()));

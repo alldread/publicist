@@ -1,31 +1,4 @@
 #!/usr/bin/env node
-// run.mjs <footage> [<footage> ...] --client <slug>: one talking head recording in, a finished YouTube video, its
-// vertical shorts, the title, description, chapters and six thumbnails out. Nothing is posted.
-//
-//   node modules/long-form/run.mjs talk.mp4 --client example
-//   node modules/long-form/run.mjs cam-a.mp4 cam-b.mov --client example --look fullframe --shorts 2
-//   node modules/long-form/run.mjs --job talk-20261209 --client example            (resume, or run again after a note)
-//   node modules/long-form/run.mjs --job talk-20261209 --client example --note "shorter intro" --steps plan,cutout,render
-//
-// Options:
-//   --job <id>       the job to make or resume (default: the first file's name and today's date)
-//   --look <look>    studio | loft | gallery | paper | ink | split (the speaker cut out on a stage) | fullframe | letterbox
-//                    (default: brand.yaml long_form.look, else ink)
-//   --shorts <n>     how many vertical shorts the planner picks, 0 to 10 (default: long_form.shorts, else 3)
-//   --steps <list>   which steps to run, in order (default: ingest,plan,cutout,render,extras)
-//   --note "<text>"  a change for the whole job (a redo); the next plan keeps what the note does not name
-//   --plan-only      stop after the plan (ingest and plan only), to read edit.long.json before anything renders
-//
-// Steps (each one is its own script, run as `node <step>.mjs <job> --client <slug>`, and resumes where it stopped):
-//   ingest   probe, sync two cameras by sound, words with times, the ums      -> words.json, marks.json
-//   plan     one Claude call picks the cut, the shorts, the cards; code checks -> edit.long.json, edit.shorts.json
-//   cutout   bases per video, the room plate, the speaker's matte              -> bases.json, cutout.json
-//   render   voice master, studio render, previews, loudness                  -> out/*.mp4, outputs.json
-//   extras   meta.json (title, description, chapters) and the thumbnails      -> meta.json, thumbs/
-// Later, by hand: slides.mjs (place a slide deck), overlays.mjs --force (redraft the graphics), splice-head.mjs (a new
-// opening without a full render), vert-plan.mjs (vertical clips from the finished long video).
-//
-// Job folder: <cache>/<client>/long-form/<job>/ (cache: ~/.cache/publicist, PUBLICIST_CACHE_DIR moves it).
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -33,14 +6,40 @@ import { clientSlug, wantsHelp } from '../../lib/env.mjs';
 import { jobDir, footageDir, readJSON, writeJSON, newJobId, checkId, LOOKS, MODULE } from './lib/job.mjs';
 import { loadSettings } from './lib/settings.mjs';
 
+const HELP = `run.mjs <footage> [<footage> ...] --client <slug>: one talking head recording in, a finished YouTube video, its
+vertical shorts, the title, description, chapters and six thumbnails out. Nothing is posted.
+
+  node modules/long-form/run.mjs talk.mp4 --client example
+  node modules/long-form/run.mjs cam-a.mp4 cam-b.mov --client example --look fullframe --shorts 2
+  node modules/long-form/run.mjs --job talk-20261209 --client example            (resume, or run again after a note)
+  node modules/long-form/run.mjs --job talk-20261209 --client example --note "shorter intro" --steps plan,cutout,render
+
+Options:
+  --job <id>       the job to make or resume (default: the first file's name and today's date)
+  --look <look>    studio | loft | gallery | paper | ink | split (the speaker cut out on a stage) | fullframe | letterbox
+                   (default: brand.yaml long_form.look, else ink)
+  --shorts <n>     how many vertical shorts the planner picks, 0 to 10 (default: long_form.shorts, else 3)
+  --steps <list>   which steps to run, in order (default: ingest,plan,cutout,render,extras)
+  --note "<text>"  a change for the whole job (a redo); the next plan keeps what the note does not name
+  --plan-only      stop after the plan (ingest and plan only), to read edit.long.json before anything renders
+
+Steps (each one is its own script, run as \`node <step>.mjs <job> --client <slug>\`, and resumes where it stopped):
+  ingest   probe, sync two cameras by sound, words with times, the ums      -> words.json, marks.json
+  plan     one Claude call picks the cut, the shorts, the cards; code checks -> edit.long.json, edit.shorts.json
+  cutout   bases per video, the room plate, the speaker's matte              -> bases.json, cutout.json
+  render   voice master, studio render, previews, loudness                  -> out/*.mp4, outputs.json
+  extras   meta.json (title, description, chapters) and the thumbnails      -> meta.json, thumbs/
+Later, by hand: slides.mjs (place a slide deck), overlays.mjs --force (redraft the graphics), splice-head.mjs (a new
+opening without a full render), vert-plan.mjs (vertical clips from the finished long video).
+
+Job folder: <cache>/<client>/long-form/<job>/ (cache: ~/.cache/publicist, PUBLICIST_CACHE_DIR moves it).`;
+
 const STEPS = ['ingest', 'plan', 'cutout', 'render', 'extras'];
 const MEDIA = /\.(mp4|mov|m4v|mkv|webm|avi|mts|m2ts|mxf|wav|mp3|m4a|aac|flac)$/i;
 const argv = process.argv.slice(2);
 
 function usage(code = 0) {
-  const head = fs.readFileSync(new URL(import.meta.url), 'utf8').split('\n').slice(1);
-  const end = head.findIndex((l) => !l.startsWith('//'));
-  console.log(head.slice(0, end).map((l) => l.replace(/^\/\/ ?/, '')).join('\n'));
+  console.log(HELP);
   process.exit(code);
 }
 if (wantsHelp(argv)) usage(0);
@@ -52,12 +51,11 @@ const die = (m) => { console.error(`[long-form] ${m}`); process.exit(1); };
 
 const slug = clientSlug(argv);
 if (!slug) die('no client given: pass --client <slug>');
-process.env.PUBLICIST_CLIENT = slug;   // the steps read it through clientSlug()
+process.env.PUBLICIST_CLIENT = slug;
 
 let settings;
 try { settings = await loadSettings(); } catch (e) { die(e.message); }
 
-// ---- the job ----
 const sources = [];
 for (const f of files) {
   const abs = path.resolve(f);
@@ -78,7 +76,6 @@ if (opt('shorts') != null) job.shorts = Math.max(0, Math.min(10, Math.round(Numb
 job.shorts ??= settings.shorts;
 if (opt('note') != null) job.note = opt('note');
 
-// footage: links to the originals (never moved, never changed); a name clash gets a number
 fs.mkdirSync(footageDir(id, slug), { recursive: true });
 for (const src of sources) {
   if (job.files.some((f) => f.path === src)) continue;
@@ -96,7 +93,6 @@ if (argv.includes('--plan-only')) steps = ['ingest', 'plan'];
 const bad = steps.filter((s) => !STEPS.includes(s));
 if (bad.length) die(`unknown step ${bad.join(', ')} (the steps are ${STEPS.join(', ')})`);
 
-// ---- run the steps ----
 const bar = (p) => `${'#'.repeat(Math.round(p * 20)).padEnd(20, '.')}`;
 function step(name, k) {
   return new Promise((resolve) => {

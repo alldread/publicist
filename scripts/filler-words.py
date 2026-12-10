@@ -1,45 +1,15 @@
 #!/usr/bin/env python
-"""
-filler-words.py: find every um, uh and false start WITH timestamps, on this machine.
-
-Why this exists: whisper-1 drops fillers and packs its word timings back to back, so an um ends
-up inside the neighbouring word's span and no gap based pass can see it. This script keeps the
-clean whisper words, re times every word with a CTC forced aligner (torchaudio wav2vec2 base
-960h, MIT; one 360 MB weight file), and then looks at the audio BETWEEN aligned words: anything
-loud there that the aligner's own greedy decode reads as nothing, or as um / uh / hmm / ah / er,
-is a filler. Letters of a real word in a gap mean a word whisper missed (flagged, never cut) or
-a word tail (left alone).
-
-Usage:
-  <publicist python> filler-words.py --audio <wav|mp4|m4a|https url> --words <json> --out <json>
-        [--start A] [--dur D]          media seconds of the range to pull (default: whole file)
-        [--check]                      print one summary line (for a finished clip)
-        [--voice-db 20] [--min-fill 0.12] [--max-fill 0.9] [--pad-in 0.06] [--pad-out 0.10]
-        [--device cpu|mps]             emissions device (alignment always runs on CPU)
-  --words: [{word,start,end}] in the same clock as --start (media seconds for a probe file,
-           clip seconds with no --start for a finished clip). Words outside the range are ignored.
-
-Output JSON:
-  { engine, range:[A,B], words:[{word,start,end,score,aligned}], fillers:[{start,end,dur,kind,
-    decoded,db,after,before,action}], edges:[...], stats:{words,unaligned,fillers,cut,flagged,
-    lexical,fillerSec,chunks} }
-  words.start/end are the aligner's tight edges (no pads): tight-edl.mjs adds its own lead and tail.
-"""
 import argparse, json, math, os, re, subprocess, sys, tempfile
 
 PAT_FILLER = re.compile(r"^(?:U*M+|U+H*M*|U+|H+M+|M+H*|A+H*M*|E+R*M*|E+H+|O+H*)$")
 LEXICAL = re.compile(r"^(?:um+|uh+|uh-huh|er+|erm+|hmm+|mm+|ah+|eh+|umm+)$", re.I)
-# filler phrases as the aligner's greedy decode spells them (no spaces); the house rule keeps "like" and "so"
-# when they are caption words, but when whisper itself dropped them they were said as fillers, so they go
 PHRASES = {"YOUKNOW", "IMEAN", "KINDOF", "SORTOF", "LIKE", "SO", "YEAH", "OK", "OKAY", "UMSO", "SOUM", "ANDUM", "ANDUH",
            "BUTUM", "UMAND", "RIGHT", "YOUKNOWUM", "UMYOUKNOW", "LIKEUM", "UMLIKE", "SOYOUKNOW", "ANDYOUKNOW"}
 SMALL = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
          "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"]
 TENS = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"]
 
-
 def num_words(n):
-    """integer -> english words (enough for prices, percents and years)."""
     n = int(n)
     if n < 20: return SMALL[n]
     if n < 100: return TENS[n // 10] + ("" if n % 10 == 0 else " " + SMALL[n % 10])
@@ -49,9 +19,7 @@ def num_words(n):
             return num_words(n // div) + " " + name + ("" if n % div == 0 else " " + num_words(n % div))
     return str(n)
 
-
 def spell(token):
-    """Turn a whisper token into alignable letters: numbers, $ and % become words."""
     t = token.strip()
     out = []
     dollars = t.startswith("$") or t.startswith("US$")
@@ -72,7 +40,6 @@ def spell(token):
     s = re.sub(r"[^A-Z' ]", "", s)
     return s.strip()
 
-
 def ffmpeg_wav(src, start, dur, out):
     cmd = [os.environ.get("FFMPEG_PATH") or "ffmpeg", "-hide_banner", "-loglevel", "error", "-y"]
     if start is not None: cmd += ["-ss", f"{start:.3f}"]
@@ -80,7 +47,6 @@ def ffmpeg_wav(src, start, dur, out):
     if dur is not None: cmd += ["-t", f"{dur:.3f}"]
     cmd += ["-vn", "-ac", "1", "-ar", "16000", "-f", "wav", out]
     subprocess.run(cmd, check=True)
-
 
 def rms_db(wave, hop=160, win=400):
     import numpy as np
@@ -90,7 +56,6 @@ def rms_db(wave, hop=160, win=400):
     frames = wave[idx]
     rms = np.sqrt(np.mean(frames * frames, axis=1) + 1e-12)
     return 20 * np.log10(rms + 1e-9)
-
 
 def main():
     ap = argparse.ArgumentParser()
@@ -138,20 +103,17 @@ def main():
     dev = torch.device(a.device if a.device != "mps" or torch.backends.mps.is_available() else "cpu")
     model = model.to(dev)
 
-    # words in local (wav) seconds
     local = []
     for w in sel:
         local.append({"word": w["word"].strip(), "in_start": w["start"] - off, "in_end": w["end"] - off,
                       "chars": spell(w["word"]), "lexical": bool(LEXICAL.match(w["word"].strip().strip(".,!?")))})
 
-    # chunking: keep each chunk under --chunk seconds, split at the widest whisper gap near the limit
     chunks = []
     i = 0
     while i < len(local):
         j = i
         while j + 1 < len(local) and local[j + 1]["in_end"] - local[i]["in_start"] <= a.chunk: j += 1
         if j + 1 < len(local):
-            # back up to the widest gap in the last 15 words of this chunk
             best, bi = -1, j
             for k in range(max(i + 1, j - 15), j + 1):
                 g = local[k]["in_start"] - local[k - 1]["in_end"]
@@ -171,7 +133,6 @@ def main():
             em = torch.log_softmax(em[0], dim=-1).cpu()
         n_frames = em.shape[0]
         frame_sec = (c_hi - c_lo) / n_frames
-        # targets: chars of each word + '|'; words with no letters are unalignable and interpolated
         targets, owners = [], []
         alignable = [k for k, w in enumerate(ws) if w["chars"]]
         for k in alignable:
@@ -204,13 +165,11 @@ def main():
         if not ok:
             for w in ws:
                 w["ctc_s"], w["ctc_e"], w["score"], w["aligned"] = w["in_start"], w["in_end"], 0.0, False
-        # greedy decode kept per chunk for the gap reads
         argmax = em.argmax(dim=-1).numpy()
         for w in ws:
             w["_c_lo"], w["_argmax"] = c_lo, argmax
             w["_frame_sec"] = frame_sec
 
-    # interpolate unalignable words between neighbours
     for k, w in enumerate(local):
         if w.get("aligned"): continue
         if "ctc_s" not in w or not w.get("aligned", False):
@@ -220,7 +179,6 @@ def main():
             w["ctc_s"], w["ctc_e"] = prev_e, next_s
             w.setdefault("score", 0.0); w["aligned"] = False
 
-    # energy
     db = rms_db(wave)
     hop_s = 160 / sr
     def frames_between(t0, t1):
@@ -234,10 +192,8 @@ def main():
     thr = ref - a.voice_db
 
     def decode(t0, t1):
-        """greedy CTC read of the audio between t0 and t1 (local seconds), as letters."""
         w = next((x for x in local if "_argmax" in x), None)
         if not w: return ""
-        # find the chunk whose range covers t0 (chunks are contiguous in word order)
         best = None
         for x in local:
             if "_argmax" not in x: continue
@@ -263,7 +219,6 @@ def main():
             elif v: cur[1] = f + 1
             elif cur is not None: runs.append(cur); cur = None
         if cur is not None: runs.append(cur)
-        # merge runs closer than 40 ms
         merged = []
         for r in runs:
             if merged and (r[0] - merged[-1][1]) * hop_s < 0.04: merged[-1][1] = r[1]
@@ -271,7 +226,6 @@ def main():
         return [(r[0] * hop_s, r[1] * hop_s) for r in merged]
 
     def snap_dip(r0, r1, t0, t1):
-        """If a voiced run touches the gap's edge, move that edge to the energy dip nearest the word."""
         if r0 <= t0 + 0.02:
             f0, f1 = frames_between(r0, min(r0 + 0.2, r1))
             if f1 - f0 >= 3:
@@ -285,13 +239,11 @@ def main():
         return r0, r1
 
     fillers, edges = [], []
-    # lexical fillers whisper did write down (um, uh): their aligned span is a filler
     for k, w in enumerate(local):
         if w["lexical"]:
             fillers.append({"start": w["ctc_s"], "end": w["ctc_e"], "dur": round(w["ctc_e"] - w["ctc_s"], 3), "kind": "lexical",
                             "decoded": w["word"], "db": None, "after": local[k - 1]["word"] if k else None,
                             "before": local[k + 1]["word"] if k + 1 < len(local) else None, "action": "cut"})
-    # unexplained voiced audio between consecutive kept words
     kept = [w for w in local if not w["lexical"]]
     for k in range(len(kept) - 1):
         wa, wb = kept[k], kept[k + 1]
@@ -306,27 +258,16 @@ def main():
                   f"db={[round(float(x) - ref, 0) for x in db[f0:f1:5]]}", file=sys.stderr)
         for (r0, r1) in runs:
             if r1 - r0 < a.min_fill: continue
-            # a run that touches the word before it (or the word after it) is the word's own tail or
-            # onset running into the um: start (end) the cut at the quietest point of that join instead
             r0, r1 = snap_dip(r0, r1, t0, t1)
             if r1 - r0 < a.min_fill: continue
             txt = decode(r0 - 0.02, r1 + 0.02)
             level = float(np.mean(db[frames_between(r0, r1)[0]:frames_between(r0, r1)[1]])) if r1 > r0 else None
-            # three reads of the audio between two caption words:
-            #   filled pause (um, uh, hmm, or nothing the decoder can name)  -> cut (up to --max-fill)
-            #   a filler phrase whisper dropped (you know, I mean, like, so) -> cut (up to --max-fill)
-            #   other letters = a false start, a repeat or a word whisper dropped: the captions do not
-            #   have it either, so short ones are cut (up to --max-unknown) and long ones are flagged
             is_pause = (txt == "" or PAT_FILLER.match(txt) is not None)
             is_phrase = txt in PHRASES
-            # the decoder reading the SAME word as a neighbouring caption word means the aligner put
-            # that caption word somewhere else: never cut it, flag it for a look
             neighbours = [n for n in (spell(wa["word"]).replace(" ", ""), spell(wb["word"]).replace(" ", "")) if n]
             n_score = min(wa.get("score", 0.0), wb.get("score", 0.0))
             same_as_neighbour = bool(txt) and any(txt == n or n.startswith(txt) or txt.startswith(n) for n in neighbours)
             if same_as_neighbour and not is_phrase:
-                # the same word again next to a confidently placed caption word is a repeat ("that, that go");
-                # next to a shaky one it is more likely the aligner put the caption word in the wrong place
                 if n_score >= 0.85: kind, action = "repeat", ("cut" if (r1 - r0) <= a.max_unknown else "flag")
                 else: kind, action = "misaligned-neighbour", "flag"
             elif is_pause or is_phrase:
@@ -334,14 +275,11 @@ def main():
                 action = "cut" if (r1 - r0) <= a.max_fill else "flag"
             else:
                 kind = "unknown-speech"
-                # letters between two caption words the aligner was unsure about could be a word whisper
-                # dropped; cutting it would leave a hole, so it is flagged instead
                 action = "cut" if ((r1 - r0) <= a.max_unknown and n_score >= 0.5) else "flag"
             fillers.append({"start": round(r0 - 0.03, 3), "end": round(r1 + 0.03, 3), "dur": round(r1 - r0, 3),
                             "kind": kind, "decoded": txt,
                             "db": round(level - ref, 1) if level is not None else None,
                             "after": wa["word"], "before": wb["word"], "action": action})
-    # before the first word and after the last word
     if kept:
         for (r0, r1) in voiced_runs(0.0, max(0.0, kept[0]["ctc_s"] - a.pad_in)):
             if r1 - r0 >= a.min_fill: edges.append({"start": r0, "end": r1, "kind": "edge-head", "decoded": decode(r0, r1)})
@@ -376,12 +314,10 @@ def main():
         os.remove(wav_path); os.rmdir(tmp)
     except OSError:
         pass
-    # the check a finished clip gets: one filler left is a failed render, not a number in a table
     if a.fail_on_fillers and stats["cut"] > 0:
         where = ", ".join(f"{f['start']:.1f}s" for f in cut[:8])
         print(f"FILLERS LEFT: {stats['cut']} still in the clip at {where}. Add them to the cut list and render again.", file=sys.stderr)
         sys.exit(3)
-
 
 if __name__ == "__main__":
     main()

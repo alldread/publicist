@@ -1,42 +1,4 @@
 #!/usr/bin/env node
-/**
- * youtube.mjs: everything Publicist does on YouTube, straight through the YouTube Data API v3
- * (no extra packages: plain HTTPS calls). Long videos, podcast episodes, thumbnails, the launch hour
- * swap, and reading comments.
- *
- * One time setup (the docs walk through it, docs/publish.md "YouTube"):
- *   1. In Google Cloud, turn on "YouTube Data API v3" and make an OAuth client of type "Desktop app".
- *      Put its consent screen "In production" (in Testing the sign in dies after 7 days).
- *   2. Save the downloaded JSON somewhere private and put its path in the env file as YOUTUBE_CLIENT_SECRET_FILE.
- *   3. node youtube.mjs auth --client <slug>   (sign in AS THE CHANNEL; Google's chooser lists brand channels)
- *      The sign in is saved to the file the brand names (publish.youtube.token_file_env), else
- *      ~/.config/publicist/youtube-token-<slug>.json, readable by you only. Never printed.
- *
- * Reads (no approval needed):
- *   whoami                         the channel the saved sign in acts as
- *   status <videoId>               one JSON line {id, privacyStatus, title, publishAt, publishedAt, thumbnail}
- *   comments [--days 8] [--max 200]  top level comments on the channel's videos, newest first, as a JSON array:
- *                                  [{id, videoId, author, text, publishedAt, likes, replyCount, mine}]
- *   next-slot                      the next free long video slot (publish.youtube.day and time, one a week)
- *   list                           what this tool has scheduled for the brand
- *
- * Sends (each needs --gate <review folder> --id <item id>, approved on the review page; --dry-run needs neither):
- *   upload --file <mp4> --title "..." [--description "..." | --description-file f] [--tags a,b] [--thumbnail <png>]
- *          [--privacy private|unlisted|public] [--publish-at <ISO>] [--category 22] [--playlist-env NAME] [--notify]
- *                                  upload one video. Prints the video id on the last line. Default privacy: private.
- *   schedule <gateDir> --id <id>   a long video approved in a gate (kind long-video): the next free slot, uploaded
- *                                  private with that publish time, its thumbnail, a launch pair if the item has one.
- *                                  Never uploads the same item twice.
- *   swap                           the launch hour: once a scheduled video has been public for
- *                                  publish.youtube.launch_swap_minutes, change its launch title and thumbnail to the
- *                                  pair it keeps (both were on the approved item). Run by the scheduled job.
- *   thumbnail <videoId> --file <img>    set a custom thumbnail (the file must be an approved file of the item)
- *   make-public <videoId>          make an approved, already uploaded private video public now
- *
- * Every upload checks first that the sign in is the brand's channel (publish.youtube.channel_id_env) when one is set.
- * Quota: an upload costs 1,600 of the 10,000 daily units, a thumbnail 50, a read 1.
- * Tests: modules/publish/tests/publish.test.mjs
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
@@ -56,9 +18,6 @@ const USAGE = `usage: youtube.mjs <command> --client <slug> [...]
   sends:  upload --file f --title t ... | schedule <gateDir> --id <id> | swap | thumbnail <videoId> --file f | make-public <videoId>
   every send takes --gate <review folder> --id <item id> (or --dry-run, which needs no key and sends nothing)`;
 
-// ---- pure parts (tested) ------------------------------------------------------------------------------------
-
-/** The brand's weekly long video slot: publish.youtube.day and time, in the brand's zone. */
 export function slotConfig(yt = {}, tz) {
   const day = String(yt.day || 'saturday').toLowerCase();
   const dow = DAYS.indexOf(day);
@@ -68,10 +27,6 @@ export function slotConfig(yt = {}, tz) {
   return { dow, hh: Number(m[1]), mm: Number(m[2]), tz, perWeek: Number(yt.per_week || 1), notifySubscribers: yt.notify_subscribers !== false };
 }
 
-/**
- * The next free slot: the brand's weekday and time, at least leadMs away, in a week that has fewer than
- * perWeek videos already. taken: ISO instants already scheduled. Returns { publishAt (ISO UTC), date, label }.
- */
 export function nextSlot({ now = new Date(), config, taken = [], leadMs = 2 * 3600e3 }) {
   const clock = makeClock(config.tz);
   const used = taken.map(t => Date.parse(t)).filter(Number.isFinite);
@@ -94,7 +49,6 @@ export function slotLabel(at, tz) {
 
 const stampOf = t => { const s = Math.max(0, Math.floor(Number(t) || 0)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return h ? `${h}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}` : `${m}:${String(x).padStart(2, '0')}`; };
 
-/** The description YouTube gets: the text, with the chapter list under it (YouTube reads three or more, the first at 0:00). */
 export function buildDescription(description, chapters) {
   const text = String(description || '').trim();
   if (/^\s*0:00\b/m.test(text)) return text;
@@ -103,7 +57,6 @@ export function buildDescription(description, chapters) {
   return `${text}\n\n${list.map(c => `${stampOf(c.t)} ${c.title}`).join('\n')}`.trim();
 }
 
-/** YouTube's own limits, in plain words. */
 export function metaProblems({ title, description }) {
   const out = [];
   if (!String(title || '').trim()) out.push('the video has no title');
@@ -114,7 +67,6 @@ export function metaProblems({ title, description }) {
   return out;
 }
 
-/** The videos.insert request: the query string and the JSON body. */
 export function uploadRequest({ title, description = '', tags = [], categoryId = '22', privacy = 'private', publishAt = null, notify = false, aiAltered = false, now = Date.now() }) {
   if (!['private', 'unlisted', 'public'].includes(privacy)) throw new Error(`privacy must be private, unlisted or public, not "${privacy}"`);
   if (publishAt) {
@@ -130,10 +82,6 @@ export function uploadRequest({ title, description = '', tags = [], categoryId =
   };
 }
 
-/**
- * The pair a video keeps and the pair it launches with. The approved item may carry
- * `launch: { title, thumbnail }`: it goes up with that, then swaps to its own title and thumbnail.
- */
 export function launchPair(item) {
   const keep = { title: item.title, thumbnail: item.thumbnail || null };
   const l = item.launch;
@@ -141,12 +89,9 @@ export function launchPair(item) {
   return { keep, launch: { title: String(l.title).slice(0, 100), thumbnail: l.thumbnail || keep.thumbnail } };
 }
 
-/** Ledger rows whose launch hour is over and whose swap is still owed. */
 export function swapsDue(ledger, now = Date.now()) {
   return ledger.filter(r => r.swap && !r.swap.doneAt && !r.swap.gaveUp && Date.parse(r.swap.at) <= now);
 }
-
-// ---- the sign in ---------------------------------------------------------------------------------------------
 
 const readJson = (p, d = null) => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return d; } };
 const writeJson = (p, v, mode) => { fs.mkdirSync(path.dirname(p), { recursive: true }); const t = `${p}.${process.pid}.tmp`; fs.writeFileSync(t, JSON.stringify(v, null, 2), mode ? { mode } : undefined); fs.renameSync(t, p); };
@@ -223,7 +168,6 @@ async function cmdWhoami(project) {
   if (!c) { console.log('this Google sign in has NO YouTube channel: run auth again and pick the channel'); return; }
   console.log(`channel: ${c.snippet.title}, ${c.statistics?.subscriberCount ?? '?'} subscribers, ${c.statistics?.videoCount ?? '?'} videos`);
 }
-/** Stop unless the sign in is the brand's own channel (when the brand names one). */
 async function checkChannel(project) {
   const want = projectKey(project, 'publish.youtube.channel_id_env');
   if (!want) return;
@@ -231,12 +175,8 @@ async function checkChannel(project) {
   if (!c || c.id !== want) throw new Error(`the YouTube sign in is not ${project.data.name || project.slug}'s channel (${c ? c.snippet.title : 'no channel'}); nothing was sent`);
 }
 
-// ---- state ---------------------------------------------------------------------------------------------------
-
 const ledgerFile = slug => path.join(cacheDir(slug), 'state', 'youtube-schedule.json');
 const loadLedger = slug => readJson(ledgerFile(slug), []);
-
-// ---- sends -----------------------------------------------------------------------------------------------------
 
 async function resumableUpload(project, file, req) {
   const size = fs.statSync(file).size;
@@ -294,7 +234,6 @@ async function cmdUpload(project, flag, argv, { dry }) {
   return v.id;
 }
 
-/** A long video approved in a gate: the next free slot, private with that publish time, thumbnail, launch pair. */
 async function cmdSchedule(project, flag, argv, { dry }, gateArg) {
   const ap = approvalArgs(argv);
   const gateDir = path.resolve(gateArg || ap.gateDir || '');
@@ -338,7 +277,7 @@ async function cmdSchedule(project, flag, argv, { dry }, gateArg) {
   const v = await resumableUpload(project, file, req);
   const rec = { gateDir, id: ap.id, videoId: v.id, url: `https://youtu.be/${v.id}`, publishAt: slot.publishAt, title: keep.title, scheduledAt: new Date().toISOString() };
   if (launch) rec.swap = { at: new Date(Date.parse(slot.publishAt) + swapMin * 60000).toISOString(), title: keep.title, thumb: thumbOf(keep.thumbnail), from: launch.title };
-  writeJson(ledgerFile(project.slug), [...loadLedger(project.slug), rec]);             // recorded first: never a second upload
+  writeJson(ledgerFile(project.slug), [...loadLedger(project.slug), rec]);
   writeJson(path.join(gateDir, `published-${ap.id}.json`), rec);
   if (first.thumbnail) { try { await setThumbnail(project, v.id, thumbOf(first.thumbnail)); } catch (e) { console.error(`the thumbnail was not set (${e.message}); set it in YouTube Studio`); } }
   console.log(JSON.stringify({ ...rec, label: slot.label }));
@@ -379,7 +318,6 @@ async function cmdThumbnail(project, flag, argv, { dry }, videoId) {
   console.log(`thumbnail set on ${videoId}`);
 }
 
-/** Make an approved, already uploaded video public now (the podcast release uses this when go_public is auto). */
 async function cmdMakePublic(project, flag, argv, { dry }, videoId) {
   if (!videoId) throw new Error('make-public needs <videoId>');
   if (dry) { console.log(`DRY RUN: would make ${videoId} public\ndry-run OK`); return; }
@@ -415,8 +353,6 @@ async function cmdComments(project, flag) {
   } while (pageToken && out.length < max);
   console.log(JSON.stringify(out));
 }
-
-// ---- command line --------------------------------------------------------------------------------------------
 
 async function main() {
   const argv = process.argv.slice(2);

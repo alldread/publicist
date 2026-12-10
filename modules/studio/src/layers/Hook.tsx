@@ -1,7 +1,3 @@
-// The hook: Fraunces cream with the *starred* aha in gold italic, auto fitted to its zone, fully visible from
-// frame 0, holding `holdS` seconds then fading with its soft gray band (the full frame look since 2026-10-08).
-// The bars look (2026-10-29) sets it in plain white Montserrat with the aha in gold, no italic, no shadow, no grow,
-// centered in the top black bar for the whole clip: layout.hookStyle carries the difference, nothing else branches.
 import React, { useEffect, useRef, useState } from 'react';
 import { continueRender, delayRender, useCurrentFrame, useVideoConfig } from 'remotion';
 import type { EditPlan, Layout } from '../types';
@@ -12,8 +8,6 @@ import { ensureFonts } from '../fonts';
 
 type Fit = { size: number; bandTop: number; bandH: number; breaks: number[] | null };
 
-// The hook as tokens: a word plus any punctuation glued to it from the next starred part ("money" + "."), each piece
-// keeping its gold flag. Line breaks happen between tokens only.
 type Token = { pieces: { text: string; gold: boolean }[] };
 function tokensOf(parts: ReturnType<typeof hookParts>): Token[] {
   const out: Token[] = [];
@@ -41,9 +35,8 @@ export const Hook: React.FC<{ plan: EditPlan; layout: Layout }> = ({ plan, layou
   const text = plan.hook.text;
   const parts = hookParts(text);
   const st = layout.hookStyle;
-  const family = (st as any).family || (st.font === 'caption' ? FONTS.caption : FONTS.hook);   // a plan's style block can name any installed font
+  const family = (st as any).family || (st.font === 'caption' ? FONTS.caption : FONTS.hook);
 
-  // fit once the fonts are in: binary search the largest size whose wrapped height fits the zone
   useEffect(() => {
     if (!text.trim()) return;
     const handle = delayRender('fit the hook');
@@ -52,15 +45,12 @@ export const Hook: React.FC<{ plan: EditPlan; layout: Layout }> = ({ plan, layou
       if (cancelled) return;
       const el = textRef.current, zone = zoneRef.current;
       if (!el || !zone) { continueRender(handle); return; }
-      // Pretext (chenglou/pretext, 2026-12-03) measures every word in the real font at each candidate size, and
-      // chooseLineBreaks picks where the lines break: the gold aha kept whole, no orphan, even lines. The size search
-      // then asks whether that layout fits the zone's height. The browser's own wrap is the fallback.
       const tokens = tokensOf(parts);
       const upper = st.transform === 'uppercase';
-      const boxPad = box ? 0.64 : 0;   // the label box adds 0.32em each side
+      const boxPad = box ? 0.64 : 0;
       const zoneW = zone.offsetWidth || (W - 2 * layout.hookPad);
       const lh = box ? 1.5 : Number(st.lineHeight) || 1.1;
-      let goldWhole = true;   // second pass: allow splitting the aha when it cannot fit on one line even at the smallest size
+      let goldWhole = true;
       const plan_ = (size: number): number[] | null => {
         try {
           const font = (gold: boolean) => `${gold && st.goldItalic ? 'italic ' : ''}${gold && st.goldItalic ? 700 : st.weight} ${size}px ${family}`;
@@ -73,7 +63,7 @@ export const Hook: React.FC<{ plan: EditPlan; layout: Layout }> = ({ plan, layou
           const space = sp.kinds.map((k, i) => (k === 'space' ? sp.widths[i] : 0)).reduce((a, b) => a + b, 0) || size * 0.25;
           const words = tokens.map((t) => ({ w: t.pieces.reduce((a, p) => a + widthOf(p.text, p.gold), 0) + boxPad * size, gold: t.pieces.some((p) => p.gold) }));
           const maxW = zoneW * 0.97;
-          if (goldWhole) {   // the gold phrase on one line is worth a smaller size
+          if (goldWhole) {
             const gi = words.map((x, i) => (x.gold ? i : -1)).filter((i) => i >= 0);
             if (gi.length) { let gw = 0; for (let i = gi[0]; i <= gi[gi.length - 1]; i++) gw += words[i].w + (i > gi[0] ? space : 0); if (gw > maxW) return null; }
           }
@@ -96,7 +86,7 @@ export const Hook: React.FC<{ plan: EditPlan; layout: Layout }> = ({ plan, layou
       setBreaksNow(bestBreaks);
       el.style.fontSize = best + 'px';
       const r = el.getBoundingClientRect(), z = zone.getBoundingClientRect();
-      const scale = z.width / zone.offsetWidth || 1;   // Studio previews are scaled; measure in canvas pixels
+      const scale = z.width / zone.offsetWidth || 1;
       const top = (r.top - z.top) / scale + layout.hookTop;
       setFit({ size: best, bandTop: top - 120, bandH: r.height / scale + 240, breaks: bestBreaks });
       continueRender(handle);
@@ -105,7 +95,6 @@ export const Hook: React.FC<{ plan: EditPlan; layout: Layout }> = ({ plan, layou
   }, [text, family, st.weight, st.letterSpacing, st.lineHeight, st.transform, layout.hookBg, layout.hookMin, layout.hookMax, layout.hookH, layout.hookTop]);
 
   if (!text.trim()) return null;
-  // the hook fades once he has finished saying it (plus a beat), never later than holdS
   const said = plan.hook.fadeWhenSaid === false ? null : hookSaidEnd(text, plan.words);
   const hold = said != null && plan.hook.holdS > 0 ? Math.min(plan.hook.holdS, said + 0.5) : plan.hook.holdS;
   const op = hold > 0 ? (t <= hold ? 1 : Math.max(0, 1 - (t - hold) / Math.max(0.05, plan.hook.fadeS))) : 1;
@@ -114,8 +103,6 @@ export const Hook: React.FC<{ plan: EditPlan; layout: Layout }> = ({ plan, layou
   const center = layout.hookAlign === 'center';
   const shadow = !st.shadow ? 'none' : layout.hookBg === 'none' ? '0 2px 6px rgba(0,0,0,.7), 0 0 36px rgba(0,0,0,.6)' : '0 2px 24px rgba(0,0,0,.5)';
   const color = st.color === 'white' ? COLORS.WHITE : COLORS.CREAM;
-  // what sits behind the words (plan.style.hookBg, 2026-12-02): the soft gradient band, nothing, or a label box that
-  // hugs each line the way Instagram's own text tool does (white, black or gold)
   const bg = String(layout.hookBg || '');
   const BOX: Record<string, { fill: string; text: string; aha: string }> = {
     'box-white': { fill: '#FFFFFF', text: '#111111', aha: '#111111' },

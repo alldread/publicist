@@ -1,13 +1,4 @@
 #!/usr/bin/env python3
-"""
-matte-proof.py: a picture that proves the speaker's cutout, for a person to check by eye.
-
-Row 1: the frame with the speaker tinted red wherever the matte says they are (any part of them that is not red is missed).
-Row 2: the cutout alone on a checkerboard (exactly what the studio draws in front of the cards).
-A SAM 3 matte can silently lose the speaker at a jump cut; run it on any clip that carries proof cards.
-
-Usage: matte-proof.py <base.mp4> <alpha.mp4> <out.png> <t> [<t> ...]
-"""
 import sys, cv2, numpy as np
 
 base, alpha, out = sys.argv[1:4]

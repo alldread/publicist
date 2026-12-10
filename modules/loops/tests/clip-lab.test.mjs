@@ -1,7 +1,3 @@
-// The clip lab's numbers and the TikTok reader's pure parts: reading curves, drops mapped to spoken words, the noise
-// rule and the two of three compare, lessons, recut picks, the Buffer check, registry rows, keep maps, the read
-// schedule, parsing TikTok's answers, matching. No browser is
-// ever launched, nothing touches the network.
 import { ROOT, tmp, runNode } from '../../publish/tests/helpers.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -22,8 +18,6 @@ const clip = (over = {}) => ({ creative_id: 'k-a', batch: '2026-09-21', kind: 'c
 const tt = (over = {}) => ({ tiktok_id: '7500000000000000001', permalink: 'https://www.tiktok.com/@x/video/7500000000000000001', create_time: hoursAgo(96), duration_ms: 40000,
   views: 2000, likes: 80, comments: 4, shares: 6, saves: 30, catalog_at: hoursAgo(1), finish_rate: 0.22, avg_watch_time: 16, retention_curve: C('steady40'), traffic_source: [{ source: 'For You', fraction: 0.8 }], ...over });
 const E = (c = {}, t = {}) => evidenceFor({ clip: clip(c), tt: t === null ? null : tt(t), now: NOW });
-
-// --- curves -----------------------------------------------------------------------------------------------------
 
 test('retainedAt reads between points and refuses to invent past the end', () => {
   const c = [{ second: 0, retained_fraction: 1 }, { second: 2, retained_fraction: 0.8 }, { second: 4, retained_fraction: 0.6 }];
@@ -59,8 +53,6 @@ test('saves per view and the For You share', () => {
   assert.equal(forYouShare([{ source: 'Follow', fraction: 0.1 }, { source: 'For You', fraction: 0.7 }]), 0.7);
   assert.equal(forYouShare([{ source: 'x1', fraction: 0.7 }]), null);
 });
-
-// --- judging ------------------------------------------------------------------------------------------------------
 
 test('thin data is marked, not judged, and the brand can move the thresholds', () => {
   assert.equal(E({}, null).thin, 'not matched to a TikTok post yet');
@@ -142,8 +134,6 @@ test('the Buffer check refuses to judge under 8 posts a side, then reads plainly
   assert.equal(bufferCheck([...old, ...before, ...after(4800, 0.78)], '2026-07-01').before.n, 9, 'only the 90 days before count');
 });
 
-// --- the registry -------------------------------------------------------------------------------------------------
-
 test('buildMeta guards the family tree and a round needs its lineage fields', () => {
   assert.throws(() => buildMeta({ batch: 'b', id: 'x-r1', extra: { role: 'recut' } }), /needs parentId/);
   assert.throws(() => buildMeta({ batch: 'b', id: 'x-r1', extra: { role: 'recut', parentId: 'x' } }), /ONE thing/);
@@ -204,8 +194,6 @@ test('titles, median and own outliers', () => {
   assert.equal(ownOutliers(ev, 5)[0].id, 'c4');
   assert.equal(ownOutliers(ev.slice(0, 4), 5).length, 0);
 });
-
-// --- the TikTok reader (pure parts; no browser) ------------------------------------------------------------------
 
 test('the read schedule: daily to day 3, every 3 to 14, weekly to 30, then frozen; due rows oldest first', () => {
   assert.deepEqual(tier(3), { days: 1, freeze: false });

@@ -1,13 +1,8 @@
-/**
- * cues-core.mjs — the pure parts of context-cues.mjs (no network, no keys, no files written), so they can be tested.
- */
 import fs from 'node:fs';
 import path from 'node:path';
 
-/** Outlets a supporting headline may come from when brand.yaml names none (clips.credible_sources). */
 export const CREDIBLE_DEFAULT = ['bloomberg.com', 'reuters.com', 'wsj.com', 'ft.com', 'economist.com', 'nytimes.com', 'cnbc.com', 'forbes.com', 'inc.com', 'hbr.org', 'axios.com', 'fortune.com', 'businessinsider.com', 'entrepreneur.com', 'apnews.com', '.gov', '.edu'];
 
-/** The credible outlet list for a client: brand.yaml clips.credible_sources (domains, or ".gov"/".edu" suffixes), else the default. */
 export function credibleList(project) {
   const raw = project && project.data && project.data.clips && project.data.clips.credible_sources;
   if (!Array.isArray(raw) || !raw.length) return CREDIBLE_DEFAULT;
@@ -15,7 +10,6 @@ export function credibleList(project) {
   return list.length ? list : CREDIBLE_DEFAULT;
 }
 
-/** True when the url's host is one of the outlets (a leading dot means "any host ending in it"). */
 export function isCredible(url, list) {
   try {
     const h = new URL(url).hostname.replace(/^www\./, '');
@@ -23,13 +17,11 @@ export function isCredible(url, list) {
   } catch { return false; }
 }
 
-/** Old plans and callers said 'bl' for the framed show card; the studio calls it 'card'. */
 export function normalizeLook(look) {
   const l = String(look || 'fullframe');
   return l === 'bl' ? 'card' : l;
 }
 
-/** Who the clip is about, for the model prompts: "Name (one line)" from brand.yaml, else a neutral phrase. */
 export function speakerLine(project) {
   const d = (project && project.data) || {};
   const name = d.name ? String(d.name) : '';
@@ -38,7 +30,6 @@ export function speakerLine(project) {
   return name || 'the speaker';
 }
 
-/** The reference pass prompt (step 1 of context-cues). words: [{word}] */
 export function extractPrompt(words, { max = 6, textCards = false, speaker = 'the speaker' } = {}) {
   const numbered = words.map((w, i) => `${i}:${String(w.word).trim()}`).join(' ');
   return `You are marking up a short vertical video of ${speaker} for small PICTURES that appear beside the speaker while they talk. The captions already carry the words, so only things that have a real picture count.
@@ -57,10 +48,8 @@ TRANSCRIPT:
 ${numbered}`;
 }
 
-/** The first JSON array or object in a model's reply. */
 export const jsonOf = (text) => { const m = String(text).match(/\[[\s\S]*\]|\{[\s\S]*\}/); return JSON.parse(m ? m[0] : text); };
 
-/** A pack built with a relative --out stored relative paths: find each file next to pack.json instead. */
 export function fixPackPath(f, packDir) {
   if (!f) return f;
   if (path.isAbsolute(f) || fs.existsSync(f)) return fs.existsSync(f) ? path.resolve(f) : f;
@@ -68,10 +57,6 @@ export function fixPackPath(f, packDir) {
   return fs.existsSync(near) ? near : f;
 }
 
-/**
- * Proof pack assets -> cues. Cards of one run show one at a time in one spot; each stays its own reading time
- * (readSeconds of its title plus outlet or channel), and the run starts early enough to end before the clip does.
- */
 export function packCuesFrom(pack, duration, readSeconds) {
   const out = [];
   const subOf = (a) => `${a.outlet || a.channel || ''}${a.views ? ' 000 views' : ''}`;
@@ -92,10 +77,6 @@ export function packCuesFrom(pack, duration, readSeconds) {
   return out;
 }
 
-/**
- * Map a base pixel track (face, fingertip, board, camera) into the canvas of a look that draws the footage inside an
- * inset: canvas point = I + s * base point. Camera moves map as P'_i = sc*P'_0 + (s*d + I*(1 - sc)).
- */
 export function mapTrackToInset(track, inset, s, look) {
   const box = (b) => (b ? [Math.round(inset.x + b[0] * s), Math.round(inset.y + b[1] * s), Math.round(b[2] * s), Math.round(b[3] * s)] : b);
   const pt = (p) => (p ? [Math.round(inset.x + p[0] * s), Math.round(inset.y + p[1] * s)] : p);

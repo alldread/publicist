@@ -1,19 +1,3 @@
-/**
- * words.mjs: the words on a designed post, as data. Shared by the build, the lint and the cold read.
- *
- * A batch is a list of pieces (concepts.json). Each piece has `units`: the one canvas of a still,
- * one per carousel slide, one per reel scene. A unit's `text` is every word printed on it, written
- * with a tiny markup:
- *
- *   " / "   a line break you chose by sense (lines are never wrapped by the browser)
- *   "# "    at the start of a line: the big line (a figure, or the loudest words)
- *   "~ "    the second voice: a quieter, smaller line under the headline
- *   "- "    a list item
- *   " || "  on a split slide: everything after it sits on the accent half
- *
- * `payoff` is the exact phrase that carries the aha. It must be a whole phrase inside the text, and
- * it is the only thing on the unit that gets the accent (a bar, a colour, an underline: the look decides).
- */
 import { createHash } from 'node:crypto';
 
 export const FORMATS = { portrait: [1080, 1350], square: [1080, 1080], carousel: [1080, 1350], reel: [1080, 1920] };
@@ -23,7 +7,6 @@ export const GATE_KIND = { static: 'ig-image', carousel: 'ig-carousel', reel: 'r
 export const normalizeWords = (s) => String(s ?? '').replace(/ /g, ' ').replace(/\s+/g, ' ').trim();
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-/** The unit keys of a piece, in order: s1.. for a reel, slide1.. for a carousel, main for a still. */
 export function unitKeys(piece) {
   const n = Array.isArray(piece.units) ? piece.units.length : 0;
   if (piece.format === 'reel') return Array.from({ length: n }, (_, i) => `s${i + 1}`);
@@ -31,7 +14,6 @@ export function unitKeys(piece) {
   return n ? ['main'] : [];
 }
 
-/** A unit's text as lines: [{ kind: head|big|second|item, text, half: 0|1 }]. */
 export function parseLines(text) {
   const out = [];
   String(text ?? '').split(/\s*\|\|\s*/).forEach((part, half) => {
@@ -47,7 +29,6 @@ export function parseLines(text) {
   return out;
 }
 
-/** Every word a viewer can read on a unit, in reading order (kicker, lines, band, graphic labels). */
 export function unitWords(unit) {
   const parts = [];
   if (unit.kicker) parts.push(unit.kicker);
@@ -56,7 +37,6 @@ export function unitWords(unit) {
   if (unit.graphic) parts.push(...graphicWords(unit.graphic));
   return normalizeWords(parts.join(' '));
 }
-/** The words a motion graphic prints (labels and final values). */
 export function graphicWords(g) {
   if (!g) return [];
   switch (g.kind) {
@@ -70,7 +50,6 @@ export function graphicWords(g) {
   }
 }
 
-/** What a motion graphic shows, in words, for the cold reader (who cannot see it move). */
 export function graphicDescribe(g) {
   if (!g) return [];
   const lab = g.label ? `${g.label}: ` : '';
@@ -87,7 +66,6 @@ export function graphicDescribe(g) {
 }
 
 const tok = (w) => w.toLowerCase().replace(/[’']/g, "'").replace(/^[^a-z0-9$%']+|[^a-z0-9$%']+$/g, '');
-/** True when the payoff is a whole run of words inside the unit's text. */
 export function payoffInside(payoff, text) {
   const hay = parseLines(text).map((l) => l.text).join(' ').split(/\s+/).map(tok).filter(Boolean);
   const need = String(payoff ?? '').split(/\s+/).map(tok).filter(Boolean);
@@ -96,10 +74,6 @@ export function payoffInside(payoff, text) {
   return false;
 }
 
-/**
- * The lines of a unit as HTML, with the payoff wrapped in <span class="pay"> (one span per line it
- * touches). Returns [{ kind, half, html, text, pay: true|false }].
- */
 export function linesWithPayoff(text, payoff) {
   const lines = parseLines(text);
   const words = []; lines.forEach((l, li) => l.text.split(/\s+/).forEach((w, wi) => words.push({ li, wi, w, t: tok(w) })));
@@ -127,8 +101,6 @@ export function linesWithPayoff(text, payoff) {
   });
 }
 
-// ---- the cold read ----
-/** sha256 of every unit's words, in piece order: the fingerprint the cold read is tied to. */
 export function wordsHash(pieces) {
   const all = [];
   for (const p of pieces) for (const u of p.units || []) all.push(unitWords(u));
@@ -136,7 +108,6 @@ export function wordsHash(pieces) {
 }
 
 const UNIT = { reel: 'Scene', carousel: 'Slide' };
-/** The prompt for a fresh reader: only the words on the creatives, nothing else. */
 export function coldReadPrompt(pieces, date = new Date().toISOString().slice(0, 10)) {
   const out = [`# Cold read, ${date}`, '',
     'Below are the words printed on some social media images and silent videos, and nothing else. Read each piece as a',
@@ -159,11 +130,6 @@ export function coldReadPrompt(pieces, date = new Date().toISOString().slice(0, 
   return out.join('\n');
 }
 
-/**
- * Judge a reader's answers against each piece's aha and payoff. A piece passes when the reader's
- * aha overlaps the payoff (at least half of the payoff's content words) and nothing was confusing.
- * Returns { hash, date, pieces: [{ id, pass, readerInsight, readerAha, flags }] }.
- */
 export function judgeColdRead(pieces, answers, date = new Date().toISOString().slice(0, 10)) {
   const STOP = new Set('a an the to of and or in on at for is are was it you your my i we our with that this be by as'.split(' '));
   const content = (s) => String(s || '').split(/\s+/).map(tok).filter((w) => w && !STOP.has(w));

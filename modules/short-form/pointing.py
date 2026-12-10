@@ -1,24 +1,4 @@
 #!/usr/bin/env python3
-"""
-pointing.py: where the speaker's face is and where a finger points, frame by frame (MediaPipe, local, free).
-
-Writes <track.json> for the studio renderer: {fps, w, h, frames:[{t, face:[x,y,w,h]|null, tip:[x,y]|null, pointing, dir}],
-spans:[{t0, t1, side, tip:[x,y]}]} in the clip's pixels at 1080 wide (1080x1920 for vertical footage, 1080x810 for a 4:3 base). A callout anchors to `tip` while the speaker points and
-parks when the hand drops; a card never covers `face`.
-
-Pointing = the index finger extended with at least two of the other three fingers curled, held for 0.5 s or
-longer (the gesture rule that filters a hand sweeping across the frame). Positions are smoothed with a 0.6
-moving average so nothing jitters.
-
-Usage:
-  python pointing.py --video <clip.mp4> --out <track.json> [--fps 15] [--debug <tracking.mp4>] [--width 540]
-  --debug writes the tracker's view: green face box, fingertip, the keep count.
-  python pointing.py --video <clip.mp4> --matte <alpha.mp4>   ONLY the person matte (MediaPipe selfie segmenter):
-        runs on any computer, no GPU needed; softer edges than a GPU segmenter (drop a better matte in as <base>.alpha.mp4).
-Models: downloaded from Google's MediaPipe model bucket on first use into <cache>/models/ (the cache is
-PUBLICIST_CACHE_DIR, default ~/.cache/publicist): hand_landmarker.task, blaze_face_short_range.tflite,
-pose_landmarker_lite.task, selfie_segmenter.tflite. They are never committed to the repo.
-"""
 import argparse, json, os, subprocess, sys
 
 HOME = os.path.expanduser('~')
@@ -63,17 +43,13 @@ def probe(path):
     return w, h
 
 SW, SH = probe(a.video)
-# the track is in the CLIP's own pixels at 1080 wide: 1080x1920 for vertical footage (as always), 1080x810 for the bars
-# look's 4:3 crop, 1080x608 for a 16:9 one. Until 2026-11-06 it was always 1080x1920, which stretched every face box of a
-# 4:3 base 2.37x down the frame (his "face" landed on his chest, so bars callouts found no spot or covered him).
 CW = 1080
 CH = int(round(SH * CW / SW))
 aw = a.width
 ah = int(round(SH * aw / SW / 2) * 2)
-sx, sy = CW / aw, CH / ah                # analysis pixels -> clip pixels at 1080 wide (a pure scale)
+sx, sy = CW / aw, CH / ah
 
 if a.matte:
-    # ---- the person matte: every frame at the clip's own rate, the segmenter's confidence for "person" as gray ----
     fps_src = subprocess.run([FFPROBE, '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=r_frame_rate', '-of', 'csv=p=0', a.video], capture_output=True, text=True).stdout.strip()
     num, den = [float(x) for x in fps_src.split('/')] if '/' in fps_src else (float(fps_src or 30), 1.0)
     mfps = num / den
@@ -92,7 +68,6 @@ if a.matte:
             break
         img = np.frombuffer(buf, dtype=np.uint8).reshape(mh, mw, 3)
         res = seg.segment_for_video(mp.Image(image_format=mp.ImageFormat.SRGB, data=np.ascontiguousarray(img)), int(k * 1000 / mfps))
-        # selfie_segmenter gives ONE confidence mask ("selfie"): high = person (checked 2026-10-23)
         conf = res.confidence_masks[-1].numpy_view()
         enc.stdin.write((np.clip(conf, 0, 1) * 255).astype(np.uint8).tobytes())
         k += 1
@@ -112,7 +87,6 @@ pose = vision.PoseLandmarker.create_from_options(vision.PoseLandmarkerOptions(
     running_mode=vision.RunningMode.VIDEO, num_poses=1, min_pose_detection_confidence=0.5, min_tracking_confidence=0.5))
 
 def pose_face_box(lms):
-    """a head box from the pose's nose, eyes, ears and mouth (landmarks 0 to 10), padded to a face"""
     pts = [lms[i] for i in range(0, 11) if lms[i].visibility is None or lms[i].visibility > 0.5]
     if len(pts) < 3:
         return None
@@ -122,7 +96,6 @@ def pose_face_box(lms):
     cx = (max(xs) + min(xs)) / 2; cy = (max(ys) + min(ys)) / 2 + size * 0.1
     return [(cx - size * 0.75) * sx, (cy - size * 0.85) * sy, size * 1.5 * sx, size * 1.9 * sy]
 
-# frames come straight out of ffmpeg as raw RGB
 ff = subprocess.Popen([FFMPEG, '-v', 'error', '-i', a.video, '-vf', f'fps={a.fps},scale={aw}:{ah}', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], stdout=subprocess.PIPE)
 dbg = None
 if a.debug:
@@ -135,7 +108,6 @@ import cv2 as _cv2
 ema_board = None
 missing_board = 0
 def board_box(img):
-    """the biggest bright, low saturation rectangle (a whiteboard, a screen); None when nothing big enough"""
     hsv = _cv2.cvtColor(img, _cv2.COLOR_RGB2HSV)
     mask = ((hsv[:, :, 2] > 190) & (hsv[:, :, 1] < 45)).astype(np.uint8) * 255
     mask = _cv2.morphologyEx(mask, _cv2.MORPH_OPEN, np.ones((9, 9), np.uint8))
@@ -154,7 +126,6 @@ def dist(p, q):
     return float(np.hypot(p.x - q.x, p.y - q.y))
 
 def is_pointing(lm):
-    """index extended (tip past the PIP, away from the wrist), two or more other fingers curled"""
     w = lm[0]
     index_ext = dist(lm[8], w) > dist(lm[6], w) * 1.12
     curled = sum(1 for tip, pip in ((12, 10), (16, 14), (20, 18)) if dist(lm[tip], w) < dist(lm[pip], w) * 1.05)
@@ -177,7 +148,6 @@ while True:
     fr = face.detect_for_video(mpimg, ts)
     pr = pose.detect_for_video(mpimg, ts)
 
-    # face: the face detector when it fires, else the head from the pose (works at whiteboard distance), smoothed
     fbox = None
     raw = None
     if fr.detections:
@@ -192,7 +162,6 @@ while True:
     if raw is not None:
         ema_face = raw if ema_face is None else ema_face * 0.6 + raw * 0.4
         fbox = [int(round(v)) for v in ema_face]
-    # hand: prefer a pointing hand, else none (a resting hand is not an anchor)
     tip = None; pointing = False; direction = None
     best = None
     for lm in hr.hand_landmarks:
@@ -207,7 +176,7 @@ while True:
             fx, fy, fw, fh = fbox
             tx_c, ty_c = lm[8].x * aw * sx, lm[8].y * ah * sy
             if fx - fw * 0.5 <= tx_c <= fx + fw * 1.5 and fy - fh * 0.4 <= ty_c <= fy + fh * 1.9:
-                pointing = False   # the finger is at his face (chin, glasses), not pointing at something
+                pointing = False
         raw = np.array([lm[8].x * aw * sx, lm[8].y * ah * sy], dtype=float)
         if ema_tip is None or missing_tip > 3:
             ema_tip = raw
@@ -248,7 +217,6 @@ ff.stdout.close(); ff.wait()
 if dbg is not None:
     dbg.stdin.close(); dbg.wait()
 
-# pointing spans: runs of pointing frames (gaps of up to 2 frames allowed) that hold at least `hold` seconds
 spans = []
 run = None
 gap = 0

@@ -1,14 +1,4 @@
 #!/usr/bin/env node
-/**
- * yt-graphics.mjs: pre-render every graphic in a YouTube script before the speaker records it.
- * The method: modules/long-form/rules/youtube-visuals.md. The studio's composition: modules/studio/src/youtube/YTGraphic.tsx.
- *
- *   node yt-graphics.mjs check  <script.md>                       pacing report against rules/youtube-visuals.md
- *   node yt-graphics.mjs plan   <script.md> --dir <videoDir>      writes <videoDir>/plan.json and cues.md
- *   node yt-graphics.mjs render <videoDir> [--only G07,G08] [--stills-only]
- *        renders <videoDir>/graphics/Gnn-<tool>.mp4 and graphics/stills/Gnn-<tool>.png through the studio's render
- *        command (lib/studio.mjs). Images in cues (proof, story) are paths relative to <videoDir>.
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { planScript, checkPlan, cueSheet } from './yt-graphics-core.mjs';
@@ -63,7 +53,6 @@ for (const c of plan.cues) {
   const base = `${c.id}-${c.kind}`;
   const propsFile = path.join(outDir, `${base}.props.json`);
   fs.writeFileSync(propsFile, JSON.stringify({ slug: `yt-${path.basename(dir)}-${base}`.replace(/[^a-z0-9_-]+/gi, '-'), ...c, fps: 30, src: c.src ? file(c.src) : undefined }));
-  // the still is the settled frame: half a second before the end (a beside graphic's exit fade comes after)
   await studioRender(propsFile, { props: true, composition: 'YTGraphic', out: path.join(outDir, 'stills', `${base}.png`), args: ['--still', String(Math.max(0, c.duration - 0.55))] });
   if (!stillsOnly) await studioRender(propsFile, { props: true, composition: 'YTGraphic', out: path.join(outDir, `${base}.mp4`) });
   fs.rmSync(propsFile, { force: true });

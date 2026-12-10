@@ -1,4 +1,3 @@
-// node --test yt-animatic.test.mjs: room boundaries and breath cuts.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { sceneSketch } from '../animatic/yt-animatic.mjs';

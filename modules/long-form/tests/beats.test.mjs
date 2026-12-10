@@ -1,4 +1,3 @@
-// Beats from kit cards, checked by the studio's own validatePlan: node --test modules/long-form/tests/
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
@@ -6,7 +5,6 @@ import { pathToFileURL } from 'node:url';
 import { buildBeats, titleBreaks, titleSize, clipIndex, readSecondsOf, LOOK_STAGE } from '../lib/beats.mjs';
 import { planCore } from '../lib/studio.mjs';
 
-// the studio's own plan checks (modules/studio); the tests that need them skip when the studio is not installed
 const core = (await planCore()) || {};
 const { normalizePlan, validatePlan, readSeconds } = core;
 const NO_STUDIO = !validatePlan;

@@ -1,29 +1,4 @@
 #!/usr/bin/env node
-/**
- * instagram.mjs: publish a reel (or a trial reel) straight through Meta's Instagram Content Publishing API.
- * Buffer stays the everyday way to post (week-push.mjs). This is for what Buffer cannot do well: the clip
- * loop's winner as a trial reel, and a reel that must go out now through the official API.
- *
- *   instagram.mjs check --client <slug>                 the token works and carries instagram_content_publish;
- *                                                       prints the 24 hour publishing quota
- *   instagram.mjs publish --client <slug> --file <mp4 or https link> --caption "..." [--first-comment "..."]
- *        [--trial manual|automatic] [--no-feed] [--cover-url <url>] --gate <review folder> --id <item id> [--dry-run]
- *                                                       host the file, make the container, wait for Meta to finish
- *                                                       processing, publish, read the permalink back, post the first
- *                                                       comment. Prints {mediaId, permalink, containerId, trial} as JSON.
- *   instagram.mjs status --client <slug> --container <id>
- *
- * A trial reel is shown to people who do not follow the account first. manual: it never goes to followers by
- * itself (you share it from the app). automatic: Instagram shares it to followers when it performs.
- *
- * Needs (env file, names given by the brand file):
- *   publish.instagram.token_env     a long lived Instagram (Facebook login) access token with instagram_content_publish
- *   publish.instagram.user_id_env   the Instagram professional account id
- *   SUPABASE_URL, SUPABASE_SERVICE_KEY  to host a local file for Meta to fetch (or pass an https link)
- * A real send needs the review page's signed approval for this item and this exact file (approval.mjs).
- * Exit codes: 0 ok, 1 error, 2 not set up (no token, no permission), 3 published but a later step failed.
- * Never prints a token.
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -33,16 +8,12 @@ import { hostMedia } from './host.mjs';
 
 export const GRAPH = 'https://graph.facebook.com/v25.0';
 export const PUBLISH_SCOPE = 'instagram_content_publish';
-/** Our words for a trial's graduation, in Meta's terms. */
 export const GRADUATION = { manual: 'MANUAL', automatic: 'SS_PERFORMANCE' };
 const POLL_MS = 10000, POLL_MAX_MS = 10 * 60000;
 const USAGE = 'usage: instagram.mjs check --client <slug> | publish --client <slug> --file <mp4|url> --caption "..." [--first-comment "..."] [--trial manual|automatic] [--no-feed] [--cover-url <url>] (--gate <dir> --id <id> | --dry-run) | status --container <id>';
 
-// ---- pure parts (tested) ------------------------------------------------------------------------------------
-
 export const hasPublishScope = scopes => Array.isArray(scopes) && scopes.includes(PUBLISH_SCOPE);
 
-/** The container parameters for a reel. trial_params is sent as a JSON string, as Meta's reference shows. */
 export function containerParams({ videoUrl, caption = '', trial = null, shareToFeed = true, coverUrl = null }) {
   if (trial && !GRADUATION[trial]) throw new Error('--trial takes manual or automatic');
   if (/[‒–—―]/.test(caption)) throw new Error('a long dash in the caption; rewrite the sentence');
@@ -54,7 +25,6 @@ export function containerParams({ videoUrl, caption = '', trial = null, shareToF
   return p;
 }
 
-/** Poll until FINISHED. read() returns {status_code, status}. Throws on ERROR, EXPIRED or a timeout. */
 export async function pollUntilFinished(read, { sleep, pollMs = POLL_MS, maxMs = POLL_MAX_MS, now = Date.now } = {}) {
   const t0 = now();
   for (;;) {
@@ -66,8 +36,6 @@ export async function pollUntilFinished(read, { sleep, pollMs = POLL_MS, maxMs =
     await sleep(pollMs);
   }
 }
-
-// ---- Meta ---------------------------------------------------------------------------------------------------
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const redact = s => String(s).replace(/(access|input)_token=[^&\s]+/g, '$1_token=...');
@@ -119,7 +87,6 @@ async function cmdPublish(project, flag, argv) {
   const firstComment = flag('first-comment') || null;
   const isUrl = /^https?:\/\//.test(file);
   if (!isUrl && !fs.existsSync(file)) throw new Error(`file not found: ${file}`);
-  // checked before anything leaves this machine
   const params = containerParams({ videoUrl: isUrl ? file : '<hosted link>', caption, trial, shareToFeed: !argv.includes('--no-feed'), coverUrl: flag('cover-url') || null });
   if (dry) {
     console.log(JSON.stringify({ ...params, video_url: isUrl ? file : `<would upload ${path.basename(file)}>` }, null, 2));

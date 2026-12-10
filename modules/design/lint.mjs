@@ -1,23 +1,4 @@
 #!/usr/bin/env node
-/**
- * lint.mjs: the checks a designed batch passes before anyone is asked to approve it.
- *
- *   node lint.mjs <batchDir> --client <slug> [--no-browser] [--no-cold-read] [--json]
- *
- * Three passes, every rule a brand setting (brand.yaml `design:`), never one person's taste:
- *   1. The words (concepts.json): line and word ceilings, banned line openers, a verb in every
- *      sentence, one payoff per canvas and inside the text, no lone word after the payoff, the
- *      punctuation settings, the brand's banned phrases, a visual on every cover and reel scene.
- *   2. The page (index.html, as built by build.mjs or edited by hand): every colour is a brand token,
- *      no banned hue family, no gradient unless the brand allows it, only the brand's fonts, pictures
- *      with a size and never lazy, no looping backgrounds, no endless or bouncy motion, no blend modes.
- *   3. In a headless browser: the fonts really loaded, every letter keeps `design.clearance` px from
- *      any picture, each reel scene has a visual, the reel runs `design.reels.seconds` long.
- * Plus the cold read: cold-read.json must match the words (a hash) and pass every piece.
- *
- * Exit 0 when clean (warnings allowed), 1 with the list of problems. Ported from a house lint; the
- * taste parts (colours, the watermark, the dashes) became settings with defaults.
- */
 import { readFileSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -26,7 +7,6 @@ import { designOf, hexToRgb, bannedHue, contrast } from './brand.mjs';
 import { parseLines, payoffInside, linesWithPayoff, normalizeWords, wordsHash, unitWords } from './words.mjs';
 import { loadBatch } from './build.mjs';
 
-// ---- 1. the words ----
 const VERBS = new Set(`is are was were be been being am has have had having do does did done can could will would shall should may might must
 get gets got give gives gave go goes went gone come comes came make makes made take takes took keep keeps kept hold holds held pay pays paid
 cost costs price prices priced count counts counted find finds found look looks looked ask asks asked buy buys bought sell sells sold run runs ran
@@ -44,7 +24,6 @@ ate sleep sleeps slept plan plans planned trust trusts expect expects expected r
 owed deliver delivers delivered ship ships shipped beat beats double doubles doubled halve halves halved order orders ordered book books booked`.split(/\s+/));
 const ED_NOUNS = new Set(['bed', 'red', 'speed', 'seed', 'deed', 'shed', 'sled', 'need', 'weed', 'reed', 'creed', 'greed', 'hundred', 'flowerbed']);
 
-/** A verb heuristic over one sentence: a listed verb or a form of one, a past tense in "ed", or a contraction. */
 export function hasVerb(sentence) {
   const toks = String(sentence).toLowerCase().replace(/[’']/g, '’').match(/[a-z’]+/g) || [];
   for (const t of toks) {
@@ -56,13 +35,11 @@ export function hasVerb(sentence) {
   }
   return false;
 }
-/** Sentences in a run of text: split on . ! ? (a number like 2.5 is not a stop). */
 export const sentences = (text) => String(text).split(/(?<=[.!?])\s+(?=[^a-z0-9])/).map((s) => s.trim()).filter(Boolean);
 const wordCount = (s) => normalizeWords(s).split(' ').filter((w) => /[A-Za-z0-9]/.test(w)).length;
 const firstWord = (s) => (String(s).trim().match(/^[“"‘']?([A-Za-z’']+)/) || [])[1] || '';
 const isFigure = (s) => wordCount(s) <= 2 && /\d/.test(s);
 
-/** Blocks of a unit: consecutive headline lines are one block, the second voice another, each list item its own. */
 function blocksOf(lines) {
   const out = [];
   for (const l of lines) {
@@ -75,7 +52,6 @@ function blocksOf(lines) {
 }
 const nounsOf = (s) => normalizeWords(s).toLowerCase().split(/\s+/).map((w) => w.replace(/[^a-z]/g, '')).filter((w) => w.length > 3);
 
-/** The words pass. Returns { errors: [], warnings: [] } of plain sentences. */
 export function lintWords(pieces, d) {
   const errors = [], warnings = [];
   const W = d.design.words, P = d.design.punctuation, V = d.design.visual_required;
@@ -94,12 +70,10 @@ export function lintWords(pieces, d) {
         const fw = firstWord(l.text);
         if (W.banned_openers.includes(fw)) errors.push(`${where}: a line opens with “${fw}” (“${l.text.slice(0, 60)}”); ${W.banned_openers.join(' / ')} never open a line`);
       }
-      // a verb in every sentence: headline and second voice (figures, list items and labels are exempt)
       for (const b of blocksOf(lines).filter((x) => x.group !== 'item')) {
         const prose = b.lines.map((l) => l.text).join(' ');
         for (const s of sentences(prose)) if (!isFigure(s) && wordCount(s) > 1 && !hasVerb(s)) errors.push(`${where}: “${s.slice(0, 70)}” has no verb; every sentence on a creative is complete`);
       }
-      // the payoff
       if (u.payoff != null && u.payoff !== '') {
         const inBand = u.band && normalizeWords(u.band.figure) === normalizeWords(u.payoff);
         if (!inBand && !payoffInside(u.payoff, u.text)) errors.push(`${where}: payoff “${u.payoff}” is not a whole phrase inside the text`);
@@ -113,12 +87,10 @@ export function lintWords(pieces, d) {
           }
         }
       } else if (p.format !== 'reel' && i === 0) warnings.push(`${where}: no payoff on the cover (the accent has nothing to mark)`);
-      // punctuation, as the brand set it
       if (!P.long_dash && /[—–]/.test(all)) errors.push(`${where}: a long dash in “${all.slice(0, 60)}” (brand setting punctuation.long_dash is false)`);
       if (!P.hyphen_between_letters && /[A-Za-z]-[A-Za-z]/.test(all)) errors.push(`${where}: a hyphen between letters in “${all.slice(0, 60)}”`);
       if (P.straight_quotes !== 'off' && /[A-Za-z]'|'[A-Za-z]|"/.test(all)) (P.straight_quotes === 'fail' ? errors : warnings).push(`${where}: straight quotes in “${all.slice(0, 60)}” (use ’ “ ”)`);
       for (const b of banned) if (all.toLowerCase().includes(b)) errors.push(`${where}: banned phrase “${b}”`);
-      // a visual: a picture, a number panel, a list, a graphic or a background
       const visual = !!(u.picture || u.band || u.graphic || u.bg || u.html || lines.some((l) => l.kind === 'item' || (l.kind === 'big' && isFigure(l.text))) || u.layout === 'split');
       const needs = V === 'all' || (V === 'covers' && (p.format === 'reel' || i === 0));
       if (needs && !visual) errors.push(`${where}: no visual (add a picture, a number band, a list or a graphic; brand setting design.visual_required is "${V}")`);
@@ -131,7 +103,6 @@ export function lintWords(pieces, d) {
   return { errors, warnings };
 }
 
-/** The cold read: cold-read.json beside concepts.json, tied to the words by their hash, every piece passed. */
 export function lintColdRead(pieces, batchDir) {
   const errors = [], file = join(batchDir, 'cold-read.json');
   if (!existsSync(file)) return { errors: [`cold-read.json is missing (node cold-read.mjs ${batchDir} prompt, hand the prompt to a fresh reader, then judge)`], warnings: [] };
@@ -145,11 +116,9 @@ export function lintColdRead(pieces, batchDir) {
   return { errors, warnings: [] };
 }
 
-// ---- 2. the page ----
 const NAMED = new Set('red green blue yellow orange purple pink brown gray grey black white gold silver navy teal maroon olive lime aqua fuchsia cyan magenta beige tan coral salmon crimson indigo violet'.split(' '));
 const GENERIC = new Set(['serif', 'sans-serif', 'monospace', 'system-ui', 'ui-sans-serif', 'ui-serif', 'cursive', 'fantasy', 'inherit', 'initial', 'unset']);
 
-/** The brand's allowed colours as lower case six digit hex. */
 export function tokenSet(d) {
   const c = d.colors, out = new Set();
   for (const [k, v] of Object.entries(c)) if (k !== 'never' && typeof v === 'string' && hexToRgb(v)) out.add('#' + hexToRgb(v).map((n) => n.toString(16).padStart(2, '0')).join(''));
@@ -158,12 +127,10 @@ export function tokenSet(d) {
 }
 const hex6 = (h) => { const r = hexToRgb(h); return r ? '#' + r.map((n) => n.toString(16).padStart(2, '0')).join('') : null; };
 
-/** Static checks over the built page. Pictures and drawn art inside <img> are exempt (they are pictures). */
 export function lintPage(html, d) {
   const errors = [], warnings = [];
   const tokens = tokenSet(d);
   const fam = [d.fonts.hook, d.fonts.caption, d.fonts.body, d.fonts.display, d.fonts.label, d.fonts.text].filter(Boolean).map((f) => f.toLowerCase());
-  // the styles that carry the look: every <style> except the fonts and the review page chrome, plus inline style=""
   const styles = [...html.matchAll(/<style([^>]*)>([\s\S]*?)<\/style>/gi)].filter((m) => !/data-(fonts|chrome)/.test(m[1])).map((m) => m[2]);
   const inline = [...html.matchAll(/\sstyle="([^"]*)"/gi)].map((m) => m[1]);
   const css = [...styles, ...inline].join('\n').replace(/\/\*[\s\S]*?\*\//g, '');
@@ -188,7 +155,6 @@ export function lintPage(html, d) {
   for (const m of css.matchAll(/cubic-bezier\(\s*([-\d.]+)\s*,\s*([-\d.]+)\s*,\s*([-\d.]+)\s*,\s*([-\d.]+)\s*\)/gi)) {
     if (+m[2] < 0 || +m[2] > 1 || +m[4] < 0 || +m[4] > 1) errors.push(`a bouncy curve ${m[0]} (no overshoot: ease out, never back or elastic)`);
   }
-  // pictures and video
   const markup = html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<!--[\s\S]*?-->/gi, '');
   for (const m of markup.matchAll(/<img\b((?:[^>"']|"[^"]*"|'[^']*')*)>/gi)) {
     const a = m[1];
@@ -197,7 +163,6 @@ export function lintPage(html, d) {
     if (/\bclass="[^"]*\bobj\b/.test(a) && !/\salt="[^"]+"/.test(a)) warnings.push('a picture with no alt text (it goes in the post’s alt text field)');
   }
   for (const m of markup.matchAll(/<video\b((?:[^>"']|"[^"]*"|'[^']*')*)>/gi)) if (/\bloop\b/.test(m[1])) errors.push('a <video loop> (backgrounds play once)');
-  // scripts outside the kit (the engine and fit.js are the only places allowed to drive time)
   const scripts = [...html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/gi)].filter((m) => !/data-kit/.test(m[1])).map((m) => m[2]);
   for (const s of scripts) {
     if (/\bsetInterval\s*\(/.test(s)) errors.push('setInterval in a page script (motion runs on the reel engine’s clock so frames can be seeked)');
@@ -206,7 +171,6 @@ export function lintPage(html, d) {
   return { errors, warnings };
 }
 
-/** Text colours against their grounds, from the brand tokens (fails a brand whose own colours cannot be read). */
 export function lintContrast(d) {
   const c = d.colors, min = d.design.min_contrast || 4.5, errors = [];
   const pairs = [['light', 'ink', 'text on the dark ground'], ['ink', 'paper', 'text on the light ground'], ['accent', 'ink', 'the accent on the dark ground'], ['ink', 'accent', 'text on an accent bar']];
@@ -218,8 +182,6 @@ export function lintContrast(d) {
   return { errors, warnings: [] };
 }
 
-// ---- 3. in the browser ----
-/** Fonts, clearance and reel timing, measured on the real page. Needs Playwright (installed at the root). */
 export async function lintBrowser(htmlPath, d, pieces) {
   const errors = [], warnings = [];
   const { chromium } = await import('playwright');
@@ -230,9 +192,7 @@ export async function lintBrowser(htmlPath, d, pieces) {
     await page.goto(pathToFileURL(resolve(htmlPath)).href);
     await page.evaluate(() => window.SM_READY || document.fonts.ready);
     for (const e of pageErrors) errors.push(`page error: ${e}`);
-    // fonts: every brand family actually loaded (a fallback face is a silent failure)
     const fams = [...new Set([d.fonts.hook, d.fonts.caption, d.fonts.body].filter(Boolean))];
-    // only the families some text on the page actually asks for (an unused face never loads, and that is fine)
     const missing = await page.evaluate((fams) => {
       const used = new Set();
       for (const el of document.querySelectorAll('.canvas *')) {
@@ -242,7 +202,6 @@ export async function lintBrowser(htmlPath, d, pieces) {
       return fams.filter((f) => used.has(f) && ![...document.fonts].some((ff) => ff.family.replace(/["']/g, '') === f && ff.status === 'loaded'));
     }, fams);
     for (const f of missing) errors.push(`font "${f}" did not load (run node modules/design/fonts.mjs fetch --client <slug>, or check the name on fonts.google.com)`);
-    // clearance: shade the pictures' own pixels, then look for any inside each line's box grown by the gap
     const gap = d.design.clearance || 0;
     const hits = await page.evaluate(async (gap) => {
       const out = [];
@@ -274,14 +233,12 @@ export async function lintBrowser(htmlPath, d, pieces) {
       return out;
     }, gap);
     for (const h of hits) errors.push(`${h.id}: “${h.text}” sits within ${gap}px of the picture (move the words or the picture; brand setting design.clearance)`);
-    // reels: a visual in every scene, and the length
     const reels = await page.evaluate(() => Object.entries(window.REELS || {}).map(([id, r]) => ({ id, duration: r.duration, scenes: r.scenes || [] })));
     const [lo, hi] = d.design.reels.seconds;
     for (const r of reels) {
       r.scenes.forEach((s, i) => { if (!s.hasVisual && d.design.visual_required !== 'off') errors.push(`${r.id} scene ${i + 1}: no visual (a graphic, a picture or footage in every scene)`); });
       if (r.duration < lo - 0.25 || r.duration > hi + 0.25) errors.push(`${r.id}: runs ${r.duration.toFixed(1)} s; the brand's reels run ${lo} to ${hi} s (design.reels.seconds)`);
     }
-    // grid crop: words in the strips a 4:5 post loses on the profile grid
     if (d.design.grid_crop) {
       const crop = await page.evaluate(() => [...document.querySelectorAll('.creative[data-kind="static"] .canvas.f-portrait, .creative[data-kind="carousel"] .canvas.f-portrait:first-of-type')].flatMap((c) => {
         const cr = c.getBoundingClientRect(), side = (cr.width - cr.height * 0.75) / 2;

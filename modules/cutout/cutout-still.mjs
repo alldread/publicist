@@ -1,27 +1,27 @@
 #!/usr/bin/env node
-/**
- * cutout-still.mjs: cut the person (or a product) out of one picture, to a transparent PNG.
- *
- *   node cutout-still.mjs <imagePathOrUrl> --out <file.png> [--engine auto|rembg|sam] [--subject "person"]
- *
- * Engines:
- *   rembg  on this computer (the rembg package in the publicist python; its model, about 170 MB, downloads once)
- *   sam    SAM 3 through ComfyUI on the GPU box: a tight cutout of what --subject names (best for people; a video matte
- *          made for motion keeps a strip of the room beside the head, which shows on a still)
- *   auto   sam when ComfyUI answers, else rembg (the default)
- * Prints the output path.
- */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { fileURLToPath } from 'node:url';
 import { wantsHelp } from '../../lib/env.mjs';
 import { cutoutStill } from './lib/still.mjs';
 
+const HELP = `cutout-still.mjs: cut the person (or a product) out of one picture, to a transparent PNG.
+
+  node cutout-still.mjs <imagePathOrUrl> --out <file.png> [--engine auto|rembg|sam] [--subject "person"]
+
+Engines:
+  rembg  on this computer (the rembg package in the publicist python; its model, about 170 MB, downloads once)
+  sam    SAM 3 through ComfyUI on the GPU box: a tight cutout of what --subject names (best for people; a video matte
+         made for motion keeps a strip of the room beside the head, which shows on a still)
+  auto   sam when ComfyUI answers, else rembg (the default)
+Prints the output path.
+
+import fs from 'node:fs';`;
+
 const argv = process.argv.slice(2);
-if (wantsHelp(argv) || !argv.length) { console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(2, 14).map((l) => l.replace(/^ \*\/? ?/, '')).join('\n')); process.exit(0); }
+if (wantsHelp(argv) || !argv.length) { console.log(HELP); process.exit(0); }
 const flag = (n, d) => { const i = argv.indexOf(`--${n}`); return i < 0 ? d : argv[i + 1]; };
 const src = argv.find((a, i) => !a.startsWith('--') && !argv[i - 1]?.startsWith('--'));
 const out = flag('out');

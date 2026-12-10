@@ -1,26 +1,4 @@
 #!/usr/bin/env node
-/**
- * audiogram.mjs: turn an audio only episode into a YouTube video: a still card (the episode's thumbnail or
- * any 1920x1080 image), an animated waveform, and, when you give it who spoke when, a soft glow on the side
- * of the card where that host's face is. For episodes with no video (an old episode, an audio only show).
- *
- *   audiogram.mjs --audio EP.flac --card card.png [--client <slug>] [--turns speakers.json] [--config audiogram.json]
- *                 [--color "#E0A526"] [--limit SECONDS] [--out PATH]
- *
- * --card     the picture the whole video sits on (make one with the thumbnails module, or drop in your own).
- *            The waveform is drawn over it, so leave a clear band for it (by default the middle of the frame).
- * --turns    { ok: true, turns: [{ speaker, start, end }] } from any speaker separation tool. A wrong glow is
- *            worse than none: with no turns, or ok: false, the same render runs without the glow.
- * --config   the layout as JSON, laid over the defaults below: where the waveform goes and, for the glow,
- *            where each host's face is on the card and which speaker label is which side.
- * --color    the waveform and glow colour; default the brand's accent colour (brand.colors.accent).
- * --limit    render only the first N seconds, to check a sample before the full render.
- *
- * ffmpeg notes: overlay "enable" expressions break past about 150 flat "+" terms, so each side's turns are a
- * balanced tree passed through a filter file (-/filter_complex, ffmpeg 7 or newer). showwaves draws on a
- * transparent background, so it overlays directly. The still loops at 30 fps and the length is set to the exact
- * audio length, so the end is clean. Prints the path of the video.
- */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -49,7 +27,6 @@ export const DEFAULT_LAYOUT = {
   speakers: { left: 'host_a', right: 'host_b' },
 };
 
-/** "#E0A526" -> { hex: "0xE0A526", rgb: "224,165,38" } */
 export function colorOf(hex) {
   const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim());
   if (!m) throw new Error(`--color "${hex}" must look like #E0A526`);

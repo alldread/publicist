@@ -1,14 +1,3 @@
-"""thumb_click.py: compose a YouTube thumbnail from the speaker's REAL cutout, a background plate and a few big words.
-Never a generated person: the face is a real frame of the video.
-Usage: python thumb_click.py <spec.json> <out.jpg>
-Fonts and colours come from the environment that thumbs.mjs sets: THUMB_FONTS {"display": "<ttf>"} and THUMB_COLORS
-{"accent": "#hex"} (the brand's highlight; the default is a warm gold).
-spec: {"bg": "bg.png", "rgb": "frame.png", "alpha": "alpha.png", "lines": [[["THEY","white"],["SAID","white"]], [["$6","gold"],["BILLION","gold"]]],
-       "glow": "gold|orange|green|red|blue", "logo": "/path/logo.png" | null}
-Layout: words in the left column, sized to fill it (the gold line biggest), the speaker large on the right with a white outline
-and a coloured glow, the background darkened only behind the words. Default kit: Anton, white and the accent colour.
-Prints {"hair_top": y, "area": n} so the caller can refuse a cutout that lost the hair.
-"""
 import json, os, sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageEnhance, ImageOps
@@ -22,52 +11,44 @@ FONT = FONTSPEC.get('display') or ''
 if not os.path.exists(FONT): sys.exit(f'no display font file ({FONT or "THUMB_FONTS.display not set"}): thumbs.mjs fetches it from Google Fonts')
 COL = {'white': (255, 255, 255), 'gold': hexrgb(COLSPEC.get('accent'), (255, 200, 40)), 'red': (236, 44, 44), 'green': (52, 208, 98)}
 GLOW = {'gold': (255, 200, 60), 'orange': (255, 120, 20), 'green': (60, 220, 110), 'red': (240, 50, 50), 'blue': (70, 150, 255)}
-COLUMN = (36, 668)      # the words live between these x
+COLUMN = (36, 668)
 STROKE = 9
 
-
-HEAD_W = 0.66   # half the width of their head, ears included, in face widths
-
+HEAD_W = 0.66
 
 def dewall(rgb, a, face, k):
-    """The matte sometimes keeps a patch of the pale room beside their head. Around their head (not on it) anything in the
-    cutout that is clearly paler than their skin is wall, not them. Returns how much, in face areas: the caller refuses the
-    frame (erasing the patch was tried and ate their neck when their head tilts)."""
     fx, fy, fw, fh = [v * k for v in face]; im = np.array(rgb).astype(np.int16); al = np.array(a)
     luma = im.mean(axis=2); skin = float(np.median(luma[int(fy + fh * .45):int(fy + fh * .75), int(fx + fw * .3):int(fx + fw * .7)]))
     zone = np.zeros(al.shape, bool); zone[:int(fy + fh * .95), int(max(0, fx - fw * 1.2)):int(fx + fw * 2.2)] = True
-    yy, xx = np.ogrid[:al.shape[0], :al.shape[1]]                                        # their head, hairline to chin and ear to ear, is never touched
+    yy, xx = np.ogrid[:al.shape[0], :al.shape[1]]
     zone &= ((xx - (fx + fw / 2)) / (fw * HEAD_W)) ** 2 + ((yy - (fy + fh * .42)) / (fh * .95)) ** 2 > 1
     wall = zone & (al > 60) & (luma > skin + 14)
-    wall = ndimage.binary_opening(wall, iterations=2 * k)                                 # specks of light in their hair do not count
+    wall = ndimage.binary_opening(wall, iterations=2 * k)
     return round(float(wall.sum() / (fw * fh)), 3)
 
-
-def cutout(rgb_path, alpha_path, keep=0.68, face=None):   # head and shoulders: their head fills most of the frame's height
+def cutout(rgb_path, alpha_path, keep=0.68, face=None):
     rgb = Image.open(rgb_path).convert('RGB'); a = Image.open(alpha_path).convert('L').resize(rgb.size, Image.LANCZOS)
-    k = max(1, round(rgb.size[1] / 1080))      # a 4K frame of the raw take with the edit's 1080 matte
+    k = max(1, round(rgb.size[1] / 1080))
     wallv = dewall(rgb, a, face, k) if face else None
     m = np.array(a) > 60; lab, n = ndimage.label(m)
-    if n > 1:   # stray pieces the matte grabbed (a stick or a lamp pole): keep the biggest shape only
+    if n > 1:
         keepm = lab == (1 + int(np.argmax(ndimage.sum(m, lab, range(1, n + 1)))))
         a = Image.fromarray((np.array(a) * keepm).astype('uint8'))
     x0, y0, x1, y1 = a.point(lambda v: 255 if v > 60 else 0).getbbox()
     pose = {}
-    if face:   # an arm held out: how far the cutout reaches to either side of their face, in face widths (about 2 at rest)
+    if face:
         fx, fy, fw, fh = [v * k for v in face]; cxf = fx + fw / 2
         pose = {'reach': round(max(cxf - x0, x1 - cxf) / fw, 2)}
-        # a raised hand: skin inside the cutout beside their face and neck, down to their chest, in face areas (0 at rest)
         im = np.array(rgb).astype(np.int16); mm = np.array(a) > 60
         skin = np.median(im[int(fy + fh * .45):int(fy + fh * .75), int(fx + fw * .3):int(fx + fw * .7)].reshape(-1, 3), axis=0)
         like = (np.abs(im - skin).max(axis=2) < 38) & mm; like[:int(fy)] = False; like[int(fy + fh * 1.6):] = False; like[:, int(fx - fw * .35):int(fx + fw * 1.35)] = False
         pose['hand'] = round(float(like.sum() / (fw * fh)), 3)
-    y1 = y0 + int((y1 - y0) * keep)      # drop the desk and whatever they hold
+    y1 = y0 + int((y1 - y0) * keep)
     rgb = rgb.crop((x0, y0, x1, y1)); a = a.crop((x0, y0, x1, y1))
     rgb = ImageEnhance.Brightness(rgb).enhance(1.25); rgb = ImageEnhance.Contrast(rgb).enhance(1.15); rgb = ImageEnhance.Color(rgb).enhance(1.15)
-    a = a.filter(ImageFilter.MinFilter(4 * k + 1)).filter(ImageFilter.GaussianBlur(1.0 * k))   # pull the edge in: no pale fringe of the room
+    a = a.filter(ImageFilter.MinFilter(4 * k + 1)).filter(ImageFilter.GaussianBlur(1.0 * k))
     rgb.putalpha(a)
     return rgb, {'hair_top': int(y0 / k), 'area': int((np.array(a) > 60).sum() / (k * k)), **pose, **({'wall': wallv} if wallv is not None else {})}
-
 
 def place(canvas, cut, height, cx, glow):
     s = height / cut.size[1]; c = cut.resize((int(cut.size[0] * s), height), Image.LANCZOS).filter(ImageFilter.UnsharpMask(2, 90, 2))
@@ -79,14 +60,11 @@ def place(canvas, cut, height, cx, glow):
     lay = Image.new('RGBA', canvas.size, (0, 0, 0, 0)); lay.paste((255, 255, 255, 255), (x, y), ring); canvas.alpha_composite(lay)
     canvas.alpha_composite(c, (x + pad, y + pad))
 
-
 def line_width(words, size):
     f = ImageFont.truetype(FONT, size); d = ImageDraw.Draw(Image.new('L', (8, 8)))
     return d.textlength(' '.join(w for w, _ in words), font=f)
 
-
 def fit(lines, logo_h):
-    """Font size per line: each line fills the column, the gold line may run biggest, everything fits the height."""
     width = COLUMN[1] - COLUMN[0]; room = H - 44 - (logo_h + 30 if logo_h else 0)
     sizes = []
     for words in lines:
@@ -95,11 +73,10 @@ def fit(lines, logo_h):
         while s > 60 and line_width(words, s) > width: s -= 2
         sizes.append(s)
     plain = [s for s, words in zip(sizes, lines) if not any(c == 'gold' for _, c in words)]
-    if plain:   # a short line ("TO") never towers over the others
+    if plain:
         top = int(min(plain) * 1.25); sizes = [s if any(c == 'gold' for _, c in words) else min(s, top) for s, words in zip(sizes, lines)]
     while sum(int(s * 1.08) for s in sizes) > room: sizes = [int(s * 0.96) for s in sizes]
     return sizes
-
 
 def draw_line(canvas, x, y, words, size):
     f = ImageFont.truetype(FONT, size); stroke = max(8, size // 13)
@@ -114,10 +91,8 @@ def draw_line(canvas, x, y, words, size):
         cx += d.textlength(piece, font=f)
     canvas.alpha_composite(lay)
 
-
 def ImageChopsOffset(im, dx, dy):
     out = Image.new('RGBA', im.size, (0, 0, 0, 0)); out.paste(im, (dx, dy)); return out
-
 
 def main():
     spec = json.load(open(sys.argv[1])); out = sys.argv[2]
@@ -138,6 +113,5 @@ def main():
     if logo: bg.alpha_composite(logo, (COLUMN[0] + 6, y + 22))
     bg.convert('RGB').save(out, quality=93)
     print(json.dumps(info))
-
 
 main()

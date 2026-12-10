@@ -1,9 +1,3 @@
-"""lora2gguf.py <peft_adapter_dir> <out.gguf> [--arch qwen3] [--check reference.gguf]
-A PEFT LoRA adapter as a llama.cpp LoRA GGUF, written with the gguf package (pip install gguf): the tensor names, shapes
-and metadata llama.cpp's own convert_lora_to_gguf.py writes, in F16. Use it when that converter is not at hand.
---arch is the base model's llama.cpp architecture name (qwen3 for Qwen3, llama for Llama 3). --check compares every
-tensor with a reference file made by the official converter.
-"""
 import json, re, sys
 import numpy as np
 from safetensors.numpy import load_file

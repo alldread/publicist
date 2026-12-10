@@ -1,10 +1,4 @@
 #!/usr/bin/env node
-// overlays.mjs <job> --client <slug> [--force]: a first draft of the long video's second layer (overlays.json): the
-// typed hook, definitions, key lines, a phone, section maps. One headless planner call (lib/claude.mjs) with
-// lib/overlay-rules.mjs's prompt, code checks every item, one retry with the problems. Writes overlays.json only when
-// the job has none (hand edits win) or with --force (then hand placed circles are kept).
-// The render step reads overlays.json; a change only to the hook re-renders the opening alone (splice-head.mjs).
-// Offline: LONG_FORM_OVERLAYS_REPLAY=<file> uses a saved answer.
 import fs from 'node:fs';
 import path from 'node:path';
 import { jobDir, readJob, readJSON, writeJSON } from './lib/job.mjs';
@@ -26,7 +20,6 @@ await main(async () => {
   const proj = readJob(id);
   const settings = await loadSettings();
   const words = readJSON(path.join(dir, 'words.long.json'));
-  // the slides, with the words on each (slides/texts.json) so the draft never repeats one; a dropped slide leaves its room free
   const texts = new Map(readJSON(path.join(dir, 'slides', 'texts.json'), []).map((t) => [t.slide, t.text]));
   const slides = readJSON(path.join(dir, 'slides.json'), []).filter((s) => !(old?.dropSlides || []).includes(s.gi)).map((s) => ({ ...s, text: texts.get(s.slide) || '' }));
   const prompt = buildOverlayPrompt({ words, slides, title: proj.title, settings });

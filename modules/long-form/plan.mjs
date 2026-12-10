@@ -1,18 +1,4 @@
 #!/usr/bin/env node
-// plan.mjs <job> --client <slug>: plan the edit (step 2 of the long form run).
-// One headless Claude call (lib/claude.mjs: claude -p with the model always named, PUBLICIST_MODEL, default opus)
-// reads the numbered transcript and the house rules built from brand.yaml and answers in JSON: what to keep for the
-// YouTube video, N shorts with hook, scorecard and kit cards. Code checks every number (lib/plan-rules), does the tight
-// cut (lib/segments) and the beats (lib/beats), validates the beats with the studio's own validatePlan when the studio
-// module is installed, and asks once more with the list of problems when something is off. Writes:
-//   edit.long.json    {segments:[{file, src0, src1}], chapters:[{t, title}], title, description, duration, keep}
-//   edit.shorts.json  [{n, hook, beat, landing, src:[{file, src0, src1}], score:{c, u, e, conf}, duration}]
-//   beats.long.json, beats.short.<n>.json   stage beat plans (look, stage, duration, words, beats, sounds)
-//   words.long.json, words.short.<n>.json   the kept words in clip time (captions, titles)
-// A redo: job.json `note` (whole job) or `notes` {long|short1|short2..: "the change"} go into the call; the videos a
-// note does not name are kept exactly as they were.
-// Offline: LONG_FORM_PLANNER_REPLAY=<file> uses a saved answer instead of calling the model.
-// LONG_FORM_RECUT=1 rebuilds every file from the saved answer (the cut rules changed, the choices did not).
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -45,7 +31,6 @@ await main(async () => {
   const hash = crypto.createHash('sha1').update(JSON.stringify([words, marks, proj.look, proj.shorts, proj.note, notes, proj.settings, 3])).digest('hex').slice(0, 16);
   const stateFile = path.join(dir, 'plan.state.json');
   const outFiles = ['edit.long.json', 'edit.shorts.json', 'beats.long.json', ...Array.from({ length: proj.shorts }, (_, i) => `beats.short.${i + 1}.json`)];
-  // SLICE_RECUT=1: the cut rules changed, the choices did not; rebuild every file from the saved answer, no planner call
   const recut = process.env.LONG_FORM_RECUT === '1' && fs.existsSync(path.join(dir, 'plan.answer.json'));
   if (!recut && readJSON(stateFile, {}).hash === hash && outFiles.every((f) => fs.existsSync(path.join(dir, f)))) { progress(1, 'The edit is planned'); return; }
 
@@ -63,7 +48,6 @@ await main(async () => {
     const raw = await claude(ask, { label: 'the planner', replay: 'LONG_FORM_PLANNER_REPLAY' });
     fs.writeFileSync(path.join(dir, `plan.raw.${attempt}.txt`), raw);
     try { ans = parseAnswer(raw); } catch (e) { ans = null; chk = { errors: [`the answer was not valid JSON (${e.message.slice(0, 80)})`], soft: [] }; continue; }
-    // a Redo: anything the notes do not name stays exactly as it was
     if (isRedo && !notes.all) {
       if (!notes.long) ans.long = prevAnswer.long;
       ans.shorts = (ans.shorts || []).map((s, i) => (notes[`short${i + 1}`] || !prevAnswer.shorts?.[i] ? s : prevAnswer.shorts[i]));
@@ -76,7 +60,6 @@ await main(async () => {
   writeJSON(path.join(dir, 'plan.answer.json'), ans);
   progress(0.8, 'Timing the cards to the words');
 
-  // ---- write the plan files ----
   const { long, shorts, spell } = chk;
   long.cut.words = applySpell(long.cut.words, spell);
   for (const s of shorts) s.cut.words = applySpell(s.cut.words, spell);
@@ -100,7 +83,6 @@ await main(async () => {
     writeJSON(path.join(dir, `beats.short.${n}.json`), beatFile(proj.look, s.cut.duration, s.cut.words, sb.beats, s.hook));
     shortRows.push({ n, hook: s.hook, beat: s.beat, landing: s.landing, src: s.cut.segments.map(({ file, src0, src1, frames, out0, out1 }) => ({ file, src0, src1, frames, out0, out1 })), keep: s.windows, score: s.score, duration: s.cut.duration, cards: s.cards });
   });
-  // stale short files from an earlier plan with more shorts
   for (const f of fs.readdirSync(dir)) { const m = f.match(/^(beats|words)\.short\.(\d+)\.json$/); if (m && Number(m[2]) > proj.shorts) fs.rmSync(path.join(dir, f)); }
   writeJSON(path.join(dir, 'edit.shorts.json'), shortRows);
   writeJSON(stateFile, { hash, at: new Date().toISOString(), warnings: chk.soft, redo: isRedo });

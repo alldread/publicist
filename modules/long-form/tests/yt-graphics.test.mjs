@@ -1,4 +1,3 @@
-// node --test yt-graphics.test.mjs: the cue parser, timing and pacing check behind yt-graphics.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseCue, planScenes, planScript, checkPlan, cueSheet, WPS } from '../animatic/yt-graphics-core.mjs';
@@ -58,9 +57,9 @@ test('the anchor times the cue to its words, and items time to their own words',
   const p = planScript(md);
   assert.deepEqual(p.errors, []);
   const c = p.cues[0];
-  assert.equal(c.t0, +(12 / WPS).toFixed(2));            // "three" is the 13th spoken word
+  assert.equal(c.t0, +(12 / WPS).toFixed(2));
   assert.equal(c.items[0].at, +((15 - 12) / WPS).toFixed(2));
-  assert.equal(c.placement, 'beside');                   // two short items sit beside the speaker
+  assert.equal(c.placement, 'beside');
   assert.ok(c.duration > c.items[1].at);
 });
 

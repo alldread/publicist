@@ -1,4 +1,3 @@
-// still.mjs: a transparent PNG of the person in one picture (rembg on this computer, or SAM 3 through ComfyUI).
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -6,7 +5,6 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { tool, pythonBin } from '../../../lib/env.mjs';
 import { upload, runToFile, stillMask, comfyProblem } from './comfy.mjs';
 
-/** The rembg command next to the publicist python (installed from modules/cutout/requirements.txt). */
 export function rembgBin() {
   const b = path.join(path.dirname(pythonBin()), 'rembg');
   return fs.existsSync(b) ? b : null;
@@ -23,7 +21,6 @@ export function rembg(input, out) {
   return out;
 }
 
-/** A gray mask + the picture -> RGBA PNG (the mask scaled to the picture). */
 export function applyMask(input, mask, out) {
   execFileSync(tool('ffmpeg'), ['-v', 'error', '-y', '-i', input, '-i', mask, '-filter_complex', '[1:v]format=gray[m0];[m0][0:v]scale2ref[m][v];[v][m]alphamerge,format=rgba', '-frames:v', '1', out]);
   return out;

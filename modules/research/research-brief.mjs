@@ -1,27 +1,27 @@
 #!/usr/bin/env node
-/**
- * research-brief.mjs: the hand off between /research (the standalone research pass) and
- * /social-week (which reads the brief instead of researching twice).
- *
- *   research-brief.mjs where  --client <slug> [--date YYYY-MM-DD]
- *       the week folder and brief path for a date (default today): PROJECT/<paths.output>/<date>/research-brief.md
- *   research-brief.mjs status --client <slug> [--max-age-days 3]
- *       the newest brief and whether it is fresh enough to reuse. Exit 0 = reuse it, 2 = research again.
- *   research-brief.mjs boards --client <slug>
- *       markdown digest of the trend radar board, the podcast radar board and the ideas bank,
- *       ready to paste into the brief's "Boards" section (empty boards are said plainly).
- *   research-brief.mjs check <brief.md>
- *       does the brief have every section the weekly run reads? Exit 1 with the missing ones.
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { projectGet, wantsHelp } from '../../lib/env.mjs';
 import { arg, positionals, tryProject, todayYmd, daysBetween, openState, readJson } from './lib/state.mjs';
 
+const HELP = `
+research-brief.mjs: the hand off between /research (the standalone research pass) and
+/social-week (which reads the brief instead of researching twice).
+
+  research-brief.mjs where  --client <slug> [--date YYYY-MM-DD]
+      the week folder and brief path for a date (default today): PROJECT/<paths.output>/<date>/research-brief.md
+  research-brief.mjs status --client <slug> [--max-age-days 3]
+      the newest brief and whether it is fresh enough to reuse. Exit 0 = reuse it, 2 = research again.
+  research-brief.mjs boards --client <slug>
+      markdown digest of the trend radar board, the podcast radar board and the ideas bank,
+      ready to paste into the brief's "Boards" section (empty boards are said plainly).
+  research-brief.mjs check <brief.md>
+      does the brief have every section the weekly run reads? Exit 1 with the missing ones.
+ `;
+
 export const REQUIRED = ['Mix', 'What worked last time', 'Trends', 'Competitors', 'Caption read', 'Outliers', 'Stories', 'Newsletter', 'Clip candidates', 'Recurring and emerging patterns'];
 
-/** which required sections a brief is missing (a heading of any level, or a "Mix:" line) */
 export function missingSections(md) {
   const heads = new Set([...String(md).matchAll(/^#{1,4}\s+(.+?)\s*$/gm)].map((m) => m[1].toLowerCase().replace(/[^a-z ]/g, '').trim()));
   return REQUIRED.filter((s) => {
@@ -65,7 +65,7 @@ export function boardsMarkdown({ radar = [], podradar = [], ideas = [] }) {
 export async function main(argv = process.argv.slice(2)) {
   const [cmd, file] = positionals(argv, ['client', 'date', 'max-age-days']);
   if (!cmd || wantsHelp(argv)) {
-    console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('*/')[0].replace(/^#!.*\n\/\*\*?/, '').replace(/^ \* ?/gm, ''));
+    console.log(HELP);
     return cmd ? 0 : 1;
   }
   if (cmd === 'check') {

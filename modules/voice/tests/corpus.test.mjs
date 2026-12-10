@@ -1,4 +1,3 @@
-// The training data, the GPU plumbing, the blind test and the spoken voice, all offline (no keys, no network, no GPU).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -19,7 +18,6 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '../../..');
 const fakeProject = (data = {}) => ({ slug: 'example', dir: '/tmp/x', data: { name: 'Alex Sample', ...data }, path: (n, fb) => path.join('/tmp/x', fb || n) });
 
-// A sentence of ~13 words in their voice; `n` of them make a long turn.
 const S = (i) => `Here's the thing about plot ${i}, you price the bundle and not the flat.`;
 const talk = (n, off = 0) => Array.from({ length: n }, (_, i) => S(i + off)).join(' ');
 
@@ -70,7 +68,7 @@ test('passages: 120 to 400 words, cut at sentence ends', () => {
 
 test('passages: short turns skipped, duplicates dropped, whole recordings held out', () => {
   const docs = Array.from({ length: 8 }, (_, d) => ({ source: 'podcast', doc: `ep${d}`, turns: [{ text: talk(25, d * 100), dur: 90 }, { text: talk(25, d * 100 + 50), dur: 90 }, { text: 'Short answer.', dur: 3 }] }));
-  docs.push({ source: 'footage', doc: 'dup', turns: [{ text: talk(25, 0), dur: 90 }] }); // the same talk filmed twice
+  docs.push({ source: 'footage', doc: 'dup', turns: [{ text: talk(25, 0), dur: 90 }] });
   const { rows, stats } = buildPassages(docs);
   assert.ok(stats._dups_dropped >= 1);
   assert.equal(stats._holdout_docs.length, 1);

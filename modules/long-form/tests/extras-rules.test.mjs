@@ -1,4 +1,3 @@
-// The extras step's pure parts: node --test modules/long-form/tests/
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { clock, chapterLines } from '../lib/extras-rules.mjs';

@@ -1,11 +1,3 @@
-"""spkgate.py <workdir> <mixed_audio> <voiceprint.json>
-
-For MIXED audio (everyone on one track, a published episode, a panel): finds the stretches where the voice is the
-person's, by voice embeddings compared with their voice print (speaker.py enroll). Writes <workdir>/chunk-NN.wav (their
-speech only, 0.6 s of silence between pieces, at most 10 minutes each so a transcription upload stays small) and
-map.json: {stats, chunks: [{file, dur, pieces: [{s, e, turn, cs, ce}]}]} (s, e: time in the original; cs, ce: time in
-the chunk). corpus.mjs audio runs it, transcribes the chunks and maps the words back.
-"""
 import json, math, os, subprocess, sys
 import numpy as np
 
@@ -19,11 +11,9 @@ GAP = 0.6
 CHUNK_MAX = 10 * 60
 FFMPEG = os.environ.get("SM_FFMPEG", "ffmpeg")
 
-
 def decode(path):
     raw = subprocess.run([FFMPEG, '-v', 'error', '-i', path, '-ac', '1', '-ar', str(SR), '-f', 's16le', '-'], capture_output=True, check=True).stdout
     return np.frombuffer(raw, dtype=np.int16).astype(np.float32) / 32768.0
-
 
 def runs(mask):
     out, start = [], None
@@ -35,7 +25,6 @@ def runs(mask):
     if start is not None:
         out.append((start, len(mask)))
     return out
-
 
 def write_chunks(work, x, pieces):
     chunks, cur, cur_len = [], [], 0.0
@@ -59,7 +48,6 @@ def write_chunks(work, x, pieces):
         subprocess.run([FFMPEG, '-v', 'error', '-y', '-f', 's16le', '-ar', str(SR), '-ac', '1', '-i', '-', os.path.join(work, fn)], input=pcm, check=True)
         out.append({'file': fn, 'dur': round(t, 1), 'pieces': ch})
     return out
-
 
 def main():
     import torch
@@ -86,9 +74,9 @@ def main():
     for i, s in enumerate(starts):
         seg = x[int(s * SR): int(s * SR) + wl]
         if len(seg) < wl or 10 * math.log10(float(np.mean(seg * seg)) + 1e-10) < -45:
-            continue  # too short or silence
+            continue
         batch.append(seg); idxs.append(i)
-        if len(batch) >= 8:  # larger CPU batches can be much slower
+        if len(batch) >= 8:
             flush()
     flush()
     nf = int(dur / RES)
@@ -102,7 +90,7 @@ def main():
     mine = np.nan_to_num(fs, nan=-1) >= speaker.SELF_T
     other = np.nan_to_num(fs, nan=1) <= speaker.OTHER_T
     keep = mine.copy()
-    for a, b in runs(~keep):  # fill holes under 1 s that are not clearly someone else
+    for a, b in runs(~keep):
         if (b - a) * RES <= 1.0 and a > 0 and b < nf and other[a:b].sum() * RES < 0.5:
             keep[a:b] = True
     for a, b in runs(keep):
@@ -120,7 +108,6 @@ def main():
              'self_share': round(float(mine.sum()) / max(1, (~np.isnan(fs)).sum()), 3)}
     json.dump({'stats': stats, 'chunks': chunks}, open(os.path.join(work, 'map.json'), 'w'))
     print(json.dumps(stats))
-
 
 if __name__ == '__main__':
     main()

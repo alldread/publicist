@@ -1,24 +1,4 @@
 #!/usr/bin/env node
-/**
- * visitors-refresh.mjs: the numbers behind the twice a month visitor types check (/visitors).
- *
- * Read only. It never changes the personas file, the ledger, the database or the newsletter. It
- * gathers what the check needs and hands it to Claude; the command does the judgment.
- *
- *   node visitors-refresh.mjs snapshot [--from <file>] --client <slug>   gather, save snapshot.json, print a summary
- *   node visitors-refresh.mjs done --client <slug>                       after a good check: remember now as "the last check"
- *
- * A snapshot holds:
- *   - the live types (id, name, the email's link, whether that link's magnet still exists, the automation env name)
- *   - follow up emails from the ledger per type: since the last check and all time, plus unsure and errors
- *   - the last 30 days of page views (people, no tests), every visitor sorted into a type by the rough
- *     rules in the personas file (first match in priority order wins), how many gave an email, and the
- *     paths of visitors no type fits
- *   - the previous snapshot's counts, so the check can say what moved
- *
- * Files: <cache>/<brand>/funnel/visitors/ snapshot.json, snapshot.previous.json, state.json, run-result.json
- * (run-result.json is written by the command, not this script).
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -30,18 +10,14 @@ import { funnelContext, parseFlags, readJson, writeJsonAtomic, testUsers } from 
 
 const WINDOW_DAYS = 30;
 
-// --- pure parts (tested) -----------------------------------------------------------------------------
-
 export const cleanPath = (p) => (String(p || '/').split('?')[0].split('#')[0].replace(/\/+$/, '') || '/');
 
-/** "/tools/*" matches /tools and everything under it; anything else is an exact page. */
 export function pathMatches(pattern, p) {
   const pat = String(pattern);
   if (pat.endsWith('/*')) { const base = cleanPath(pat.slice(0, -2)); return p === base || p.startsWith(`${base === '/' ? '' : base}/`); }
   return cleanPath(pat) === p;
 }
 
-/** One visitor's page views -> the facts the rules look at. */
 export function visitorFacts(rows) {
   const views = rows.map((r) => ({ path: cleanPath(r.path), day: String(r.created_at || '').slice(0, 10) }));
   return {
@@ -52,13 +28,6 @@ export function visitorFacts(rows) {
   };
 }
 
-/**
- * Does one condition hold? Every part it names must hold:
- *   paths + min_views (default 1) + min_days (default 1)   views of those pages, on enough different days
- *   with_paths      ...and at least one view of one of these pages too
- *   srcs / kws / magnets   the visitor came from one of these sources, keywords, or gave one of these magnets
- *   only_paths      every view was one of these pages (a first look)
- */
 export function conditionHolds(c, f, magnets = []) {
   if (!c || typeof c !== 'object') return false;
   const any = (list, p) => (list || []).some((pat) => pathMatches(pat, p));
@@ -77,11 +46,6 @@ export function conditionHolds(c, f, magnets = []) {
   return named;
 }
 
-/**
- * The rough type of one visitor: "inquired" (sent a form: never emailed), the first type in priority
- * order whose rule holds (a rule is one condition or a list of conditions, any of which is enough),
- * or "other" (no type fits; their pages hint at a missing type).
- */
 export function ruleType(f, types, { priority = [], magnets = [], inquired = false } = {}) {
   if (inquired) return 'inquired';
   const order = [...priority.map((id) => types.find((t) => t.id === id)).filter(Boolean), ...types.filter((t) => !priority.includes(t.id))];
@@ -92,7 +56,6 @@ export function ruleType(f, types, { priority = [], magnets = [], inquired = fal
   return 'other';
 }
 
-/** The magnet a follow up email's link points at: /go/<id> links, or a link equal to a magnet's landing page. */
 export function linkMagnet(link, magnets = []) {
   try {
     const u = new URL(link);
@@ -104,7 +67,6 @@ export function linkMagnet(link, magnets = []) {
   } catch { return null; }
 }
 
-/** Per type counts from the ledger: since a moment, and all time. Tests never count. */
 export function ledgerByType(ledger, typeIds, sinceMs) {
   const out = Object.fromEntries(typeIds.map((id) => [id, { since: 0, all: 0 }]));
   let unsure = 0, errors = 0, pending = 0;
@@ -120,8 +82,6 @@ export function ledgerByType(ledger, typeIds, sinceMs) {
   }
   return { byType: out, unsure, errors, pending };
 }
-
-// --- the snapshot (reads only) -------------------------------------------------------------------------
 
 async function snapshot(ctx, flags) {
   const { project, registry } = ctx;

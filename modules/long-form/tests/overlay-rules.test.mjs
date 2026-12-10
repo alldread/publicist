@@ -1,10 +1,8 @@
-// The second layer's rules and timing: node --test test/overlay-rules.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { checkOverlays, buildOverlayPrompt } from '../lib/overlay-rules.mjs';
 import { overlaysFor } from '../lib/overlays.mjs';
 
-// a 200 word talk, one word every 0.4 s, a stop every 10 words
 const words = Array.from({ length: 200 }, (_, gi) => ({ gi, word: gi % 10 === 9 ? `w${gi}.` : `w${gi}`, start: gi * 0.4, end: gi * 0.4 + 0.3 }));
 
 test('a good draft passes; crowding, slides and bad marks do not', () => {

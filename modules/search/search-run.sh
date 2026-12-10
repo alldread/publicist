@@ -1,15 +1,4 @@
 #!/bin/bash
-# search-run.sh: one entry point for the search jobs of one brand, safe to call from any scheduler.
-#
-#   modules/search/search-run.sh <slug> articles [--dry-run]   one articles round: pick, draft, check, stage a review (never publishes)
-#   modules/search/search-run.sh <slug> state [--dry-run]      search numbers, the AEO tracker read and the brief
-#   modules/search/search-run.sh <slug> yt-desc [--dry-run]    plan YouTube description links and answer blocks (opens reviews, writes nothing)
-#   modules/search/search-run.sh <slug> episodes [--dry-run]   write the next episode articles and stage them for review
-#   modules/search/search-run.sh <slug> ranks [--dry-run]      the monthly rank check (SPENDS OpenSEO credits unless --dry-run)
-#
-# This script installs nothing: hook it to cron, launchd or a Claude Code routine yourself if you want
-# it unattended. Every outbound step still waits for a human yes on a review page.
-# Log: <cache>/<slug>/search/run.log. A failure is sent through lib/notify.mjs.
 set -uo pipefail
 SLUG="${1:-}"; JOB="${2:-}"
 if [ -z "$SLUG" ] || [ -z "$JOB" ] || [ "$SLUG" = "--help" ] || [ "$SLUG" = "-h" ]; then sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 0; fi

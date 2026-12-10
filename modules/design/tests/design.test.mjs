@@ -1,4 +1,3 @@
-// modules/design: fast, offline, keyless checks of the words, the brand settings, the build and the lint.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs';
@@ -50,10 +49,10 @@ test('brand: defaults, overrides, banned hue families and contrast', () => {
   assert.equal(mine.colors.accent, '#E0A526');
   assert.equal(mine.colors.ink, DEFAULTS.colors.ink);
   assert.deepEqual(mine.design.looks, ['quiet']);
-  assert.equal(mine.watermark, '');                         // design.watermark false means no mark anywhere
+  assert.equal(mine.watermark, '');
   assert.equal(merge({ a: { b: 1, c: 2 } }, { a: { c: 3 } }).a.b, 1);
   assert.equal(bannedHue('#7B3FE4', ['purple']), 'purple');
-  assert.equal(bannedHue('#808080', ['purple']), null);     // greys are never a hue
+  assert.equal(bannedHue('#808080', ['purple']), null);
   assert.ok(contrast('#000000', '#FFFFFF') > 20);
   assert.match(lintContrast(designOf({ data: { brand: { colors: { light: '#333333', ink: '#222222' } } } })).errors[0], /text on the dark ground/);
 });

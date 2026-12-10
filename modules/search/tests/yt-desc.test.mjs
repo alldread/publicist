@@ -1,5 +1,3 @@
-// YouTube descriptions: cleaning the repeated footer, the brand's link lines, the site link matcher,
-// and the short answer checks. Offline, keyless, no googleapis.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';

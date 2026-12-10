@@ -1,4 +1,3 @@
-// The approval step every outbound action in search and funnel goes through. Offline, no keys.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -30,7 +29,7 @@ test('nothing is approved until the stamped page is submitted', () => {
   const dir = tmp();
   openReview(dir, { client: 'Example Garden Co', dateline: 'R', items });
   assert.throws(() => requireApproved(dir, 'a1', items[0].payload), /nothing was submitted/);
-  submit(dir, { approved: [{ id: 'a1' }], rejected: ['a2'] });          // typed by hand, no stamp
+  submit(dir, { approved: [{ id: 'a1' }], rejected: ['a2'] });
   assert.equal(readApproval(dir).approved.size, 0);
   assert.throws(() => requireApproved(dir, 'a1', items[0].payload), /no stamp/);
 });

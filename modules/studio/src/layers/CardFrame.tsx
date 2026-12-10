@@ -1,6 +1,3 @@
-// The framed show card (look `card`): one rounded border in the accent colour, the show's logo top left (a file the
-// user drops in, brand.yaml show_card.logo), a topic lower third that is on from frame 0 and swipes away after `lifeS`,
-// and the handle pill. Label, handle and logo come from brand.yaml show_card; the topic comes from the plan.
 import React from 'react';
 import { Img, interpolate, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
 import type { EditPlan } from '../types';
@@ -16,7 +13,7 @@ export const CardFrame: React.FC<{ plan: EditPlan }> = ({ plan }) => {
   const OUT = 0.6;
   const p = interpolate(t, [card.lifeS - OUT, card.lifeS], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
   const { x, y, w, h, r, border } = CARD_INSET;
-  const k = (plan as { style?: { titleScale?: number } }).style?.titleScale ?? CARD_TITLE_SCALE_DEFAULT;   // the title must read on a phone: 84 px by default
+  const k = (plan as { style?: { titleScale?: number } }).style?.titleScale ?? CARD_TITLE_SCALE_DEFAULT;
   return (
     <>
       {t < card.lifeS ? (

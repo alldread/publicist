@@ -1,27 +1,4 @@
 #!/usr/bin/env node
-/**
- * latest.mjs: the "newest episode" pointer. One small JSON file that answers "what is the newest public
- * episode right now?", so a page, a link in bio or a keyword reply can always send people to the newest
- * episode without anyone editing a link.
- *
- * Where the answer comes from, in order:
- *   1. The podcast host (Captivate). The newest episode that is Published, a full episode (not a trailer
- *      or a bonus) and dated in the past wins; ties go to the higher episode number.
- *   2. Its YouTube id, from the publish map release.mjs writes when it stages an episode.
- *   3. Whether that video is public yet, read with `youtube.mjs status <id>` (optional: when it cannot be
- *      read, the pointer says not public and links the channel instead).
- *
- *   latest.mjs run --client <slug> [--force]      refresh; write the file, and upload it when it changed
- *   latest.mjs run --client <slug> --dry-run      print the pointer; writes and uploads nothing
- *   latest.mjs show --client <slug>               print the saved pointer
- *   --from <episodes.json>                         read the episode list from a file (a saved `captivate.mjs
- *                                                  list-episodes --json`) instead of asking Captivate
- *
- * Output: <cache>/<brand>/podcast/latest-episode.json. When SUPABASE_URL and SUPABASE_SERVICE_KEY are set, it
- * is also put in the public bucket at podcast/<brand>/latest-episode.json (only when the content changed, plus
- * a heartbeat every 6 hours so its updatedAt stays fresh). Links come from brand.yaml podcast.links.
- * A hard failure writes nothing, so a page keeps the last good pointer.
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -35,7 +12,6 @@ export const PUBLISHED_STATUS = 'Published';
 export const FULL_TYPE = 'full';
 const YT_ID_RE = /^[A-Za-z0-9_-]{11}$/;
 
-/** A Captivate date as ms. A date with no zone is read as UTC. */
 export function parseDate(v) {
   if (v == null || v === '') return NaN;
   let s = String(v).trim().replace(/\//g, '-');
@@ -43,7 +19,6 @@ export function parseDate(v) {
   else if (!/(Z|[+-]\d{2}:?\d{2})$/i.test(s)) s = s.replace(' ', 'T') + 'Z';
   return Date.parse(s);
 }
-/** The live episodes, newest first. Throws when the host's words for status or type look changed. */
 export function pickLive(episodes, now = Date.now()) {
   const statuses = [...new Set(episodes.map(e => String(e.status)))];
   if (!statuses.includes(PUBLISHED_STATUS)) throw new Error(`no episode has status "${PUBLISHED_STATUS}" (saw: ${statuses.join(', ')}); the host may have changed its words`);
@@ -105,7 +80,7 @@ async function main() {
   if (!changed && !FORCE && !heartbeat) { console.log(`${summary} -> unchanged`); return; }
   const body = JSON.stringify({ ...pointer, updatedAt: new Date().toISOString() }, null, 2);
   const url = getKey('SUPABASE_URL').replace(/\/$/, ''), key = getKey('SUPABASE_SERVICE_KEY');
-  if (url && key) {   // upload BEFORE writing locally, so a failed upload is retried next run
+  if (url && key) {
     const bucket = getKey('SUPABASE_BUCKET', 'publicist'), objKey = `podcast/${slug}/latest-episode.json`;
     const res = await fetch(`${url}/storage/v1/object/${bucket}/${objKey}`, { method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', 'x-upsert': 'true', 'cache-control': 'no-store, max-age=0' }, body });
     if (!res.ok) throw new Error(`upload failed (HTTP ${res.status})`);

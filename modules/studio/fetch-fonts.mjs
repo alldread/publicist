@@ -1,15 +1,4 @@
 #!/usr/bin/env node
-/**
- * fetch-fonts.mjs: download the brand's Google Fonts once into the cache's public folder (paths.mjs), so a
- * render needs no network. No font file ever lands in the repo.
- *
- *   node fetch-fonts.mjs [--client <slug>] [--family "Name"]...
- *
- * Takes every family brand.fonts names (hook, caption, body, display, mono, slides), the studio's defaults and the
- * kit's own faces, asks Google Fonts (free, open licence) for each, saves the woff2 files and writes
- * fonts/fonts.css with FONTDIR/ in place of the folder (src/fonts.ts swaps it for the served path).
- * Only Google Fonts: a face Google does not serve is reported and left to the browser's fallback.
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -31,7 +20,6 @@ if (slug) {
 }
 argv.forEach((a, i) => { if (a === '--family' && argv[i + 1]) families.add(argv[i + 1]); });
 
-// a current desktop browser's user agent gets woff2 back
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36';
 const AXES = [':ital,wght@0,100..900;1,100..900', ':wght@100..900', ':ital,wght@0,400;0,700;1,400;1,700', ':wght@400;700', ''];
 fs.mkdirSync(OUT, { recursive: true });

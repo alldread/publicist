@@ -1,15 +1,4 @@
 #!/usr/bin/env node
-/**
- * make-sfx.mjs: draw the studio's sound effects with ffmpeg (no sound files ship with the repo; every one is made here
- * from sine waves and filtered noise). Writes sfx/*.wav and sfx/stage/*.wav, 48 kHz mono, into the cache's public
- * folder (paths.mjs), never into the repo.
- *
- *   node make-sfx.mjs [--force]
- *
- * render.mjs runs it by itself the first time. To use your own sounds instead, drop WAV files with the same names
- * into that sfx folder (they are never overwritten without --force). The names: swish-in, swish-out, shimmer, and in
- * stage/: paper, marker, squeak, tick, ding, whoosh, pop, click, thud, type1 to type8.
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -23,7 +12,6 @@ const argv = process.argv.slice(2);
 if (wantsHelp(argv)) { console.log('usage: make-sfx.mjs [--force]'); process.exit(0); }
 const force = argv.includes('--force');
 
-// each sound: [lavfi source, audio filter chain]
 const noise = (color, d) => `anoisesrc=color=${color}:duration=${d}:sample_rate=48000:amplitude=0.6`;
 const tone = (expr, d) => `aevalsrc='${expr}':s=48000:d=${d}`;
 const SOUNDS = {
@@ -40,7 +28,6 @@ const SOUNDS = {
   'stage/click': [tone('0.5*sin(2*PI*3800*t)*exp(-140*t)+0.3*sin(2*PI*1200*t)*exp(-100*t)', 0.04), 'afade=t=out:st=0.03:d=0.01'],
   'stage/thud': [tone('0.8*sin(2*PI*(90*t-90*t*t))*exp(-11*t)', 0.35), 'lowpass=f=400,afade=t=in:d=0.003'],
 };
-// the typewriter: eight keys, each a short click on a slightly different pitch
 for (let i = 1; i <= 8; i++) {
   const f = 1700 + i * 190, g = 900 + i * 70;
   SOUNDS[`stage/type${i}`] = [tone(`0.45*sin(2*PI*${f}*t)*exp(-120*t)+0.25*sin(2*PI*${g}*t)*exp(-60*t)`, 0.06), 'afade=t=out:st=0.045:d=0.015'];

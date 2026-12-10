@@ -1,9 +1,3 @@
-// YTGraphic: the 16:9 graphics for the speaker's desk YouTube videos (2026-11-06).
-// One composition renders every tool in the visuals doctrine (Work/the speaker YouTube Visuals (canonical).md):
-// map, list, number, deal, math, keyline, proof, story, compare, lowerthird.
-// yt-graphics.mjs turns each [EDITOR: Gnn · tool · ...] cue in a script into these props and renders them before
-// the speaker records. Full screen tools paint the ink; beside and lower third tools leave the background see through
-// (ProRes 4444) so the editor lays them over him. Times inside the props are seconds from the graphic's start.
 import React, { useEffect } from 'react';
 import { AbsoluteFill, Easing, Img, continueRender, delayRender, interpolate, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
 import { useBrand } from '../brand';
@@ -17,30 +11,27 @@ export type YTProps = {
   duration: number;
   fps?: number;
   title?: string;
-  items?: YTTimed[];                       // list items, math lines (the last one is the answer)
-  rows?: { k: string; v: string; at: number }[];   // deal card rows
-  value?: string; label?: string;          // number
-  text?: string;                           // keyline, with *gold* words
-  src?: string; circle?: [number, number, number, number] | null; circleAt?: number;   // proof and story (circle = x, y, w, h as fractions of the image)
-  left?: { title: string; line: string }; right?: { title: string; line: string }; rightAt?: number;   // compare
-  tiles?: string[]; active?: number;       // map (active is 1 based)
-  name?: string; line?: string;            // lower third
+  items?: YTTimed[];
+  rows?: { k: string; v: string; at: number }[];
+  value?: string; label?: string;
+  text?: string;
+  src?: string; circle?: [number, number, number, number] | null; circleAt?: number;
+  left?: { title: string; line: string }; right?: { title: string; line: string }; rightAt?: number;
+  tiles?: string[]; active?: number;
+  name?: string; line?: string;
 };
 
 const W = 1920, H = 1080;
-const BESIDE = { x: 1190, w: 670 };        // the right 38% of the frame, where he leaves room
+const BESIDE = { x: 1190, w: 670 };
 const ease = Easing.bezier(0.22, 1, 0.36, 1);
 const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
 const inAt = (t: number, a: number, d = 0.3) => interpolate(t, [a, a + d], [0, 1], { ...clamp, easing: ease });
-// a small overshoot so things land instead of sliding
 const pop = (t: number, a: number, d = 0.32) => {
   const x = interpolate(t, [a, a + d], [0, 1], clamp);
   return x <= 0 ? 0 : x >= 1 ? 1 : 1 + 0.08 * Math.sin(Math.PI * x) * (1 - x) + (ease(x) - 1);
 };
 const src = (p?: string) => (!p ? '' : /^(https?:|data:)/.test(p) ? p : staticFile(p));
 
-// "*word*" marks the gold words
-// Anton draws math signs tiny, so they get Inter at full weight
 const Ops: React.FC<{ s: string }> = ({ s }) => (
   <>{s.split(/([×÷=+−→])/g).map((x, i) => /^[×÷=+−→]$/.test(x) ? <span key={i} style={{ fontFamily: FONTS.ui, fontWeight: 800, fontSize: '0.8em', verticalAlign: '0.08em', margin: '0 0.06em' }}>{x}</span> : <React.Fragment key={i}>{x}</React.Fragment>)}</>
 );
@@ -56,7 +47,6 @@ const Ink: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   </AbsoluteFill>
 );
 
-// the panel a beside graphic sits on: the frame behind it is unknown footage, so text always gets its own ink
 const Panel: React.FC<{ t: number; dur: number; children: React.ReactNode; top?: number }> = ({ t, dur, children, top }) => {
   const a = inAt(t, 0, 0.28), out = interpolate(t, [dur - 0.25, dur], [1, 0], clamp);
   return (
@@ -72,11 +62,8 @@ const Eyebrow: React.FC<{ text?: string; size?: number }> = ({ text, size = 30 }
   <div style={{ fontFamily: FONTS.hook, fontStyle: 'italic', fontWeight: 500, fontSize: size, color: COLORS.GOLD, marginBottom: 18, letterSpacing: '0.005em' }}>{text}</div>
 ) : null;
 
-// ---------- the tools ----------
-
 const KeyLine: React.FC<{ p: YTProps; t: number }> = ({ p, t }) => {
   const words = String(p.text || '').split(/\s+/).filter(Boolean);
-  // keep *gold runs* together as one unit
   const units: string[] = [];
   for (let i = 0; i < words.length; i++) {
     if (words[i].startsWith('*') && !words[i].endsWith('*')) {
@@ -117,7 +104,6 @@ const Slot: React.FC<{ n: number; text: string; on: number; size: number; compac
 const List: React.FC<{ p: YTProps; t: number }> = ({ p, t }) => {
   const items = p.items || [];
   const longest = Math.max(1, ...items.map((it) => String(it.text).replace(/\*/g, '').length));
-  // the row is the panel (582 inner) minus the badge; Anton caps run about 0.47 em a character at 0.82 of the slot size
   const fit = (avail: number, max: number) => Math.min(max, Math.floor(avail / (longest * 0.47 * 0.82 + 1.05 + 0.4)));
   if (p.placement === 'beside') {
     const size = Math.max(34, fit(582 - 22, items.length > 3 ? 56 : 64));
@@ -144,7 +130,6 @@ const NumberPop: React.FC<{ p: YTProps; t: number }> = ({ p, t }) => {
   const k = interpolate(t, [0.15, 1.15], [0, 1], { ...clamp, easing: Easing.out(Easing.cubic) });
   const shown = fig ? formatFigure(fig, fig.value * k) : String(p.value || '');
   const len = String(p.value || '').length;
-  // Anton figures run about 0.5 em each; the beside panel has 582 px inside, full screen allows 1500
   const size = Math.min(len > 8 ? 120 : len > 6 ? 150 : 180, Math.floor((p.placement === 'full' ? 1500 : 582) / Math.max(1, len * 0.5)));
   const body = (
     <>
@@ -159,7 +144,7 @@ const NumberPop: React.FC<{ p: YTProps; t: number }> = ({ p, t }) => {
 const Deal: React.FC<{ p: YTProps; t: number }> = ({ p, t }) => {
   const rows = p.rows || [];
   const full = p.placement === 'full';
-  const fs = full ? 50 : 46;   // beside rows read on a phone (36 was too small, 2026-11-06)
+  const fs = full ? 50 : 46;
   const grid = (
     <div style={{ display: 'grid', gridTemplateColumns: full ? '1fr 1fr' : '1.1fr 1fr', columnGap: full ? 34 : 16, rowGap: full ? 22 : 14 }}>
       {rows.map((r, i) => {
@@ -213,7 +198,6 @@ const Proof: React.FC<{ p: YTProps; t: number }> = ({ p, t }) => {
   const c = p.circle;
   const ca = p.circleAt ?? 0.9;
   const draw = interpolate(t, [ca, ca + 0.55], [1, 0], { ...clamp, easing: Easing.inOut(Easing.cubic) });
-  // the shot sits in a 1560x880 frame; the circle is placed in that frame's coordinates
   const FW = 1560, FH = 880;
   return (
     <Ink>
@@ -255,7 +239,6 @@ const Compare: React.FC<{ p: YTProps; t: number }> = ({ p, t }) => {
   const col = (side: { title: string; line: string } | undefined, on: number, wrong: boolean) => (
     <div style={{ flex: 1, padding: '0 60px', opacity: on, transform: `translateY(${(1 - on) * 24}px)` }}>
       <div style={{ fontFamily: FONTS.display, fontSize: 104, lineHeight: 1.08, textTransform: 'uppercase', color: wrong ? 'rgba(243,236,221,0.55)' : COLORS.GOLD }}>
-        {/* the strike is a background on the inline text, cloned per line, so a title that wraps is struck on every line */}
         <span style={wrong ? { backgroundImage: `linear-gradient(${COLORS.YT_RED}, ${COLORS.YT_RED})`, backgroundRepeat: 'no-repeat', backgroundPosition: 'left 54%',
           backgroundSize: `${strike * 100}% 9px`, WebkitBoxDecorationBreak: 'clone', boxDecorationBreak: 'clone', padding: '0 6px' } : undefined}>{side?.title}</span>
       </div>

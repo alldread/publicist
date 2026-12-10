@@ -1,6 +1,3 @@
-// The clip loop: the mid clip drop finder on fixture curves, the judging and stop rules, the change picker, the keep
-// maps, the slot picker (daylight saving, the day off, the caps), replan, and the approval guarantee: post --dry-run
-// works offline with no keys, and a real post refuses without the review page's signed approval.
 import { ROOT, tmp, makeGate, runNode } from '../../publish/tests/helpers.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -27,8 +24,6 @@ const tt = (over = {}) => ({ tiktok_id: '7500000000000000001', permalink: 'https
 const ev = (c = {}, t = {}) => evidenceFor({ clip: clip(c), tt: t === null ? null : tt(t), now: NOW });
 const bench = { hold3: 0.56, watched: 0.26, finished: 0.10, n: 20, since: '2026-09-01' };
 
-// --- the drop finder on fixture curves --------------------------------------------------------------------------
-
 test('a steady fade names no mid drop', () => {
   assert.deepEqual(midDrop(C('steady40'), 40, []), []);
 });
@@ -53,8 +48,6 @@ test('a slope still settling after the opening is not a cliff, and two drops clo
   assert.deepEqual(midDrop(C('settlingSlope'), 40, []), []);
   assert.equal(midDrop(C('twoClose'), 40, []).length, 1);
 });
-
-// --- judging ---------------------------------------------------------------------------------------------------
 
 test('benchmarks are medians over measured house originals only', () => {
   const list = [ev({ creative_id: 'a' }, { retention_curve: C('steady40') }), ev({ creative_id: 'b' }, { retention_curve: C('open42') }),
@@ -119,8 +112,6 @@ test('a hook suggestion is one of the clip\'s own lines, never the current hook'
   assert.equal(hookSuggestion({ words: w, hook: 'x' }), 'The first exit is doing to delegating.');
 });
 
-// --- verdicts and stop rules ----------------------------------------------------------------------------------
-
 test('verdicts move the best cut and the streak, and too early is replaced on the next look', () => {
   const l = { lineage_id: 'k-a', root_id: 'k-a', best_id: 'k-a', behind_streak: 0, round_n: 1, verdicts: [], opened_at: daysAgo(5) };
   const early = applyVerdict(l, { verdict: 'too early', aId: 'k-a', bId: 'k-a-r1', rows: [], why: 'young', a: {}, b: {} }, 'k-a-r1');
@@ -165,10 +156,8 @@ test('states read in plain words', () => {
   assert.match(stateOf({ status: 'done', done_reason: 'nothing_to_fix', tiktok_first: false }).reason, /already on Instagram/);
 });
 
-// --- the slot picker --------------------------------------------------------------------------------------------
-
 test('the slot picker: first slot, an hour ahead, 48 h after the last post, never the original\'s day, the daily cap, the day off', () => {
-  const now = LA.clockMs('2026-11-12', 10, 0);   // a Thursday, 10:00
+  const now = LA.clockMs('2026-11-12', 10, 0);
   const s = (o) => pickSlot({ clock: LA, now, ...o });
   assert.equal(s().iso, '2026-11-12T12:00:00-08:00');
   assert.equal(pickSlot({ clock: LA, now: LA.clockMs('2026-11-12', 11, 30) }).iso, '2026-11-12T17:00:00-08:00', 'noon is under an hour away');
@@ -179,7 +168,6 @@ test('the slot picker: first slot, an hour ahead, 48 h after the last post, neve
   assert.equal(s({ sameCaptionAt: [LA.clockMs('2026-11-12', 9, 0)] }).iso, '2026-11-13T12:00:00-08:00');
   assert.equal(pickSlot({ clock: LA, now: LA.clockMs('2026-11-14', 18, 0) }).iso, '2026-11-16T12:00:00-08:00', 'Saturday evening skips Sunday');
   assert.equal(s({ loopCountByDate: Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`2026-11-${String(12 + i).padStart(2, '0')}`, 2])) }), null);
-  // brand settings: other slot times and days
   assert.equal(s({ slots: [[9, 30]], days: parseDays(['sat', 'sun']) }).iso, '2026-11-14T09:30:00-08:00');
 });
 
@@ -212,8 +200,6 @@ test('brand settings: defaults, parsing and refusals', () => {
   assert.throws(() => parseClockTime('25:00'));
   assert.throws(() => parseDays(['someday']));
 });
-
-// --- replan, make plans, captions -----------------------------------------------------------------------------
 
 const plan = () => ({
   slug: 'k-a', base: '/x/k-a.base.mp4', duration: 20, fps: 30,
@@ -277,8 +263,6 @@ test('the reader\'s hot tier and the matcher still pin a round two days after it
   assert.equal(pickMatch({ creative_id: 'k-a-r1', caption: cap, scheduled_at: '2026-11-12T17:00:00-08:00' }, videos.filter((v) => v !== a.video)).video.tiktok_id, '2');
 });
 
-// --- approval: the hard guarantee --------------------------------------------------------------------------------
-
 test('approvalState reads a gate without throwing', async () => {
   const { verifyStamp } = await import('../../publish/approval.mjs');
   const item = { id: 'k-a-r1', kind: 'recut', caption: 'c', duration: 30, assets: ['k-a-r1.mp4'] };
@@ -289,7 +273,6 @@ test('approvalState reads a gate without throwing', async () => {
   assert.equal(approvalState({ dir: await makeGate({ items: [item], approve: ['k-a-r1'], stamped: 'forged' }), id: 'k-a-r1' }, verifyStamp).state, 'problem');
 });
 
-/** A brand, a lineage, a made round and its registry rows on disk, all in temp folders. Returns what a run needs. */
 function world({ gate = null, enabled = true } = {}) {
   const home = tmp('sm-home-'), cache = tmp('sm-cache-');
   const pdir = path.join(home, 'projects', 'demo');

@@ -1,16 +1,3 @@
-/**
- * model.mjs: who writes the words. Two writers, one contract:
- *
- *   1. The trained writing model, when one is served. VOICE_MODEL_URL points at it (a brand can name another
- *      variable in voice.writing_model.url_env). Two kinds of server work:
- *        VOICE_MODEL_API=completion (default)  a llama.cpp style server: GET /health, POST /completion with the raw
- *                                              prompt. modules/voice/gpu/serve-hf.py answers the same two calls.
- *        VOICE_MODEL_API=chat                  an OpenAI style server (vLLM, Ollama, LM Studio): POST /v1/chat/completions.
- *   2. Claude, headless, with the brand's voice.md, when no model is served. Same fact lock and checker after it.
- *      The model is getKey('PUBLICIST_MODEL', 'opus'), always passed explicitly.
- *
- *   const w = await writer(project);           // { kind: 'model' | 'claude', generate({text, mode, keep, attempt}) }
- */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -20,7 +7,6 @@ import { chatPrompt, systemPrompt, userPrompt, template } from './lib.mjs';
 
 const wc = (s) => String(s).split(/\s+/).filter(Boolean).length;
 
-/** Every writing model setting a brand can make, with defaults. */
 export function settings(project) {
   const wm = projectGet(project, 'voice.writing_model', {}) || {};
   const urlEnv = wm.url_env || 'VOICE_MODEL_URL';
@@ -47,7 +33,6 @@ export async function health(cfg) {
   } catch { return false; }
 }
 
-/** One call to the served model. Returns the text, thinking tags removed. */
 export async function generateRemote(cfg, { text, mode = 'draft', keep = [], attempt = 1 }) {
   const temperature = cfg.temperatures[Math.min(cfg.temperatures.length - 1, attempt - 1)];
   const nPredict = Math.min(2048, Math.round(wc(text) * 3.2) + 120);
@@ -68,7 +53,6 @@ export async function generateRemote(cfg, { text, mode = 'draft', keep = [], att
   return String(out || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim();
 }
 
-/** Run Claude headless and return its stdout. `--model` is always explicit. */
 export function claudeText(prompt, { model = getKey('PUBLICIST_MODEL', 'opus'), timeoutMs = 300000 } = {}) {
   return new Promise((resolve, reject) => {
     const p = spawn('claude', ['-p', '--model', model, '--output-format', 'text'], { cwd: os.tmpdir(), stdio: ['pipe', 'pipe', 'pipe'] });
@@ -81,7 +65,6 @@ export function claudeText(prompt, { model = getKey('PUBLICIST_MODEL', 'opus'), 
   });
 }
 
-/** Claude as the writer, from the brand's voice.md (the fallback when no trained model is served). */
 export function claudePrompt(cfg, voiceNotes, { text, mode = 'draft', keep = [] }) {
   return `You are rewriting one paragraph so it sounds exactly like ${cfg.persona} talking on camera.
 
@@ -107,10 +90,6 @@ export function readVoiceNotes(cfg) {
   try { return cfg.voiceFile && fs.existsSync(cfg.voiceFile) ? fs.readFileSync(cfg.voiceFile, 'utf8').replace(/^---[\s\S]*?\n---\n/, '').slice(0, 24000) : ''; } catch { return ''; }
 }
 
-/**
- * The writer for this brand: the served model when it answers, else Claude with voice.md.
- * `ask` replaces the Claude call (tests). `force`: 'model' | 'claude' to pick one.
- */
 export async function writer(project, { force = null, ask = claudeText, log = () => {} } = {}) {
   const cfg = settings(project);
   const up = force === 'claude' ? false : await health(cfg);

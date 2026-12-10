@@ -1,9 +1,7 @@
-// The YouTube formula (lib/pace.mjs): node --test modules/long-form/tests/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { slideHold, jumpCuts, planFraming, spaceFullScreen, paceReport } from '../lib/pace.mjs';
 
-// two minutes of talk, a word every 0.35 s, a sentence end every 12 words, a jump cut every 20 words
 const words = Array.from({ length: 340 }, (_, i) => {
   const start = +(i * 0.35).toFixed(3);
   const src = +(start + Math.floor(i / 20) * 0.8).toFixed(3);
@@ -17,7 +15,7 @@ test('slide holds follow the kind', () => {
   assert.equal(slideHold({ kind: 'list', need: 2 }), 3.5);
   assert.equal(slideHold({ kind: 'card', need: 11 }), 3.5);
   assert.equal(slideHold({ kind: 'math', need: 11 }), 8);
-  assert.equal(slideHold({ kind: 'line', need: 9, words: 6 }), 2.5);   // a short line reads in 2.5 s
+  assert.equal(slideHold({ kind: 'line', need: 9, words: 6 }), 2.5);
 });
 
 test('jump cuts are found where the source skips', () => {

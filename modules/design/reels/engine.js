@@ -1,18 +1,3 @@
-// engine.js: plays a designed text reel inside its 1080x1920 canvas. Everything on screen is a pure function
-// of time: render(t) draws the exact frame for t ms. A person watching the batch page in a browser sees it loop;
-// the renderer (scripts/ig-render.mjs) seeks it frame by frame through window.REELS[id].seek(t), so what is
-// approved on the page is exactly what ships.
-//
-// The method it encodes (modules/design/rules/reels.md):
-//   - the hook is already typing at frame 0, so the first frame reads as a video (two words are already in);
-//   - words land one at a time (karaoke), each lands in the accent (--hi) and settles to the text colour;
-//   - a line holds 350 ms + 60 ms a word (at least 600 ms) after its last word; a graphic holds its own `t`
-//     (default 1600 ms); a block marked `now` lands with the scene's first words;
-//   - scenes that share a background share one layer that plays once (a video is slowed to fit, never looped,
-//     and a zoom never restarts at a scene change); no blend modes on anything that fades.
-// Motion: a word comes in over 260 ms, ease out (.32,.72,0,1), with a 560 ms accent flash; a graphic over 360 ms;
-// a scene leaves over 260 ms, ease in. CSS keyframe animations inside a block are paused and seeked by the engine,
-// so they render exactly too (never use `infinite` or a bouncy curve: the lint refuses both).
 (() => {
   const bez = (x1, y1, x2, y2) => (x) => {
     if (x <= 0) return 0; if (x >= 1) return 1;
@@ -22,14 +7,11 @@
   };
   const OUT = bez(.32, .72, 0, 1), IN = bez(.55, 0, 1, .45), EASE = bez(.25, .1, .25, 1);
   const clamp = (v) => Math.max(0, Math.min(1, v));
-  // any CSS colour (hex, rgb, oklab, color-mix results) to [r, g, b], through a 1 pixel canvas
   const px = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
   const rgb = (c) => { px.clearRect(0, 0, 1, 1); px.fillStyle = '#000'; px.fillStyle = (c || '').trim() || '#fff'; px.fillRect(0, 0, 1, 1); return [...px.getImageData(0, 0, 1, 1).data.slice(0, 3)]; };
   const colourOf = (el, prop) => { const probe = document.createElement('i'); probe.style.color = `var(${prop})`; probe.style.display = 'none'; el.appendChild(probe); const c = getComputedStyle(probe).color; probe.remove(); return c; };
   const fmt = (v, dec) => v.toFixed(dec).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
-  // words become spans with no whitespace between them (the gap is margin), because Chromium collapses the
-  // space before the last inline-block word of a line otherwise
   function wordify(root) {
     const out = [];
     const walk = (node) => {
@@ -69,11 +51,8 @@
         return { el: b, spec, graphic, now: !!spec.now, words, counters: [...b.querySelectorAll('[data-count]')] };
       });
     });
-    // fit after the words are split: word spans wrap a little wider than plain text.
-    // Hidden scenes are still laid out, so they can be measured.
     if (window.SM_FIT) window.SM_FIT(canvas);
 
-    // the timeline
     let cur = 0;
     scenes.forEach((s, si) => {
       s.start = cur;
@@ -95,7 +74,6 @@
     const LENGTH = scenes[scenes.length - 1].exit;
     const CYCLE = cur + FADE;
 
-    // background layers: scenes in a row that share a picture share one layer, which plays once
     const runs = [];
     scenes.forEach((s, i) => {
       const last = runs[runs.length - 1];
@@ -183,8 +161,6 @@
       const v = r.video; if (v.readyState >= 2 && !v.seeking) return ok();
       v.addEventListener('seeked', () => ok(), { once: true }); v.addEventListener('loadeddata', () => ok(), { once: true }); setTimeout(ok, 3000);
     })));
-    // Served over http by a plain static server, a video has no byte ranges and cannot seek, so every frame froze on
-    // the first moment. Loading it whole into a blob makes it seekable on any server. (file:// pages seek fine.)
     const toBlob = (v) => (location.protocol.startsWith('http') ? fetch(v.currentSrc || v.src).then((res) => res.blob()).then((bl) => new Promise((ok) => {
       v.addEventListener('loadeddata', ok, { once: true }); v.src = URL.createObjectURL(bl); v.load();
     })) : new Promise((ok) => { if (v.readyState >= 2) return ok(); v.addEventListener('loadeddata', ok, { once: true }); v.addEventListener('error', ok, { once: true }); setTimeout(ok, 8000); }));
@@ -202,7 +178,6 @@
   }
 
   window.SM_REEL = { mount };
-  // a person looking at the batch page sees every reel play; the renderer (a driven browser) seeks instead
   window.addEventListener('load', () => {
     if (navigator.webdriver || !window.__SM_REELS) return;
     const players = window.__SM_REELS;

@@ -1,6 +1,3 @@
-// End to end, offline: tiny clips generated with ffmpeg into a temp brand folder, transcripts beside them (the
-// sidecar engine), then scan -> transcribe -> tag (a stand in for Claude) -> build the catalog -> search, in process
-// and through the command line. Nothing is written outside the temp folder; nothing is sent anywhere.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -36,7 +33,6 @@ paths:
   footage_catalog: catalogs/footage.md
 `;
 
-// what each clip "says": [seconds, words]
 const SCRIPTS = {
   'Course/1 - Bundles.mp4': [70, ['Price the bundle and never the flat.', 'A flat of annuals costs eleven dollars and sells for twelve.', 'Pair it with soil and fertilizer.', 'The bundle holds the margin.', 'Matching the big box price loses money.', 'So raise the bundle price in spring.', 'Customers see the value.']],
   'Course/2 - Spring cash.mp4': [70, ['Spring cash comes in early.', 'Spend it late, after Mother\'s Day.', 'Keep three months of payroll aside.', 'Seasonal cash flow decides the winter.', 'Order perennials on terms.', 'Pay the nursery in June.', 'That is the whole trick.']],
@@ -59,7 +55,6 @@ test('fixture library: scan, transcribe, tag, build and search', { skip: hasFfmp
     assert.equal(r.status, 0, String(r.stderr));
     fs.writeFileSync(file.replace(/\.[^.]+$/, '.srt'), srt(secs, lines));
   }
-  // a byte identical copy in another folder: the catalog keeps one
   fs.mkdirSync(path.join(PROJECT, 'footage', 'Backup'), { recursive: true });
   fs.copyFileSync(path.join(PROJECT, 'footage', 'Course/1 - Bundles.mp4'), path.join(PROJECT, 'footage', 'Backup', 'bundles copy.mp4'));
 
@@ -70,7 +65,6 @@ test('fixture library: scan, transcribe, tag, build and search', { skip: hasFfmp
   const project = await loadProject('demo');
   const ctx = F.context(project);
 
-  // scan
   const inv = F.scan(ctx);
   assert.equal(inv.totals.files, 4);
   assert.equal(inv.totals.dupes, 1, 'the backup copy is a duplicate');
@@ -80,15 +74,12 @@ test('fixture library: scan, transcribe, tag, build and search', { skip: hasFfmp
   assert.equal(items.find((f) => f.id === 'course-001').where, 'footage/Course/1 - Bundles.mp4');
   fs.mkdirSync(ctx.dir, { recursive: true });
   fs.writeFileSync(ctx.inventory, JSON.stringify(inv));
-  // ids are frozen: a rescan keeps them
   assert.deepEqual(F.itemsOf(F.scan(ctx)).map((f) => f.id).sort(), ['course-001', 'course-002', 'events-001']);
 
-  // transcribe from the sidecar transcripts
   for (const f of items) await F.transcribeItem(ctx, f, { engine: 'sidecar' });
   const ready = F.readyItems(ctx, inv);
   assert.equal(ready.length, 3);
 
-  // tag: a stand in for Claude that answers from the stamped lines (and gets one stamp wrong the first time)
   let first = true;
   for (const r of ready) {
     const lines = fs.readFileSync(r.tagtxt, 'utf8');
@@ -110,7 +101,6 @@ test('fixture library: scan, transcribe, tag, build and search', { skip: hasFfmp
   }
   assert.equal(F.readyItems(ctx, inv).length, 0, 'everything tagged');
 
-  // build the catalog note and the manifest
   const man = F.buildManifest(ctx, inv);
   assert.equal(man.totals.tagged, 3);
   fs.writeFileSync(ctx.manifest, JSON.stringify(man));
@@ -122,13 +112,11 @@ test('fixture library: scan, transcribe, tag, build and search', { skip: hasFfmp
   assert.match(note, /Backup\/bundles copy\.mp4` is a copy of `course-001`/);
   assert.ok(ctx.note.startsWith(PROJECT), 'the catalog lives in the brand folder');
 
-  // search, in process
   const hits = S.find(S.documents(S.sources(project)), 'spring cash payroll', { k: 3 });
   assert.equal(hits[0].id, 'course-002');
   assert.equal(hits[0].type, 'moment');
   assert.equal(hits[0].where, 'footage/Course/2 - Spring cash.mp4');
 
-  // and through the command line, with no keys at all
   const env = { PATH: process.env.PATH, HOME: TMP, ...ENV };
   const cli = spawnSync(process.execPath, [path.join(MOD, 'search.mjs'), 'bundle margin', '--client', 'demo', '--json'], { env, encoding: 'utf8' });
   assert.equal(cli.status, 0, cli.stderr);

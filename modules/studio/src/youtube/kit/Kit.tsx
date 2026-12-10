@@ -1,15 +1,9 @@
-// Kit: round 2 of the YouTube graphics for the speaker's desk videos (2026-11-07). the first kit was "rolling text on a
-// black pill"; make it look like his website, with charts, real screenshots that swoosh in, imagery, a lower third, an
-// intro and punch in crops. Every piece takes a `look` (looks.js: paper, night, glass), so one cue renders in any look.
-// One art style for drawn imagery: line icons that draw themselves (no generated 3D objects). Times are seconds from
-// the piece's start. placement: full paints its own stage; beside and lower stay see through over his footage.
 import React, { useEffect } from 'react';
 import { AbsoluteFill, Easing, Img, OffthreadVideo, Sequence, continueRender, delayRender, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
 import { Audio } from '@remotion/media';
 import { CameraMotionBlur } from '@remotion/motion-blur';
 import { useBrand } from '../../brand';
 import { LOOKS, KIT_FONTS, type Look, type LookName } from './looks.js';
-// a look can bring its own fonts; the default ones use the brand's (KIT_FONTS)
 const FF = (L: Look) => ((L as any).fonts || KIT_FONTS) as typeof KIT_FONTS;
 import { NOISE } from '../../theme.js';
 import { ICONS, type IconName } from './icons';
@@ -21,19 +15,18 @@ export type KitProps = {
   placement: 'full' | 'beside' | 'lower';
   duration: number;
   fps?: number;
-  preview?: string;          // a still (or video) of the speaker drawn under a beside or lower piece, for previews only
+  preview?: string;
   sfx?: boolean;
   data: any;
 };
 
 const W = 1920, H = 1080;
 const BESIDE = { x: 1080, w: 760 };
-const ease = Easing.bezier(0.16, 1, 0.3, 1);               // the site's ease out
+const ease = Easing.bezier(0.16, 1, 0.3, 1);
 const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
 const k = (t: number, a: number, d = 0.5) => interpolate(t, [a, a + d], [0, 1], { ...clamp, easing: ease });
 const src = (p?: string) => (!p ? '' : /^(https?:|data:)/.test(p) ? p : staticFile(p));
 
-// a figure that counts up while keeping its own shape: "$2,000,000", "72%", "$128.7B", "3 in 4"
 function countUp(display: string, p: number) {
   const m = String(display).match(/^(.*?)(\d[\d,]*(?:\.\d+)?)(.*)$/);
   if (!m) return display;
@@ -50,9 +43,6 @@ function useSpring(at: number, cfg = { damping: 16, stiffness: 140, mass: 0.7 })
 }
 const outK = (t: number, dur: number, d = 0.35) => interpolate(t, [dur - d, dur], [1, 0], { ...clamp, easing: Easing.in(Easing.cubic) });
 
-// ---------- shared parts ----------
-
-// the site's backdrop: base color, two slow drifting amber glows, grain. Glass uses a blurred still (kit/backdrop.jpg, a drop in; see docs/studio.md).
 const Stage: React.FC<{ L: Look; children?: React.ReactNode }> = ({ L, children }) => {
   const { t } = useT();
   const dx = Math.sin(t / 4.2) * 60, dy = Math.cos(t / 5.1) * 40;
@@ -72,7 +62,6 @@ const Stage: React.FC<{ L: Look; children?: React.ReactNode }> = ({ L, children 
   );
 };
 
-// a rounded card with the thin gold edge (site: rounded-[2.5rem], gold at 30%, soft warm shadow); glass frosts what is behind
 const Card: React.FC<{ L: Look; style?: React.CSSProperties; children: React.ReactNode; pad?: number | string }> = ({ L, style, children, pad = '44px 48px' }) => (
   <div style={{ background: L.cardBg, color: L.cardInk, borderRadius: (L as any).radius ?? 40, border: `${(L as any).edgeW ?? 1.5}px solid ${L.edge}`, boxShadow: L.shadow, padding: pad,
     backdropFilter: L.backdrop ? 'blur(22px) saturate(1.2)' : undefined, ...style }}>{children}</div>
@@ -86,18 +75,15 @@ const GoldText: React.FC<{ L: Look; children: React.ReactNode; style?: React.CSS
   <span style={{ backgroundImage: L.goldText, WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent', ...style }}>{children}</span>
 );
 
-// the gold line that draws itself
 const Rule: React.FC<{ L: Look; p: number; w?: number; style?: React.CSSProperties }> = ({ L, p, w = 160, style }) => (
   <div style={{ width: w * p, height: 5, borderRadius: 3, background: L.gold, ...style }} />
 );
 
-// a line icon that draws itself in gold, inside a soft rounded tile
 export type CustomIcon = { transform: string; paths: string[]; viewBox?: string };
 const Icon: React.FC<{ L: Look; name: IconName; p: number; size?: number; lit?: boolean; custom?: CustomIcon }> = ({ L, name, p, size = 96, lit = true, custom }) => (
   <div style={{ width: size, height: size, borderRadius: size * 0.3, background: lit ? L.goldSoft : 'transparent', border: `1.5px solid ${lit ? L.edge : L.line}`,
     display: 'grid', placeItems: 'center', flex: 'none' }}>
     {custom ? (
-      // a PC made icon (yt-icons.mjs): potrace outlines; the outline draws, then the shape fills in
       <svg width={size * 0.64} height={size * 0.64} viewBox={custom.viewBox || '0 0 512 512'}>
         <g transform={custom.transform}>
           {custom.paths.map((d, i) => <path key={i} d={d} fill={lit ? L.gold : L.muted} fillOpacity={interpolate(p, [0.45, 1], [0, 1], clamp)} stroke={lit ? L.gold : L.muted} strokeWidth={28} pathLength={1} strokeDasharray={1} strokeDashoffset={1 - Math.min(1, p * 1.6)} />)}
@@ -117,7 +103,6 @@ const Swish: React.FC<{ at: number; out?: boolean; on?: boolean }> = ({ at, out,
   return <Sequence from={Math.max(0, Math.round(at * fps))} durationInFrames={Math.round(0.45 * fps)} layout="none"><Audio src={staticFile(out ? 'sfx/swish-out.wav' : 'sfx/swish-in.wav')} volume={out ? 0.5 : 0.6} /></Sequence>;
 };
 
-// a beside piece: the card springs in from the right with a small tilt and settles, then floats
 const Beside: React.FC<{ L: Look; dur: number; children: React.ReactNode; top?: number; w?: number; sfx?: boolean }> = ({ L, dur, children, top, w = BESIDE.w, sfx }) => {
   const { t } = useT();
   const s = useSpring(0);
@@ -134,30 +119,22 @@ const Beside: React.FC<{ L: Look; dur: number; children: React.ReactNode; top?: 
   );
 };
 
-// ---------- 1. the screenshot swoosh: a real page flies in inside a browser window, pushes in, a highlighter marks the line ----------
 const Swoosh: React.FC<{ L: Look; dur: number; d: any; full: boolean; sfx?: boolean }> = ({ L, dur, d, full, sfx }) => {
-  // 2026-11-07: the zoom is a camera push into the whole browser window, framed so the page always fills the frame
-  // (the browser bar and the window's edges slide off; no white gaps inside a box), and the highlighter sits exactly on the
-  // words being read, the size of the text, like a real marker. Pages with nothing to read (a node graph) get no marker.
   const { t } = useT();
   const s = useSpring(0.05, { damping: 18, stiffness: 120, mass: 0.8 });
   const o = outK(t, dur, 0.4);
   const exit = interpolate(t, [dur - 0.4, dur], [0, 1], { ...clamp, easing: Easing.in(Easing.cubic) });
-  const [cx, cy, cw, ch] = d.crop as number[];              // the part of the screenshot shown, in its own pixels
+  const [cx, cy, cw, ch] = d.crop as number[];
   const winW = full ? 1460 : 820;
   const scale0 = winW / cw, viewH = Math.min(full ? 760 : 470, ch * scale0);
   const bar = 54;
   const wx = full ? (W - winW) / 2 : BESIDE.x + BESIDE.w - winW;
   const wy = (H - viewH - bar) / 2 - (full ? 10 : 0);
-  // highlight: one box per line of words being read ([x, y, w, h] in screenshot px); hl is their union, for the push
   const lines: number[][] = Array.isArray(d.highlight) ? (Array.isArray(d.highlight[0]) ? d.highlight : [d.highlight]) : [];
   const hl: number[] | null = lines.length ? (() => { const x0 = Math.min(...lines.map((b) => b[0])), y0 = Math.min(...lines.map((b) => b[1])); return [x0, y0, Math.max(...lines.map((b) => b[0] + b[2])) - x0, Math.max(...lines.map((b) => b[1] + b[3])) - y0]; })() : null;
-  // the push: starts once the window has landed, ends before the exit (short swooshes still get a rising range)
   const pushEnd = Math.min(dur - 0.6, 3.4), pushStart = Math.min(0.85, pushEnd - 0.05);
   const push = full && pushEnd > 0.05 ? interpolate(t, [Math.max(0, pushStart), pushEnd], [0, 1], { ...clamp, easing: Easing.inOut(Easing.cubic) }) : 0;
-  // where to push: the highlighted words, or the middle of the page when there are none
   const fx = wx + (hl ? (hl[0] + hl[2] / 2 - cx) * scale0 : winW / 2), fy = wy + bar + (hl ? (hl[1] + hl[3] / 2 - cy) * scale0 : viewH / 2);
-  // how far: small words get a closer push (about 340 px wide on screen), and the page must cover the frame at the end
   const want = hl ? 340 / Math.max(40, hl[2] * scale0) : 1.6;
   const Z1 = Math.max(Math.min(Math.max(want, 1.6), 2.6), W / winW + 0.03, H / viewH + 0.03);
   const clampT = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -180,8 +157,6 @@ const Swoosh: React.FC<{ L: Look; dur: number; d: any; full: boolean; sfx?: bool
             <div style={{ position: 'relative', height: viewH, overflow: 'hidden' }}>
               <Img src={src(d.src)} style={{ position: 'absolute', left: -cx * scale0, top: -cy * scale0, width: d.imgW * scale0, height: 'auto' }} />
               {lines.map((b, i) => {
-                // a marker stroke per line: the size of the words plus a hair of bleed, laid down left to right, line after
-                // line, multiplied like ink
                 const mk = k(t, markAt + i * 0.3, 0.4);
                 return <div key={i} style={{ position: 'absolute', left: (b[0] - cx) * scale0 - 4, top: (b[1] - cy) * scale0 - 1, height: b[3] * scale0 + 3, width: (b[2] * scale0 + 8) * mk,
                   background: 'rgba(255,214,0,0.55)', mixBlendMode: 'multiply', borderRadius: 3 }} />;
@@ -204,8 +179,6 @@ const Swoosh: React.FC<{ L: Look; dur: number; d: any; full: boolean; sfx?: bool
   );
 };
 
-// ---------- 1b. the page read (2026-11-07): the page swooshes in, scrolls down to what he is reading, zooms in, the
-// rest of the page dims, and a highlighter swipes over only the key phrases as he says them . page-shot.mjs --quote gives the full page and every quote word's box.
 const PageRead: React.FC<{ L: Look; dur: number; d: any; sfx?: boolean }> = ({ L, dur, d, sfx }) => {
   const { t } = useT();
   const s = useSpring(0.05, { damping: 18, stiffness: 120, mass: 0.8 });
@@ -214,13 +187,11 @@ const PageRead: React.FC<{ L: Look; dur: number; d: any; sfx?: boolean }> = ({ L
   const keys: { from: number; to: number; at: number }[] = d.keys || [];
   const winW = 1500, viewH = 800, bar = 54;
   const base = winW / d.imgW;
-  // the quote's box on the page
   const xs = words.map((w) => w.box[0]), ys = words.map((w) => w.box[1]);
   const qx0 = Math.min(...xs), qy0 = Math.min(...ys), qx1 = Math.max(...words.map((w) => w.box[0] + w.box[2])), qy1 = Math.max(...words.map((w) => w.box[1] + w.box[3]));
   const qcx = (qx0 + qx1) / 2, qcy = (qy0 + qy1) / 2;
   const scrollP = interpolate(t, [0.7, d.scrollEnd ?? 2.3], [0, 1], { ...clamp, easing: Easing.inOut(Easing.cubic) });
   const zoomP = interpolate(t, [d.scrollEnd ?? 2.3, (d.scrollEnd ?? 2.3) + 0.9], [0, 1], { ...clamp, easing: Easing.inOut(Easing.cubic) });
-  // in close, the view follows the reading: it starts on the quote, then glides to each key phrase just before he says it
   const zEnd = d.zoom ?? 2.2;
   const z = 1 + (zEnd - 1) * zoomP;
   const focus = (kk: { from: number; to: number }) => { const b = words[kk.from].box; return [b[0] + Math.min(380, (words[kk.to].box[1] === b[1] ? words[kk.to].box[0] + words[kk.to].box[2] - b[0] : 300)) / 2, b[1] + b[3] / 2]; };
@@ -229,16 +200,13 @@ const PageRead: React.FC<{ L: Look; dur: number; d: any; sfx?: boolean }> = ({ L
   const cxRaw = d.imgW / 2 + (fx - d.imgW / 2) * zoomP;
   const cy0 = viewH / (2 * base);
   const cyQ = cy0 + (qcy - cy0) * scrollP;
-  // never past the page's edges
   const hw = winW / (2 * base * z), hh = viewH / (2 * base * z);
-  // and in close, on the text column itself (not the page's empty margins)
   const colL = qx0 - 40 + hw, colR = qx1 + 40 - hw;
   const cxCol = colL <= colR ? Math.min(Math.max(cxRaw, colL), colR) : (qx0 + qx1) / 2;
   const cx = Math.min(Math.max(cxRaw + (cxCol - cxRaw) * zoomP, hw), d.imgW - hw);
   const cy = Math.min(Math.max(cyQ + (fy - qcy) * zoomP, hh), d.imgH - hh);
   const scrollBlur = Math.abs(interpolate(t, [0.7, 1.5, (d.scrollEnd ?? 2.3) - 0.3, d.scrollEnd ?? 2.3], [0, 1, 1, 0], clamp));
   const dim = zoomP;
-  // a key phrase becomes one marker stroke per line it sits on
   const strokes = keys.flatMap((kk) => {
     const lines: number[][][] = [];
     for (const w of words.slice(kk.from, kk.to + 1)) {
@@ -260,7 +228,6 @@ const PageRead: React.FC<{ L: Look; dur: number; d: any; sfx?: boolean }> = ({ L
           <div style={{ position: 'relative', height: viewH, overflow: 'hidden', background: d.pageBg || '#fff', filter: scrollBlur > 0.01 ? `blur(${scrollBlur * 1.6}px)` : undefined }}>
             <div style={{ position: 'absolute', left: 0, top: 0, transformOrigin: '0 0', transform: `translate(${winW / 2}px, ${viewH / 2}px) scale(${base * z}) translate(${-cx}px, ${-cy}px)` }}>
               <Img src={src(d.src)} style={{ position: 'absolute', left: 0, top: 0, width: d.imgW, height: d.imgH }} />
-              {/* everything but the quote dims once we are in close */}
               <div style={{ position: 'absolute', left: qx0 - 14, top: qy0 - 10, width: qx1 - qx0 + 28, height: qy1 - qy0 + 20, borderRadius: 8, boxShadow: `0 0 0 6000px rgba(10,8,6,${0.55 * dim})` }} />
               {strokes.map((st, i) => {
                 const p = k(t, st.at, 0.42);
@@ -281,7 +248,6 @@ const PageRead: React.FC<{ L: Look; dur: number; d: any; sfx?: boolean }> = ({ L
   );
 };
 
-// ---------- 2. waterfall: the price, each layer taking a bite, the gap left ----------
 const Waterfall: React.FC<{ L: Look; dur: number; d: any }> = ({ L, dur, d }) => {
   const { t } = useT();
   const steps: { label: string; value: number; show: string }[] = d.steps;
@@ -291,8 +257,6 @@ const Waterfall: React.FC<{ L: Look; dur: number; d: any }> = ({ L, dur, d }) =>
   const y = (v: number) => base - (v / total) * hgt;
   const each = Math.min(0.42, (dur - 2.2) / (steps.length + 1));
   let left = total;
-  // upto (2026-11-07): the same chart comes back each time a layer is named; the earlier layers are already drawn
-  // and only the new one drops in. Without upto the whole chart builds column by column.
   const upto: number | null = d.upto ?? null;
   const at = (i: number) => upto == null ? 0.5 + i * each : i < upto ? -10 : i === upto ? 0.7 : i === steps.length + 1 && upto === steps.length ? 1.5 : 1e9;
   const gapNow = (() => { let g = total; steps.forEach((s, i) => { g -= s.value * k(t, at(i + 1), 0.4); }); return Math.max(0, g); })();
@@ -310,7 +274,6 @@ const Waterfall: React.FC<{ L: Look; dur: number; d: any }> = ({ L, dur, d }) =>
       </div>
       <svg width={W} height={H} style={{ position: 'absolute', inset: 0 }}>
         <line x1={x0 - 20} x2={x1} y1={base} y2={base} stroke={L.line} strokeWidth={2} />
-        {/* the price */}
         {(() => { const p = k(t, at(0), 0.5); return <rect x={x0 + (colW - barW) / 2} y={base - hgt * p} width={barW} height={hgt * p} rx={10} fill={L.ink} opacity={0.88} />; })()}
         {steps.map((s, i) => {
           const p = k(t, at(i + 1), 0.45);
@@ -319,7 +282,6 @@ const Waterfall: React.FC<{ L: Look; dur: number; d: any }> = ({ L, dur, d }) =>
           const x = x0 + colW * (i + 1) + (colW - barW) / 2;
           return (
             <g key={i}>
-              {/* a layer not named yet: a faint dashed slot, so the chart reads whole from the first look */}
               {upto != null && i + 1 > upto ? <rect x={x} y={yTop} width={barW} height={Math.max(4, yBot - yTop)} rx={8} fill="none" stroke={L.muted} strokeOpacity={0.35} strokeWidth={2} strokeDasharray="6 7" opacity={k(t, 0.3, 0.5)} /> : null}
               <g opacity={p > 0 ? 1 : 0}>
                 <line x1={x - (colW - barW) + 4} x2={x} y1={yTop} y2={yTop} stroke={L.muted} strokeWidth={1.5} strokeDasharray="5 6" opacity={0.6 * p} />
@@ -332,7 +294,7 @@ const Waterfall: React.FC<{ L: Look; dur: number; d: any }> = ({ L, dur, d }) =>
       </svg>
       {[{ label: d.startLabel || 'Price', show: fmt(total) }, ...steps.map((s) => ({ label: s.label, show: s.show || `−${fmt(s.value)}` })), { label: 'Out of pocket', show: fmt(0) }].map((c, i) => {
         const p = k(t, at(i), 0.4);
-        let v = total; for (let j = 0; j < i - 1 && j < steps.length; j++) v -= steps[j].value;   // the top of column i is what was left before its step
+        let v = total; for (let j = 0; j < i - 1 && j < steps.length; j++) v -= steps[j].value;
         const yTop = i === 0 ? top : i === n - 1 ? base - 6 : y(v);
         return (
           <React.Fragment key={i}>
@@ -345,7 +307,6 @@ const Waterfall: React.FC<{ L: Look; dur: number; d: any }> = ({ L, dur, d }) =>
   );
 };
 
-// ---------- 3. number: the figure counts up in gold ----------
 const NumberHero: React.FC<{ L: Look; dur: number; d: any; full: boolean; sfx?: boolean }> = ({ L, dur, d, full, sfx }) => {
   const { t } = useT();
   const p = k(t, 0.15, 1.1);
@@ -361,15 +322,12 @@ const NumberHero: React.FC<{ L: Look; dur: number; d: any; full: boolean; sfx?: 
   return <Beside L={L} dur={dur} sfx={sfx}>{body(d.value.length > 9 ? 112 : 132)}</Beside>;
 };
 
-// ---------- 4. icon list: rows with line icons that draw themselves; the current row is lit ----------
 const IconList: React.FC<{ L: Look; dur: number; d: any }> = ({ L, dur, d }) => {
   const { t } = useT();
   const items: { text: string; icon: IconName; at: number; note?: string; custom?: CustomIcon }[] = d.items;
   const head = k(t, 0, 0.6);
   const cur = items.reduce((c, it, i) => (t >= it.at ? i : c), -1);
-  // more than 6 rows will not fit the frame at full size, so the whole card tightens
   const dense = items.length > 6;
-  // a dense list also sits a little higher, clear of the captions along the bottom (2026-11-10)
   return (
     <AbsoluteFill style={{ padding: dense ? '0 190px 130px' : '0 190px', justifyContent: 'center' }}>
       <div style={{ opacity: head, transform: `translateY(${(1 - head) * 16}px)`, marginBottom: dense ? 50 : 80 }}>
@@ -394,7 +352,6 @@ const IconList: React.FC<{ L: Look; dur: number; d: any }> = ({ L, dur, d }) => 
   );
 };
 
-// ---------- 5. photo card: one warm photo style (the site's .photo-warm: amber wash, vignette, grain) ----------
 const Photo: React.FC<{ L: Look; dur: number; d: any; full: boolean; sfx?: boolean }> = ({ L, dur, d, full, sfx }) => {
   const { t } = useT();
   const zoom = 1.04 + 0.06 * (t / dur);
@@ -414,12 +371,10 @@ const Photo: React.FC<{ L: Look; dur: number; d: any; full: boolean; sfx?: boole
   return <Beside L={L} dur={dur} sfx={sfx}><div style={{ margin: -20 }}>{pic(720, 470)}<div style={{ padding: '0 10px' }}>{cap}</div></div></Beside>;
 };
 
-// ---------- 6. chapter card ----------
 const Chapter: React.FC<{ L: Look; dur: number; d: any }> = ({ L, dur, d }) => {
   const { t } = useT();
   const tiles: string[] = d.tiles || [];
   if (d.overview) {
-    // the roadmap: every part of the video, numbered, in order (more than 8 parts: two columns, read down then across)
     const many = tiles.length > 8;
     return (
       <AbsoluteFill style={{ justifyContent: 'center', padding: many ? '0 120px' : '0 220px' }}>
@@ -464,7 +419,6 @@ const Chapter: React.FC<{ L: Look; dur: number; d: any }> = ({ L, dur, d }) => {
   );
 };
 
-// ---------- 7. lower third ----------
 const LowerThird: React.FC<{ L: Look; dur: number; d: any; sfx?: boolean }> = ({ L, dur, d, sfx }) => {
   const { t } = useT();
   const s = useSpring(0.05, { damping: 20, stiffness: 120, mass: 0.8 });
@@ -485,7 +439,6 @@ const LowerThird: React.FC<{ L: Look; dur: number; d: any; sfx?: boolean }> = ({
   );
 };
 
-// ---------- 8. intro: the title lights up word by word (the site's statement motif), the gold line, his name ----------
 const Intro: React.FC<{ L: Look; dur: number; d: any }> = ({ L, dur, d }) => {
   const { t } = useT();
   const words = String(d.title).split(' ');
@@ -505,7 +458,6 @@ const Intro: React.FC<{ L: Look; dur: number; d: any }> = ({ L, dur, d }) => {
   );
 };
 
-// ---------- charts ----------
 const ChartHead: React.FC<{ L: Look; d: any; x?: number; y?: number }> = ({ L, d, x = 220, y = 120 }) => {
   const { t } = useT(); const h = k(t, 0, 0.6);
   return (
@@ -517,7 +469,6 @@ const ChartHead: React.FC<{ L: Look; d: any; x?: number; y?: number }> = ({ L, d
 };
 const Source: React.FC<{ L: Look; text?: string }> = ({ L, text }) => text ? <div style={{ position: 'absolute', left: 220, bottom: 64, fontFamily: FF(L).mono, fontSize: 24, letterSpacing: '0.1em', textTransform: 'uppercase', color: L.muted, opacity: 0.8 }}>{text}</div> : null;
 
-// bars that grow, values count up; one bar can be the hero (gold), the rest ink
 const Bars: React.FC<{ L: Look; dur: number; d: any }> = ({ L, d }) => {
   const { t } = useT();
   const bars: { label: string; value: number; show: string; hero?: boolean }[] = d.bars;
@@ -543,7 +494,6 @@ const Bars: React.FC<{ L: Look; dur: number; d: any }> = ({ L, d }) => {
   );
 };
 
-// a line that draws itself, the area under it fills, the last point gets its label
 const LineChart: React.FC<{ L: Look; dur: number; d: any }> = ({ L, dur, d }) => {
   const { t } = useT();
   const pts: { label: string; value: number; show?: string }[] = d.points;
@@ -580,7 +530,6 @@ const LineChart: React.FC<{ L: Look; dur: number; d: any }> = ({ L, dur, d }) =>
   );
 };
 
-// one or two donuts that fill, the share counting up in the middle
 const Donuts: React.FC<{ L: Look; dur: number; d: any }> = ({ L, d }) => {
   const { t } = useT();
   const items: { value: number; label: string; show?: string }[] = d.items;
@@ -610,7 +559,6 @@ const Donuts: React.FC<{ L: Look; dur: number; d: any }> = ({ L, d }) => {
   );
 };
 
-// "3 in 4": a row of people, the counted ones fill in gold one by one
 const IconArray: React.FC<{ L: Look; dur: number; d: any }> = ({ L, d }) => {
   const { t } = useT();
   const total: number = d.total, filled: number = d.filled;
@@ -636,7 +584,6 @@ const IconArray: React.FC<{ L: Look; dur: number; d: any }> = ({ L, d }) => {
   );
 };
 
-// a progress bar (or half gauge) that fills to a share; beside or full
 const Progress: React.FC<{ L: Look; dur: number; d: any; full: boolean; sfx?: boolean }> = ({ L, dur, d, full, sfx }) => {
   const { t } = useT();
   const p = k(t, 0.4, 1.4), v = d.value * p;
@@ -657,7 +604,6 @@ const Progress: React.FC<{ L: Look; dur: number; d: any; full: boolean; sfx?: bo
   return full ? <AbsoluteFill style={{ alignItems: 'center', justifyContent: 'center' }}>{body}</AbsoluteFill> : <Beside L={L} dur={dur} sfx={sfx}>{body}</Beside>;
 };
 
-// a total split into its parts: one bar that divides, each part labeled
 const Split: React.FC<{ L: Look; dur: number; d: any }> = ({ L, d }) => {
   const { t } = useT();
   const parts: { label: string; value: number; show: string; hero?: boolean }[] = d.parts;
@@ -665,7 +611,7 @@ const Split: React.FC<{ L: Look; dur: number; d: any }> = ({ L, d }) => {
   const x0 = 220, x1 = 1700, y = 520, h = 150, gap = 18;
   const grow = k(t, 0.4, 0.8), apart = k(t, 1.4, 0.6);
   const room = (x1 - x0) - gap * (parts.length - 1) * apart;
-  let acc = 0, labX = -1e9;   // labels never overlap: each starts at its part, or right after the previous label
+  let acc = 0, labX = -1e9;
   return (
     <AbsoluteFill>
       <ChartHead L={L} d={d} />
@@ -689,15 +635,11 @@ const Split: React.FC<{ L: Look; dur: number; d: any }> = ({ L, d }) => {
   );
 };
 
-// ---------- the round 1 tools, restyled (2026-11-07): statement, deal terms, math, compare, a list beside him ----------
-
-// "*word*" marks the gold words
 const marked = (text: string) => String(text).split(/(\*[^*]+\*)/g).filter(Boolean).flatMap((s, si) => {
   const gold = /^\*[^*]+\*$/.test(s);
   return (gold ? s.slice(1, -1) : s).split(/(\s+)/).filter((w) => w.trim()).map((w, wi) => ({ w, gold, key: `${si}-${wi}` }));
 });
 
-// a statement: the words light up one by one (the site's statement motif), gold on the marked words, the gold line under it
 const KeyLine: React.FC<{ L: Look; dur: number; d: any }> = ({ L, d }) => {
   const { t } = useT();
   const ws = marked(d.text);
@@ -716,7 +658,6 @@ const KeyLine: React.FC<{ L: Look; dur: number; d: any }> = ({ L, d }) => {
   );
 };
 
-// deal terms: a term sheet card, each value lands in gold on its word
 const Deal: React.FC<{ L: Look; dur: number; d: any; full: boolean }> = ({ L, dur, d, full }) => {
   const { t } = useT();
   const rows: { k: string; v: string; at: number }[] = d.rows || [];
@@ -740,7 +681,6 @@ const Deal: React.FC<{ L: Look; dur: number; d: any; full: boolean }> = ({ L, du
   return <Beside L={L} dur={dur}>{body(false)}</Beside>;
 };
 
-// math: each line of the sum drops in, the answer in gold under a rule that draws
 const MathBuild: React.FC<{ L: Look; dur: number; d: any }> = ({ L, d }) => {
   const { t } = useT();
   const items: { text: string; at: number }[] = d.items || [];
@@ -762,8 +702,6 @@ const MathBuild: React.FC<{ L: Look; dur: number; d: any }> = ({ L, d }) => {
   );
 };
 
-// compare: the old way (muted, a strike draws through it) against the new way (gold edge, lifts in);
-// leftLabel / rightLabel / strike: false make it a plain side by side (2026-11-10)
 const Compare: React.FC<{ L: Look; dur: number; d: any }> = ({ L, d }) => {
   const { t } = useT();
   const ra = d.rightAt ?? 1.4;
@@ -783,7 +721,6 @@ const Compare: React.FC<{ L: Look; dur: number; d: any }> = ({ L, d }) => {
   return <AbsoluteFill style={{ justifyContent: 'center', padding: '0 160px' }}><div style={{ display: 'flex', gap: 50 }}>{box(d.left, false, a)}{box(d.right, true, b)}</div></AbsoluteFill>;
 };
 
-// a list beside him: icon rows in a card
 const IconListBeside: React.FC<{ L: Look; dur: number; d: any }> = ({ L, dur, d }) => {
   const { t } = useT();
   const items: { text: string; icon: IconName; at: number; custom?: CustomIcon }[] = d.items;
@@ -806,7 +743,6 @@ const IconListBeside: React.FC<{ L: Look; dur: number; d: any }> = ({ L, dur, d 
   );
 };
 
-// ---------- punch in crops on his footage: hard cuts to a tighter frame on emphasis, slow push on a story ----------
 const Punch: React.FC<{ dur: number; d: any }> = ({ d }) => {
   const { t } = useT();
   const cuts: { at: number; zoom: number; x?: number; y?: number; kind?: 'cut' | 'push' }[] = d.cuts;
@@ -830,8 +766,6 @@ const Punch: React.FC<{ dur: number; d: any }> = ({ d }) => {
   );
 };
 
-// ---------- build video pieces (terminal, pipeline, strip) ----------
-// terminal: commands type out ("$ " lines, about 38 characters a second), then each output line appears
 const Terminal: React.FC<{ L: Look; dur: number; d: any }> = ({ L, dur, d }) => {
   const { t } = useT();
   const lines: string[] = d.lines || [];
@@ -868,13 +802,11 @@ const Terminal: React.FC<{ L: Look; dur: number; d: any }> = ({ L, dur, d }) => 
   );
 };
 
-// pipeline: steps in a row joined by arrows; the step being said lights up (inverted, pressed in), earlier ones are done
 const Pipeline: React.FC<{ L: Look; dur: number; d: any }> = ({ L, dur, d }) => {
   const { t } = useT();
   const items: { text: string; at: number }[] = d.items || [];
   const n = items.length, gap = 34, w = Math.min(330, (1680 - gap * (n - 1)) / n);
   const cur = items.reduce((c, it, i) => (t >= it.at ? i : c), -1);
-  // one size for the row, small enough that the longest word fits inside its tile
   const longest = Math.max(1, ...items.flatMap((it) => it.text.split(' ').map((x) => x.length)));
   const fs = Math.min(n > 6 ? 38 : 46, Math.floor((w - 32) / (longest * 0.58)));
   return (
@@ -903,7 +835,6 @@ const Pipeline: React.FC<{ L: Look; dur: number; d: any }> = ({ L, dur, d }) => 
   );
 };
 
-// strip: how a picture becomes a puppet, panel by panel (real frame, sketch, cutout, layers), each landing on its word
 const Strip: React.FC<{ L: Look; dur: number; d: any }> = ({ L, dur, d }) => {
   const { t, f, fps } = useT();
   const items: { label: string; src: string; at: number }[] = d.items || [];
@@ -932,7 +863,6 @@ const Strip: React.FC<{ L: Look; dur: number; d: any }> = ({ L, dur, d }) => {
   );
 };
 
-// ---------- the composition ----------
 export const YTKit: React.FC<KitProps> = (props) => {
   const { look, kind, placement, duration, preview, sfx = true, data } = props;
   useBrand(props as any);

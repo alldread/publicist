@@ -1,25 +1,4 @@
 #!/usr/bin/env node
-/**
- * episode-articles.mjs: a written article for every podcast episode, in the main host's voice.
- *
- * Pipeline per episode: Claude draft -> the brand's writing model (optional, search.writing_model_cmd)
- * -> Claude polish -> fact lock -> attribution and borrowed first person checks -> privacy and
- * attribution review by Claude -> one small repair round -> checks again from scratch.
- * Nothing publishes on its own: drafts that pass go onto a review page, and `publish` copies only the
- * articles the owner approved there, unchanged, into search.episode_content_dir.
- *
- *   node episode-articles.mjs import <episodes.json> --client <slug>   load the episode list
- *   node episode-articles.mjs write <slug...> | --next n --client <slug> [--force] [--dry-run]
- *   node episode-articles.mjs stage --client <slug>                     review page of passed drafts
- *   node episode-articles.mjs publish --client <slug> [--review <dir>] [--dry-run]
- *   node episode-articles.mjs status --client <slug>
- *
- * Episodes live in the Supabase table search.episodes.table (schema.sql) when SUPABASE_URL and
- * SUPABASE_SERVICE_KEY are set, else in the local store (state/episodes.json). Transcripts are the
- * speaker labelled text files at <cache>/<slug>/podcast/transcripts/<transcript_id>.txt
- * ("Name (m:ss)" header lines, then the words). An episode with no transcript gets a short recap from
- * its show notes, marked as one. Reruns get no article.
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -108,8 +87,6 @@ async function pool(items, size, fn) {
   return out;
 }
 
-// ───────────────────────────── episodes ─────────────────────────────
-
 const localEpisodes = () => jsonStore('episodes', { slug: P.slug });
 async function episodes() {
   if (hasSupabase()) return sbSelect(`${TABLE}?select=*&order=published_at.desc`);
@@ -140,8 +117,6 @@ function loadTurns(e) {
   if (hasTranscript(e)) return { source: 'transcript', turns: tidyTurns(parseRiversideTxt(read(transcriptFile(e)))) };
   return { source: 'notes', turns: [] };
 }
-
-// ───────────────────────────── brief and prompts ─────────────────────────────
 
 function sitePosts() {
   const dir = brandPath(projectGet(P, 'search.content_dir'));
@@ -270,8 +245,6 @@ function magnetLine(text) {
   if (!m) return '';
   return String(projectGet(P, 'search.episodes.magnet_line', 'Free for you: [{label}]({url}).')).replaceAll('{label}', m.label).replaceAll('{url}', m.landing_url);
 }
-
-// ───────────────────────────── write ─────────────────────────────
 
 function saveState(id, record) {
   const state = json(STATE(), { articles: {} });

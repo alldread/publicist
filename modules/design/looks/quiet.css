@@ -1,6 +1,4 @@
-/* Look "quiet": editorial. Large display type at a normal weight, wide margins, the payoff in the
-   accent colour and nothing else coloured. Default ground: light. Default emphasis: color. Reads well
-   for reflective posts and quotes; pick poster or sheet when the post is a number or a list. */
+
 .look-quiet{--ax:96px;--top:120px}
 .look-quiet .hook{font-weight:500;letter-spacing:-.03em;line-height:1.04}
 .look-quiet.f-square .hook{--hook-size:84px}

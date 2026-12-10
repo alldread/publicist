@@ -1,13 +1,4 @@
-// yt-graphics-core.mjs: the pure parts of yt-graphics.mjs (cue parsing, timing, the pacing check), kept apart so
-// node --test yt-graphics.test.mjs can cover them without Remotion. The method: rules/youtube-visuals.md.
-//
-// A cue is its own line in the script's full read, right before the line it lands on:
-//   [EDITOR: G07 · number · on "eighteen grand" · $18,000 | first consult, wired the same day]
-//   [EDITOR: G08 · list beside · on "three ways" · Three ways to get paid | Cash ~"cash" | Equity ~"equity" | Both ~"both"]
-// Fields are split on " · ". Tool (plus an optional placement word), an optional on "anchor" (the spoken words the
-// graphic lands on), then the payload, split on " | ". A ~"word" on an item times that item to its word.
-
-export const WPS = 155 / 60;                 // the speaker's read pace, words per second (scripts are sized at 155 to 175 wpm)
+export const WPS = 155 / 60;
 export const TOOLS = ['map', 'list', 'number', 'deal', 'math', 'keyline', 'proof', 'story', 'compare', 'lowerthird', 'terminal', 'pipeline', 'strip', 'wall'];
 const PLACEMENTS = ['full', 'beside', 'lower'];
 const FULL_TOOLS = new Set(['map', 'math', 'keyline', 'proof', 'story', 'compare', 'terminal', 'pipeline', 'strip', 'wall']);
@@ -15,13 +6,12 @@ const FULL_TOOLS = new Set(['map', 'math', 'keyline', 'proof', 'story', 'compare
 const norm = (w) => String(w).toLowerCase().replace(/[^a-z0-9$%]/g, '');
 export const words = (s) => String(s).split(/\s+/).map(norm).filter(Boolean);
 
-/** The spoken words of the full read (hook through close), with each cue's position in them. */
 export function readScript(md) {
   const lines = String(md).split('\n');
   let on = false;
-  const spoken = [];       // normalized words
+  const spoken = [];
   const cues = [];
-  const sections = [];     // { title, at (word index) }
+  const sections = [];
   const scenes = [];
   for (const raw of lines) {
     const line = raw.trim();
@@ -38,7 +28,6 @@ export function readScript(md) {
   return { spoken, cues, sections, scenes };
 }
 
-// Room visits keep their script order, including returns to an earlier scene.
 export function planScenes(md) { return readScript(md).scenes; }
 
 function findPhrase(spoken, phrase, from, span = 140) {
@@ -50,7 +39,6 @@ function findPhrase(spoken, phrase, from, span = 140) {
   return -1;
 }
 
-/** Parse one cue's text into { id, tool, placement, anchor, title, parts[] } (throws on a bad cue). */
 export function parseCue(raw) {
   const f = String(raw).split(/\s+·\s+/).map((s) => s.trim());
   const id = (f.shift() || '').toUpperCase();
@@ -67,7 +55,6 @@ export function parseCue(raw) {
 
 const itemAnchor = (s) => { const m = s.match(/\s*~"([^"]+)"\s*$/); return m ? { text: s.slice(0, m.index).trim(), anchor: m[1] } : { text: s, anchor: null }; };
 
-/** Turn a script into timed graphic props. Returns { cues, total, sections, errors }. */
 export function planScript(md, opts = {}) {
   const wps = opts.wps || WPS;
   const { spoken, cues: rawCues, sections } = readScript(md);
@@ -80,7 +67,6 @@ export function planScript(md, opts = {}) {
     let w0 = rc.at;
     if (c.anchor) {
       let hit = findPhrase(spoken, c.anchor, rc.at);
-      // The thumbnail wall can be written just after the punchline it lands on.
       const before = rc.at - words(c.anchor).length;
       if (c.tool === 'wall' && before >= 0 && findPhrase(spoken.slice(0, rc.at), c.anchor, before, 1) === before) hit = before;
       if (hit < 0) errors.push(`${c.id}: anchor "${c.anchor}" not found in the next lines`); else w0 = hit;
@@ -111,7 +97,6 @@ export function planScript(md, opts = {}) {
       case 'proof': {
         const circ = c.parts.find((x) => /^circle=/.test(x));
         const nums = circ ? circ.slice(7).split(',').map(Number) : null;
-        // circle=none: nothing on the page to mark (a node graph); without a circle the screenshot's own word boxes are used
         Object.assign(p, { src: c.parts[0], label: c.parts.filter((x, i) => i > 0 && !/^circle=/.test(x))[0] || '', circle: circ === 'circle=none' ? 'none' : nums && nums.length === 4 ? nums : null, circleAt: 0.9, duration: 5.0 });
         break;
       }
@@ -138,7 +123,6 @@ export function planScript(md, opts = {}) {
         p.duration = +(Math.max(...p.items.map((x) => x.at), 0) + 2.2).toFixed(2);
         break;
       }
-      // build video cues (for videos about making something): a terminal that types, a lit pipeline, a picture strip
       case 'terminal': {
         p.lines = c.parts;
         const typing = c.parts.reduce((a, l) => a + (l.startsWith('$ ') ? (l.length - 2) / 38 + 0.35 : 0.3), 0.45);
@@ -166,7 +150,6 @@ export function planScript(md, opts = {}) {
         break;
       }
     }
-    // placement: explicit wins; numbers and short lists sit beside the speaker; the rest go full screen
     let placement = c.placement;
     if (!placement) {
       if (c.tool === 'lowerthird') placement = 'lower';
@@ -179,7 +162,6 @@ export function planScript(md, opts = {}) {
     p.t1 = +(p.t0 + p.duration).toFixed(2);
     out.push(p);
   }
-  // ids unique and in order
   const ids = out.map((c) => c.id);
   if (new Set(ids).size !== ids.length) errors.push('cue ids repeat');
   return { cues: out, words: spoken, total: +(spoken.length / wps).toFixed(1), spokenWords: spoken.length, sections: sections.map((s) => ({ title: s.title, t: +(s.at / wps).toFixed(1) })), errors };
@@ -187,7 +169,6 @@ export function planScript(md, opts = {}) {
 
 const NUMBER_RE = /(\$\s?\d|\d+(\.\d+)?\s?(%|x\b|k\b|m\b)|\b\d{2,}\b|\b(million|thousand|billion|percent)\b)/i;
 
-/** The pacing check against the method's targets (rules/youtube-visuals.md). Returns { stats, problems[] }. */
 export function checkPlan(plan, md) {
   const problems = [...plan.errors];
   const { cues, total, sections } = plan;
@@ -198,7 +179,6 @@ export function checkPlan(plan, md) {
   const bodyMin = Math.max(0.1, (total - 60) / 60);
   const bodyRate = cues.filter((c) => c.t0 >= 60).length / bodyMin;
   const maps = cues.filter((c) => c.kind === 'map');
-  // spoken sentences carrying a number, and how many have a number style graphic within 6 s
   const sentences = [];
   {
     const { spoken } = readScript(md);
@@ -222,18 +202,15 @@ export function checkPlan(plan, md) {
   const numberCues = cues.filter((c) => ['number', 'deal', 'math', 'proof'].includes(c.kind));
   const covered = sentences.filter((x) => numberCues.some((c) => Math.abs(c.t0 - x.t) <= 6 || (x.t >= c.t0 && x.t <= c.t1 + 1))).length;
   const numCover = sentences.length ? covered / sentences.length : 1;
-  // back to back full screen inserts
   let backToBack = 0;
   const fs = [...full].sort((a, b) => a.t0 - b.t0);
   for (let i = 1; i < fs.length; i++) if (fs[i].t0 - fs[i - 1].t1 < 4) { backToBack++; problems.push(`${fs[i - 1].id} and ${fs[i].id} are full screen with under 4 s of the speaker between`); }
-  // overlapping cues
   const all = [...cues].sort((a, b) => a.t0 - b.t0);
   for (let i = 1; i < all.length; i++) if (all[i].t0 < all[i - 1].t1 - 0.05 && (all[i].placement === all[i - 1].placement || all[i].placement === 'full' || all[i - 1].placement === 'full')) problems.push(`${all[i - 1].id} overlaps ${all[i].id}`);
   if (first < 7) problems.push(`first minute has ${first} visuals, target 8 to 12`);
   if (first > 14) problems.push(`first minute has ${first} visuals, more than 14 is clutter`);
   if (bodyRate < 4) problems.push(`body has ${bodyRate.toFixed(1)} visuals a minute, target 4 to 7`);
   if (bodyRate > 9) problems.push(`body has ${bodyRate.toFixed(1)} visuals a minute, more than the 6 to 7 target`);
-  // padding: a "list" that is not a list, beside graphics stacked on each other or on the name card
   for (const c of cues) {
     if (c.kind === 'list' && (c.items || []).length < 3) problems.push(`${c.id} is a list of ${(c.items || []).length}; a list needs 3 or more spoken items (use a number, keyline or nothing)`);
     if (c.kind === 'number' && /^(19|20)\d\d$/.test(String(c.value).trim())) problems.push(`${c.id} pops a year (${c.value}); numbers are for money, multiples and results`);
@@ -253,7 +230,6 @@ export function checkPlan(plan, md) {
   };
 }
 
-/** The cue sheet the editor works from. */
 export function cueSheet(plan, title) {
   const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
   const rows = plan.cues.map((c) => {

@@ -1,8 +1,3 @@
-# ck_render.py: CorridorKey 2's own folder render (the same dispatch its editing app plugin uses), from its bundled
-# Python, with an Alpha Hint video (the SAM cutout) so it refines the edge of the person instead of keying the whole room.
-# Optional and not included: CorridorKey is a separate product with its own licence. Install it on the GPU box yourself,
-# then set CORRIDORKEY_PYTHON (its bundled python) and CORRIDORKEY_MODELS (its models folder) in the env file.
-#   python ck_render.py <frames_dir> <out_dir> [--hint <alpha.mp4> --hint-start N] [--window N] [--models <dir>]
 import os, sys, time, uuid, tempfile, argparse
 from pathlib import Path
 from ck_runtime import render_shot as rs

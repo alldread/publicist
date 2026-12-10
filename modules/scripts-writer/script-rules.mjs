@@ -1,33 +1,13 @@
-/**
- * script-rules.mjs: the script file format in code. Every long form teleprompter script is held
- * to these checks before anyone reads it, voices it or uploads it.
- *
- * The format (rules/script-format.md): a full word for word read on top, from "## HOOK" through
- * "## CLOSE", then "## SKELETON (riff this)" with talking points for riffing, then the
- * description and the notes. Only the read block is spoken.
- *
- *   spokenText(md) / spokenWords(md)   the words that are read aloud (the read block only)
- *   at(words175, wpm)                  a word count tuned at 175 words a minute, scaled to the brand's pace
- *   lengthBand(wpm)                    { thin, long }: the "probably thin" and "may run long" counts for a 10 to 15 minute video
- *   scriptConfig(project)              the brand's script settings, with defaults (see projects/example/brand.yaml)
- *   scriptProblems(md, opts)           every rule a machine can decide; an empty list means it passes
- *   parseCues(md)                      optional graphic cue lines: [EDITOR: G01 · tool · on "words" · payload]
- *   readText(file, max)                a text file without its frontmatter ('' when missing)
- *
- * Notes to the editor or the host are lines in square brackets that start with a word in capitals
- * and a colon ([EDITOR: ...], [HOST: ...]). They are never spoken and never counted.
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { projectGet } from '../../lib/env.mjs';
 import { houseRules, DEFAULT_RULES } from '../research/lib/text.mjs';
 
 export const NOTE_LINE = /^\[[A-Z][A-Z ]{1,14}:/;
-export const DASHES = /[‒-―]/;            // figure, en, em and horizontal bar dashes
-export const WORD_HYPHEN = /\w[‐‑-]\w/;   // a hyphen inside a word ("well-known")
+export const DASHES = /[‒-―]/;
+export const WORD_HYPHEN = /\w[‐‑-]\w/;
 export const SPACED_HYPHEN = /\w[ \t]+[‐‑−-][ \t]+\w/;
 
-/** The words read aloud: the hook, every section, the close. Skeleton, notes and metadata are skipped. */
 export function spokenText(md) {
   const isNew = /^##\s+SKELETON/mi.test(md);
   let mode = 'none';
@@ -59,11 +39,9 @@ export function spokenText(md) {
 }
 export function spokenWords(md) { return (spokenText(md).match(/\S+/g) || []).length; }
 
-/** The defaults were tuned for a speaker at 175 words a minute; they scale with the brand's own pace. */
 export function at(words175, wpm = 175) { return Math.round((words175 * Number(wpm || 175)) / 175); }
 export function lengthBand(wpm = 175) { return { thin: at(1700, wpm), long: at(2700, wpm), wpm: Number(wpm || 175) }; }
 
-/** A brand value that is either text or the name of a file in the brand folder. */
 function textOrFile(project, value) {
   if (!value) return '';
   const s = String(value).trim();
@@ -74,7 +52,6 @@ function textOrFile(project, value) {
   return s;
 }
 
-/** The brand's script settings, every one with a default. */
 export function scriptConfig(project) {
   const g = (k, d) => projectGet(project, k, d);
   const list = (v) => (Array.isArray(v) ? v.map((x) => String(x).trim()).filter(Boolean) : []);
@@ -101,7 +78,6 @@ export function scriptConfig(project) {
   };
 }
 
-/** Optional graphic cue lines. Returns [{ id, n, kind, line }] and the problems with their numbering. */
 export function parseCues(md) {
   const cues = []; const errors = [];
   const re = /^\[EDITOR:\s*G(\d{2,3})\s*·\s*([a-z]+)\b/;
@@ -113,14 +89,6 @@ export function parseCues(md) {
   return { cues, errors };
 }
 
-/**
- * House checks every script passes in code. Returns problems (empty when it is fine).
- *   targetWords   the spoken words it should be about (between 70% and 130% passes)
- *   banned        [{ re, why }] patterns the brand never wants in the read
- *   rules         houseRules(project): no dashes, never words, banned phrases
- *   noHyphens     also refuse hyphens inside words (a brand setting, default off)
- *   cues          true: graphic cues are required; an array: the cue tools allowed
- */
 export function scriptProblems(md, { targetWords, banned = [], needSkeleton = true, rules = DEFAULT_RULES, noHyphens = false, cues } = {}) {
   const problems = [];
   if (!/^##\s+HOOK/im.test(md)) problems.push('missing the "## HOOK" heading');

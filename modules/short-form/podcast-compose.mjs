@@ -1,25 +1,4 @@
 #!/usr/bin/env node
-/**
- * podcast-compose.mjs — speaker-aware vertical podcast clip.
- *
- * Uses the separate full-resolution participant tracks (face-centered, crisp) and
- * switches layout by who's talking: the HERO speaking -> solo hero; anyone else
- * speaking -> split (hero on top, other on bottom). Audio + captions come from the
- * synced composed track, so everything stays in sync. The participant tracks carry a
- * constant offset vs the composed timeline; it's measured per clip by audio
- * cross-correlation and applied to the participant seeks.
- *
- * Usage:
- *   podcast-compose.mjs --recording <id> --start <t> --dur <s> [--client <slug>] \
- *     [--hero "<host name>"] [--clean] \
- *     [--offset <sec>] [--caption-offset <sec>] [--caption-size <px>] [--caption-words <n>] --out <mp4>
- *   (t = seconds or HH:MM:SS / MM:SS; --hero defaults to sources.podcast.host in brand.yaml)
- *   Studio path: add --topic "<lower third>" and the clip comes out framed and captioned in one
- *   pass (engine remotion: <slug>.base.mp4 + <slug>.edit.json next to it, drawn by modules/studio/render.mjs;
- *   --cues auto|none|<file>, --cue-urls <json>, --pack <pack.json> (real screenshots beside the host's head),
- *   --label, --handle, --life override the brand's show_card block). Without --topic the legacy path runs and
- *   podcast-brand.mjs frames the clip afterwards. --engine legacy|remotion overrides.
- */
 import { PLUGIN_ROOT, cacheDir, tool, pythonBin, wantsHelp, clientSlug, loadProject, projectGet } from '../../lib/env.mjs';
 import { brandConfig, cardBlock } from './podcast-brand.mjs';
 import { W, H, FPS } from './caption-render.mjs';
@@ -67,13 +46,9 @@ let outPath = flag('out');
 
 function riverside(...a) { return sh(process.execPath, [path.join(SCRIPTS, 'riverside.mjs'), ...a, ...CLIENT_ARGS]); }
 function signed(trackArg) { return riverside('signed-url', recording, `--participant`, trackArg); }
-// Optional override for recordings whose server-side composed (all_participants) video
-// was never rendered: supply a local audio file (--composed-audio) already aligned to the
-// COMPOSED timeline. When set, the composed-track URL is never resolved.
 const composedAudioOverride = (typeof flag('composed-audio') === 'string') ? flag('composed-audio') : null;
 function signedComposed() { return riverside('signed-url', recording, '--track', 'composed'); }
 
-// ---- participants ----
 const trackLines = riverside('tracks', recording).split('\n');
 const participants = trackLines.filter(l => l.startsWith('participant:')).map(l => l.replace('participant:', '').replace(/\[.*/, '').trim());
 if (participants.length < 2) die(`need 2 participant tracks, found: ${participants.join(', ') || 'none'}`);
@@ -81,12 +56,6 @@ const hero = (heroName && participants.find(p => p.toLowerCase().includes(heroNa
 const other = participants.find(p => p !== hero);
 process.stderr.write(`hero=${hero} | other=${other}\n`);
 
-// --src-crop-top <px|frac>: crop N source pixels (or a fraction <1 of source height)
-// off the TOP of the HERO track before ANY face-crop math (a teleprompter hood can show
-// as a dark band at the top of the frame; this zooms in but keeps the bottom pinned). Because the face crops span the full remaining
-// height, the bottom edge of the framing is unchanged and only the top band is lost.
-// Applied to the hero's face-sample frame, solo renders, and split top panels alike,
-// so captions/compositing downstream see already-clean footage.
 const srcCropTop = flag('src-crop-top') != null ? Number(flag('src-crop-top')) : 0;
 const srcCropFilter = srcCropTop > 0
   ? (srcCropTop < 1
@@ -99,22 +68,16 @@ if (srcCropFilter) process.stderr.write(`src-crop-top: ${srcCropTop} (hero track
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'compose-'));
 const ff = (args) => execFileP(FFMPEG, ['-y', '-loglevel', 'error', ...args], { maxBuffer: 1 << 26 });
 
-// two-stage accurate seek args for a single input (fast HTTP seek to ~3s before, then accurate)
 function seekIn(url, target, d) {
   const coarse = Math.max(0, target - 3);
   const fine = target - coarse;
   return ['-ss', String(coarse), '-i', url, '-ss', String(fine), '-t', String(d)];
 }
 
-// ---- measure offset (participant time = composed time + offset) ----
 async function wav(url, t, d, out) { await ff([...seekIn(url, t, d), '-vn', '-ac', '1', '-ar', '16000', out]); }
 let offset = flag('offset') != null ? Number(flag('offset')) : null;
 if (offset == null) {
   process.stderr.write('measuring track offset...\n');
-  // The participant tracks share one constant offset vs the composed timeline, so
-  // measure against BOTH speakers and keep the higher-confidence result — whoever is
-  // actually talking in this window gives a sharp peak; a mostly-silent mic gives a
-  // spurious one. Correlate over a long, speech-rich window (short windows alias).
   async function corr(trackArg, win, cw) {
     const w = path.join(tmp, `m-${trackArg.replace(/\W/g, '')}-${win}.wav`);
     await wav(signed(trackArg), start, win, w);
@@ -135,9 +98,6 @@ if (offset == null) {
   process.stderr.write(`offset = ${offset}s (manual)\n`);
 }
 
-// ---- face crop boxes (sample one frame mid-clip per participant) ----
-// --face-at <t, composed timeline> overrides the sample time: use when the mid-clip
-// frame has the face occluded/out-of-frame (YuNet returns face:false -> room crop).
 const mid = flag('face-at') != null ? toSec(flag('face-at')) : (start + dur / 2);
 async function frame(trackArg, out) {
   const pre = heroPre(trackArg);
@@ -149,34 +109,26 @@ function facecrop(img, aspect) {
 }
 const hf = path.join(tmp, 'hf.png'), of = path.join(tmp, 'of.png');
 await frame(hero, hf); await frame(other, of);
-const cropHeroSolo = facecrop(hf, '9:16');      // 1080x1920
-const cropHeroHalf = facecrop(hf, '1080:960');  // top panel
-const cropOtherHalf = facecrop(of, '1080:960'); // bottom panel
+const cropHeroSolo = facecrop(hf, '9:16');
+const cropHeroHalf = facecrop(hf, '1080:960');
+const cropOtherHalf = facecrop(of, '1080:960');
 
-// ---- speaker spans from AUDIO diarization (isolated mics, not transcript labels) ----
 const clipEnd = start + dur;
 const dHero = path.join(tmp, 'dz_hero.wav'), dOther = path.join(tmp, 'dz_other.wav');
 await wav(signed(hero), start + offset, dur, dHero);
 await wav(signed(other), start + offset, dur, dOther);
 const diar = JSON.parse(sh(VENV_PY, [path.join(SELF, 'diarize.py'), dHero, dOther]));
-// Layout: solo the hero only on a substantial (>= MIN_SOLO) continuous hero stretch
-// (his real moment); everything else is split (both faces visible, never mis-attributed).
 const MIN_SOLO = Number(flag('min-solo', 6));
-// --solo-all: force full-screen hero for the ENTIRE clip (skip the diarization split).
-// Use when the co-host only backchannels ("yeah"/"ok") and mic bleed makes the diarizer
-// over-split, leaving the other host stuck on the bottom the whole time .
 let spans3;
 if (flag('solo-all')) {
-  // full-screen hero, with optional --cutaways N short (~3s) splits for visual variety,
-  // so it is mostly the host full screen but breaks to the split a couple of times.
   const cuts = Number(flag('cutaways', 0));
   if (cuts > 0) {
     const CUT = 3, total = clipEnd - start, out = [];
     let t = start;
     for (let k = 1; k <= cuts; k++) {
       const cs = start + (total * k / (cuts + 1)) - CUT / 2;
-      out.push({ s: t, e: cs, solo: true });          // full-screen host
-      out.push({ s: cs, e: cs + CUT, solo: false });  // brief cut to the host-top/guest-bottom split
+      out.push({ s: t, e: cs, solo: true });
+      out.push({ s: cs, e: cs + CUT, solo: false });
       t = cs + CUT;
     }
     out.push({ s: t, e: clipEnd, solo: true });
@@ -199,16 +151,11 @@ for (const sp of spans3) {
 spans3 = remerged;
 process.stderr.write(`${spans3.length} layout spans: ${spans3.map(s => (s.solo ? 'SOLO' : 'split') + `(${(s.e - s.s).toFixed(1)}s)`).join(' ')}\n`);
 
-// ---- render each span (video only) ----
 async function renderPanel(trackArg, target, d, crop, ow, oh, out) {
   await ff([...seekIn(signed(trackArg), target, d), '-an',
     '-vf', `${heroPre(trackArg)}crop=${crop},scale=${ow}:${oh},setsar=1,fps=${FPS}`,
     '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', out]);
 }
-// Solo framing. Default is FULL-BLEED (zoom 1.0): show card clips are framed by the
-// card look (or podcast-brand), whose border and mat supply the breathing room; a 0.85
-// inset (face panel centered on a blurred pad) reads as a dark mat ring INSIDE the border.
-// Pass --solo-zoom 0.85 for the padded look on unframed one-offs.
 const SOLO_ZOOM = Number(flag('solo-zoom', 1.0));
 async function renderSolo(trackArg, target, d, crop, out) {
   if (SOLO_ZOOM >= 0.999) {
@@ -217,7 +164,7 @@ async function renderSolo(trackArg, target, d, crop, out) {
       '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', out]);
     return;
   }
-  const fgW = Math.round(W * SOLO_ZOOM / 2) * 2; // even
+  const fgW = Math.round(W * SOLO_ZOOM / 2) * 2;
   const fc =
     `[0:v]${heroPre(trackArg)}crop=${crop}[c];[c]split=2[bg][fg];` +
     `[bg]scale=${W / 4}:${H / 4},gblur=sigma=8,eq=brightness=-0.18,scale=${W}:${H}[bgb];` +
@@ -243,24 +190,18 @@ for (let i = 0; i < spans3.length; i++) {
   process.stderr.write(`  span ${i + 1}/${spans3.length} done\n`);
 }
 
-// ---- concat spans (demuxer, uniform params) ----
 const listFile = path.join(tmp, 'list.txt');
 fs.writeFileSync(listFile, spanFiles.map(f => `file '${f}'`).join('\n'));
 const bodyVid = path.join(tmp, 'body.mp4');
 await ff(['-f', 'concat', '-safe', '0', '-i', listFile, '-c', 'copy', bodyVid]);
 
-// ---- composed audio for the window (accurate) ----
 const audio = path.join(tmp, 'audio.m4a');
 if (composedAudioOverride) {
-  // local file is already on the composed timeline; seek to `start` within it.
   await ff(['-ss', String(start), '-i', composedAudioOverride, '-t', String(dur), '-vn', '-c:a', 'aac', '-b:a', '160k', audio]);
 } else {
   await ff([...seekIn(signedComposed(), start, dur), '-vn', '-c:a', 'aac', '-b:a', '160k', audio]);
 }
 
-// ---- Studio path: --topic "<lower third>" renders the captions AND the show card frame
-// in one pass (replaces caption-video.mjs + podcast-brand.mjs). The composed body + audio become <slug>.base.mp4,
-// the look goes to <slug>.edit.json, modules/studio/render.mjs draws it. --engine legacy keeps the two step path.
 const ENGINE = String(flag('engine', flag('topic') ? 'remotion' : 'legacy'));
 if (ENGINE === 'remotion') {
   if (!flag('topic')) die('--engine remotion needs --topic "<lower third>"');
@@ -288,8 +229,6 @@ if (ENGINE === 'remotion') {
     let cuesFile = CUES;
     if (CUES === 'auto') {
       cuesFile = path.join(dir, `${slug}.cues.json`);
-      // --look card: the show card's inset maps the host's face and matte onto the canvas (without it placement
-      // measures the wrong pixels); --pack: a proof pack's real screenshots, placed beside the head, behind the host
       const cueArgs = [path.join(SELF, 'context-cues.mjs'), '--words', wordsPath, '--base', basePath, '--out', cuesFile, '--look', 'card', ...CLIENT_ARGS];
       if (flag('cue-urls')) cueArgs.push('--urls', String(flag('cue-urls')));
       if (flag('pack')) cueArgs.push('--pack', path.resolve(String(flag('pack'))));
@@ -307,9 +246,6 @@ if (ENGINE === 'remotion') {
   process.exit(0);
 }
 
-// ---- karaoke captions: Whisper word-timestamps on the composed clip audio ----
-// (same audio we mux -> exact sync). Rendered to one transparent alpha overlay,
-// positioned at the seam during split and lower-third during solo.
 let capMov = null;
 if (!flag('no-captions')) {
   try {
@@ -320,13 +256,12 @@ if (!flag('no-captions')) {
     fs.writeFileSync(lf, JSON.stringify(spans3.map(s => ({ split: !s.solo, s: s.s - start, e: s.e - start }))));
     capMov = path.join(tmp, 'caps.mov');
     const capArgs = [path.join(SELF, 'caption-video.mjs'), '--words', wf, '--layout', lf, '--dur', String(dur), '--out', capMov, ...CLIENT_ARGS];
-    if (flag('caption-size')) capArgs.push('--size', String(flag('caption-size')));   // --caption-size <px> (84 reads well on the show card clips)
-    if (flag('caption-words')) capArgs.push('--max-words', String(flag('caption-words')));   // --caption-words <n> words per group (3 at 84px so a group stays on one line)
+    if (flag('caption-size')) capArgs.push('--size', String(flag('caption-size')));
+    if (flag('caption-words')) capArgs.push('--max-words', String(flag('caption-words')));
     sh(process.execPath, capArgs);
   } catch (e) { process.stderr.write(`captions failed (${e.message.slice(0, 120)}); rendering without\n`); capMov = null; }
 }
 
-// ---- final: overlay caption track on body + composed audio ----
 if (!outPath) { const d = path.join(cacheDir(CLIENT), 'clips'); fs.mkdirSync(d, { recursive: true }); outPath = path.join(d, `compose_${Math.floor(start)}.mp4`); }
 const finalArgs = ['-y', '-loglevel', 'error', '-i', bodyVid, '-i', audio];
 if (capMov) {

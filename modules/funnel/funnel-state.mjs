@@ -1,28 +1,4 @@
 #!/usr/bin/env node
-/**
- * funnel-state.mjs: count the funnel once a day (keyword comment -> DM -> link tap -> page visit ->
- * email -> inquiry) and say what is new since the last check. Counts only: the result never holds
- * an email, a handle or a ManyChat id.
- *
- *   build              reads the funnel tables (last 35 days) -> <cache>/<brand>/funnel/slice.json and report.md
- *   check              asks every tracked link whether it still answers (a HEAD request)
- *   anomaly            keyword comments but no DMs in 7 days -> tells the owner (ManyChat may have stopped)
- *   ledger             adds a day 7 line per Instagram post to the brand ledger's Performance table
- *   register <push-results.json> [<posts.json>]
- *                      records the posts a week run scheduled (one row per creative per channel)
- *   run                build, check, anomaly, ledger, then the brand's publish hook if it has one
- *
- *   --dry-run          reads happen; nothing is written, sent or published (build leaves slice-test.json)
- *   --client <slug>
- *
- * Windows: d7 and d30 are the last 7 and 30 full days in the brand's time zone plus today so far.
- * Test rows (is_test), bots, duplicate taps, src=test and the brand's funnel.test_users never count.
- * "Since the last check" counts rows CREATED between the last check and this one, so a good day
- * can never read as a negative number the way two rolling totals subtracted would.
- *
- * Publishing: when brand.yaml funnel.publish_cmd is set, `run` runs it with SM_FUNNEL_SLICE set to
- * the slice file (for a live page or a dashboard of your own). Nothing is published otherwise.
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
@@ -44,7 +20,6 @@ const HISTORY_KEEP = 90;
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const oneLine = (s, n = 90) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, n);
 
-/** Pure: the windows, per magnet numbers and sources from loaded rows. Tested with fixtures. */
 export function summarize(data, registry, { nowMs, w7, w30 }) {
   const { clicks, pageviews, dms, leads, inquiries, posts, latestDaily } = data;
   const inWin = (iso, start) => { const t = ms(iso); return Number.isFinite(t) && t >= start && t <= nowMs + 60000; };
@@ -79,7 +54,6 @@ export function summarize(data, registry, { nowMs, w7, w30 }) {
   return { windows: { d7: window(w7), d30: window(w30) }, magnets, sources: [...src.values()].sort((a, b) => b.clicks30 - a.clicks30 || b.optins30 - a.optins30) };
 }
 
-/** The report the owner reads (plain Markdown). */
 export function reportMarkdown(slice, brand) {
   const d7 = slice.windows.d7, d30 = slice.windows.d30, dl = slice.delta;
   const L = [`# Funnel, ${brand}, ${String(slice.updatedAt).slice(0, 10)}`, ''];
@@ -144,7 +118,6 @@ async function main() {
       const followersRow = [...data.accountRows].sort((a, b) => String(a.day).localeCompare(String(b.day))).reverse().find((r) => num(r.followers) !== null);
       const sum = (f) => acct7.reduce((a, r) => a + (num(r[f]) || 0), 0);
       const account = { followers: followersRow ? followersRow.followers : null, reach7: acct7.length ? sum('reach') : null, profileLinkTaps7: acct7.length ? sum('profile_links_taps') : null, follows7: acct7.length ? sum('follows') : null };
-      // since the last check: from where the last check stopped (24 hours back on a first run), never older than what was loaded
       let fromMs = ms(prev?.delta?.to);
       if (!Number.isFinite(fromMs)) fromMs = toMs - 24 * 3600000;
       fromMs = Math.min(Math.max(fromMs, ms(data.sinceIso)), toMs);
@@ -223,7 +196,7 @@ async function main() {
       const resultsFile = pos[1], postsFile = pos[2];
       if (!resultsFile || !fs.existsSync(resultsFile)) throw new Error('register needs <push-results.json> (push-results-real.json in the week\'s Gate 2 folder) and optionally the week\'s posts file');
       const raw = JSON.parse(fs.readFileSync(resultsFile, 'utf8'));
-      const results = Array.isArray(raw) ? raw : raw?.results;   // week-push writes an array (real) or { results } (dry)
+      const results = Array.isArray(raw) ? raw : raw?.results;
       const postsDoc = postsFile ? JSON.parse(fs.readFileSync(postsFile, 'utf8')) : [];
       const posts = Array.isArray(postsDoc) ? postsDoc : (postsDoc.posts || postsDoc.creatives || []);
       if (!Array.isArray(results)) throw new Error('push results must be a JSON array');

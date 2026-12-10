@@ -1,12 +1,4 @@
 #!/bin/bash
-# visitors-refresh-run.sh: the weekly visitor type check, run by Claude without a person present.
-#
-# Usage: bash modules/funnel/visitors-refresh-run.sh <client slug>
-#
-# Runs commands/visitors.md through `claude -p` with read only tools plus the scripts it needs.
-# It proposes changes on a review page and never edits the personas file itself.
-# The model comes from PUBLICIST_MODEL (default opus) and is always passed explicitly.
-# This script installs nothing.
 
 set -u
 SLUG="${1:-}"
@@ -23,7 +15,6 @@ MODEL="$(KEY PUBLICIST_MODEL opus)"
 CLAUDE="$(KEY CLAUDE_BIN claude)"
 command -v "$CLAUDE" >/dev/null 2>&1 || { echo "[visitors-refresh] the claude command was not found (set CLAUDE_BIN)"; exit 1; }
 
-# The command file without its frontmatter, with the client and the plugin folder filled in.
 PROMPT="$(awk 'NR==1 && /^---$/ {fm=1; next} fm && /^---$/ {fm=0; next} !fm' "$ROOT/commands/visitors.md")"
 PROMPT="${PROMPT//\$ARGUMENTS/$SLUG}"
 PROMPT="${PROMPT//\$\{CLAUDE_PLUGIN_ROOT\}/$ROOT}"

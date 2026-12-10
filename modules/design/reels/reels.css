@@ -1,7 +1,4 @@
-/* ===== Designed text reels: 1080x1920, words land one at a time, a visual in every scene =====
-   Built on looks/core.css tokens, so a reel wears the same look as the batch's stills.
-   Safe zone (Instagram Reels UI, Meta's guidance): the top 14% and the bottom 35% stay clear, and the
-   like/comment/share column on the right. Content box: x 72 to 930, y 330 to 1248. Checked by ig-render.mjs. */
+
 .canvas.f-reel{overflow:hidden}
 .f-reel .bgwrap{position:absolute;inset:0;overflow:hidden;z-index:0}
 .f-reel .bgl{position:absolute;inset:0}
@@ -22,7 +19,6 @@
 .f-reel.look-sheet .scene::before{content:"";flex:none;width:96px;height:8px;background:var(--hi)}
 .f-reel.look-quiet .xl,.f-reel.look-quiet .l{font-weight:500;letter-spacing:-.03em}
 
-/* motion graphics: one block each, drawn by CSS keyframes the engine pauses and seeks */
 .f-reel .g{width:100%;color:var(--fg)}
 .f-reel .glabel{font:600 calc(48px * var(--k))/1.2 var(--font-label);color:var(--fg2);letter-spacing:.02em}
 .f-reel .g-count .gnum{font:800 calc(210px * var(--k))/.9 var(--font-display);letter-spacing:-.05em;font-variant-numeric:tabular-nums;color:var(--hi);margin-top:12px;white-space:nowrap}

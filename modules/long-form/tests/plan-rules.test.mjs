@@ -1,14 +1,11 @@
-// Plan validation: node --test modules/long-form/tests/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { longFormSettings } from '../lib/settings.mjs';
 import { kitIcons, hookProblems, formatTranscript, parseAnswer, checkPlan, applySpell, buildPrompt, SHORT_MIN } from '../lib/plan-rules.mjs';
 
-// a made up talk: 90 words, one every 0.4 s, sentences of 10 words, one file
 const SENT = ['there', 'is', 'a', 'business', 'store', 'you', 'can', 'go', 'shopping', 'today.'];
 const words = Array.from({ length: 90 }, (_, i) => ({ word: SENT[i % 10], start: +(i * 0.4).toFixed(2), end: +(i * 0.4 + 0.35).toFixed(2), file: 'cam.mp4' }));
 const icons = kitIcons();
-// the brand fixture: Example Garden Co never keeps a story about a lawsuit, and writes no dashes
 const settings = longFormSettings({ name: 'Alex Sample', brand_name: 'Example Garden Co', long_form: { avoid_topics: ['lawsuit', 'court case'], no_dashes: true } });
 const project = { shorts: 1, look: 'studio', settings };
 const good = () => ({

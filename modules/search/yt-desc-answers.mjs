@@ -1,34 +1,4 @@
 #!/usr/bin/env node
-/**
- * yt-desc-answers.mjs: cleans the stale footer out of a brand's long YouTube descriptions and, in the
- * SAME single update, adds a short plain answer (top), a chapters block and the brand's current link lines
- * (bottom). The answer and chapters come from the video's own timestamped transcript and are checked in
- * code before they can be used. The cleaning rules are in yt-desc-clean.mjs; the brand's own rules and its
- * learned list of repeated lines are in <brand folder>/search/yt-boilerplate.json.
- *
- *   node modules/search/yt-desc-answers.mjs --client <slug> [--limit N]
- *       DEFAULT. Read only on YouTube. Works out the next N videos (default 20) and opens a review page:
- *       one card per video with the old and new description side by side. Nothing is written.
- *   node modules/search/yt-desc-answers.mjs --client <slug> --apply [--review <dir>] [--dry-run]
- *       Writes ONLY the cards approved on that page, and only when the live description is still exactly
- *       the one shown. The old text goes to the journal first.
- *   node modules/search/yt-desc-answers.mjs --client <slug> --undo [videoId]
- *       Opens a review that puts back the exact old descriptions from the journal; --apply writes it.
- *   node modules/search/yt-desc-answers.mjs --client <slug> --survey
- *       Read only. Which long videos have a usable timestamped transcript, and why the rest are skipped.
- *   node modules/search/yt-desc-answers.mjs --client <slug> --learn SNAPSHOT.json
- *       Rebuilds the learned list of repeated lines in the brand's yt-boilerplate.json from a saved
- *       [{ id, desc }] snapshot of every long description. No YouTube calls.
- *
- * Options: --video ID[,ID] · --channel <key> · --min-seconds N (default 240) · --keep-hashtags · --clean-only
- *
- * Transcript sources, in order (timestamps must be on the YouTube video's own timeline):
- *   1. this script's cache (<cache>/<brand>/yt-desc-answers/transcripts/<id>.json; drop your own there)
- *   2. YouTube's own captions through yt-dlp (optional system tool; uploaded captions first, then auto)
- *
- * Quota: listing costs about 1 unit per 50 videos, each update 50 plus 1 for the live read before it.
- * Model: claude -p with PUBLICIST_MODEL (default opus).
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -41,7 +11,7 @@ import { serveHint } from '../funnel/approval.mjs';
 import { ANSWER_MARK, cleanDescription, learnBoilerplate, linkLines, loadBoilerplate, useBrandRules, families } from './yt-desc-clean.mjs';
 import { channelsFor, ytFor, checkChannel, listUploads, getVideos, seconds, isShort, readJsonl, snippetFor, planChanges, applyApproved, latestDir, opt, parseLimit } from './youtube.mjs';
 
-export const MARK = ANSWER_MARK; // 'The short answer: ', the first line we add; also how a processed video is recognized
+export const MARK = ANSWER_MARK;
 export const CHAPTERS_HEAD = 'Chapters:';
 export const MAX_DESC_BYTES = 5000;
 export const DEFAULT_LIMIT = 20;
@@ -52,7 +22,6 @@ const NO_TX_RETRY_DAYS = 30;
 const log = (...a) => console.log(...a);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// The brand's taste for anything this script writes. useStyle() fills it from brand.yaml.
 const STYLE = { author: 'the speaker', nameRe: null, noDashes: true, noHyphens: false, noSearchTalk: true, never: [] };
 export function useStyle({ author, noDashes = true, noHyphens = false, noSearchTalk = true, never = [] } = {}) {
   const parts = String(author || '').split(/\s+/).filter((w) => /^[A-Z]/.test(w));
@@ -60,7 +29,6 @@ export function useStyle({ author, noDashes = true, noHyphens = false, noSearchT
     noDashes, noHyphens, noSearchTalk, never: never.map((x) => (x instanceof RegExp ? x : new RegExp(x, 'i'))) });
   return STYLE;
 }
-/** Everything the brand file decides for this script: the style and the cleaner's rules. */
 export function brandSetup(project) {
   const d = project.data, s = d.search || {}, wm = d.voice?.writing_model || {}, yt = s.youtube || {};
   useStyle({ author: d.name, noDashes: (d.voice?.no_dashes ?? wm.strip_dashes) !== false, noHyphens: (d.voice?.no_hyphens ?? wm.unhyphenate) === true, noSearchTalk: s.style?.no_search_talk !== false,
@@ -71,14 +39,12 @@ export function brandSetup(project) {
   useBrandRules({ siteDomain: d.site, linkLines: yt.link_lines || [], socialHeader, socialLines: yt.social_lines || socialLinesFrom(d.handles), template });
   return { template, tplFile };
 }
-/** "Platform: url" lines from the brand's handles block. */
 export function socialLinesFrom(handles = {}) {
   const url = { instagram: (h) => `https://www.instagram.com/${h}`, tiktok: (h) => `https://www.tiktok.com/@${h}`, youtube: (h) => `https://www.youtube.com/@${h}`, x: (h) => `https://x.com/${h}`, threads: (h) => `https://www.threads.net/@${h}`, linkedin: (h) => `https://www.linkedin.com/in/${h}` };
   const label = { instagram: 'Instagram', tiktok: 'TikTok', youtube: 'YouTube', x: 'X', threads: 'Threads', linkedin: 'LinkedIn' };
   return Object.entries(handles || {}).filter(([k, v]) => url[k] && typeof v === 'string' && /^@?[\w.]+$/.test(v.trim())).map(([k, v]) => `${label[k]}: ${url[k](v.trim().replace(/^@/, ''))}`);
 }
 
-// ---------- time helpers ----------
 export function fmtTime(s) {
   s = Math.max(0, Math.floor(s));
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
@@ -91,14 +57,11 @@ export function parseTime(t) {
   return (+m[1] || 0) * 3600 + +m[2] * 60 + +m[3];
 }
 
-// ---------- words and numbers ----------
 const SMALL = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
 const MAGNITUDES = ['hundred', 'thousand', 'million', 'billion', 'trillion'];
 const normNum = (n) => n.replace(/,/g, '').replace(/\.0+$/, '').replace(/^0+(?=\d)/, '');
 const lower = (s) => String(s || '').toLowerCase().replace(/[’‘]/g, "'");
 
-// Every number a text states, as plain digit strings. Number words count too ("five" is 5).
-// `strict` is for text we wrote: there "one" is skipped because it is usually a pronoun.
 export function numbersIn(text, { strict = false } = {}) {
   const out = new Set();
   const t = lower(text);
@@ -110,14 +73,12 @@ export function numbersIn(text, { strict = false } = {}) {
   }
   return out;
 }
-// Scale words ("million", "percent") a text uses.
 export function magnitudesIn(text) {
   const t = lower(text);
   const out = new Set(MAGNITUDES.filter((w) => new RegExp(`\\b${w}s?\\b`).test(t)));
   if (/%|\bpercent\b/.test(t)) out.add('percent');
   return out;
 }
-// Numbers and scale words in `text` that the transcript never says. Empty means every number checks out.
 export function numbersNotInTranscript(text, transcript) {
   const have = numbersIn(transcript);
   const mags = magnitudesIn(transcript);
@@ -143,15 +104,12 @@ export function stemSet(text) {
 }
 const contentWords = (text) => [...new Set(wordsOf(text).map((w) => w.replace(/'/g, '')).filter((w) => w.length >= 4))];
 const inSet = (w, set) => set.has(w) || set.has(stemLite(w));
-// Share of the text's longer words that the transcript also uses (1 = all of them).
 export function groundedShare(text, transcriptStems) {
   const cw = contentWords(text);
   if (!cw.length) return 1;
   return cw.filter((w) => inSet(w, transcriptStems)).length / cw.length;
 }
 
-// ---------- house rules for anything we write ----------
-// Returns a list of problems; empty means clean.
 export function styleProblems(text) {
   const p = [];
   if (STYLE.noDashes && /[‒–—―−]/.test(text)) p.push('uses an em or en dash');
@@ -170,7 +128,6 @@ export function sentencesOf(text) {
   return String(text || '').trim().split(/(?<=[.!?])["')\]]?\s+(?=["'(\[]?[A-Z0-9$])/).filter((s) => s.trim());
 }
 
-// ---------- the answer ----------
 export function validateAnswer(answer, transcriptText) {
   const errors = [];
   const a = String(answer || '').trim();
@@ -190,8 +147,6 @@ export function validateAnswer(answer, transcriptText) {
   return errors;
 }
 
-// ---------- chapters ----------
-// chapters: [{ t: seconds, title }]. blocks (optional): the transcript lines the model saw, [{ t, text }].
 export function validateChapters(chapters, duration, { blocks = null } = {}) {
   const errors = [];
   if (!Array.isArray(chapters)) return ['chapters missing'];
@@ -225,7 +180,6 @@ export function validateChapters(chapters, duration, { blocks = null } = {}) {
       const cw = contentWords(title);
       const stray = cw.filter((w) => !inSet(w, allStems));
       if (stray.length) errors.push(`${at} title "${title}" uses words never said: ${stray.join(', ')}`);
-      // at least one of its words must be spoken in that stretch of the video
       const end = chapters[i + 1]?.t ?? duration;
       const here = stemSet(blocks.filter((b) => b.t >= c.t - 30 && b.t < end + 30).map((b) => b.text).join(' '));
       if (cw.length && !cw.some((w) => inSet(w, here))) errors.push(`${at} title "${title}" does not match what is said around ${fmtTime(c.t)}`);
@@ -237,24 +191,20 @@ export function chaptersBlock(chapters) {
   return [CHAPTERS_HEAD, ...chapters.map((c) => `${fmtTime(c.t)} ${String(c.title).trim()}`)].join('\n');
 }
 
-// ---------- description composing ----------
 const TS = /\d{1,2}:[0-5]\d(?::[0-5]\d)?/;
-// True when the description already carries timestamps (its own chapters), so we never add a second set.
 export function hasTimestamps(desc) {
   const d = String(desc || '');
   if (d.split(/\r?\n/).some((l) => new RegExp(`^\\s*(?:[-*•·>]\\s*)?[\\[(]?${TS.source}[\\])]?(?:\\s|$)`).test(l))) return true;
-  if (/(?<![\d:])0?0:00(?![\d:])/.test(d)) return true; // a 0:00 anywhere is a chapter list
+  if (/(?<![\d:])0?0:00(?![\d:])/.test(d)) return true;
   return (d.match(new RegExp(`(?<![\\d:])${TS.source}(?![\\d:])`, 'g')) || []).length >= 3;
 }
 export const hasMarker = (desc) => String(desc || '').split(/\r?\n/).some((l) => l.startsWith(MARK));
 export const byteLen = (s) => Buffer.byteLength(s, 'utf8');
 
-// Builds the new description. Never changes or shortens the old text.
-// Returns { description, chaptersAdded, note } or { description: null, note } when even the answer does not fit.
 export function compose(oldDesc, answer, chapters, { max = MAX_DESC_BYTES } = {}) {
   const old = String(oldDesc || '');
   if (hasMarker(old)) return { description: null, chaptersAdded: false, note: 'already-done' };
-  const body = old.replace(/^\s*\n/, '').replace(/\s+$/, ''); // only blank edges go; every character of the owner's text stays
+  const body = old.replace(/^\s*\n/, '').replace(/\s+$/, '');
   const top = `${MARK}${String(answer).trim()}`;
   const withAnswer = body ? `${top}\n\n${body}` : top;
   if (byteLen(withAnswer) > max) return { description: null, chaptersAdded: false, note: 'too-long' };
@@ -265,14 +215,6 @@ export function compose(oldDesc, answer, chapters, { max = MAX_DESC_BYTES } = {}
   return { description: full, chaptersAdded: true, note: 'answer-and-chapters' };
 }
 
-// Builds the CLEANED description: boilerplate out, the video's own text untouched, our lines in fixed places.
-//   [The short answer: ...]      the new answer, or the one already there; left out when there is none
-//   <the video's own text>       byte for byte, its own timestamps still where they were
-//   [Chapters: ...]              generated ones, only when the own text has no timestamps
-//   [site link line]             the yt-desc-links.mjs line, when the description had one
-//   the brand's link lines and social block (search.youtube.link_lines, handles)
-// Running it on its own output gives the same text back. Returns { description, chaptersAdded, note, clean }
-// or { description: null, note: 'too-long' } when the own text plus the link lines pass the limit.
 export function composeClean(oldDesc, { videoId, answer = null, chapters = null, boiler = null, keepHashtags = false, max = MAX_DESC_BYTES } = {}) {
   if (!videoId) throw new Error('composeClean needs the video id for the link lines');
   const clean = cleanDescription(oldDesc, { boiler, keepHashtags });
@@ -290,9 +232,6 @@ export function composeClean(oldDesc, { videoId, answer = null, chapters = null,
   return { description: full, chaptersAdded: true, note: `clean-${answerNote}-and-chapters`, clean };
 }
 
-// Takes our two blocks back out of a description someone has edited since (undo's fallback when the
-// live text no longer equals what we wrote). rec is the journal record. Returns the text, or null when
-// our answer line is not there.
 export function stripOurs(desc, rec = {}) {
   let d = String(desc || '').replace(/\r\n/g, '\n');
   const lines = d.split('\n');
@@ -306,8 +245,6 @@ export function stripOurs(desc, rec = {}) {
   return d;
 }
 
-// ---------- transcripts ----------
-// A transcript here is { source, segments: [{ t: seconds, text, speaker? }] }.
 export function parseJson3(json) {
   const out = [];
   for (const e of json.events || []) {
@@ -318,21 +255,19 @@ export function parseJson3(json) {
   }
   return out;
 }
-// Groups segments into lines of about `span` seconds, each stamped with the whole second it starts on.
 export function blocksOf(segments, span = 20) {
   const blocks = [];
   let cur = null;
   for (const s of segments) {
     const t = Math.floor(s.t);
     if (!cur || s.t - cur.start >= span || (s.speaker && s.speaker !== cur.speaker)) {
-      if (cur && t <= cur.t) { cur.text += ` ${s.text}`; continue; } // two lines can not share a second
+      if (cur && t <= cur.t) { cur.text += ` ${s.text}`; continue; }
       cur = { t, start: s.t, speaker: s.speaker || null, text: s.text };
       blocks.push(cur);
     } else cur.text += ` ${s.text}`;
   }
   return blocks.map(({ t, speaker, text }) => ({ t, speaker, text: text.replace(/\s+/g, ' ').trim() }));
 }
-// Is this transcript good enough to build chapters from? Returns null when fine, else the reason.
 export function transcriptProblem(segments, duration) {
   if (!segments?.length) return 'transcript is empty';
   const words = segments.reduce((n, s) => n + s.text.split(/\s+/).length, 0);
@@ -352,8 +287,6 @@ async function captionsTranscript(videoId) {
     const files = fs.readdirSync(dir).filter((f) => f.endsWith('.json3'));
     return ['en', 'en-US', 'en-GB', 'en-orig'].map((l) => files.find((f) => f.endsWith(`.${l}.json3`))).find(Boolean) || files.find((f) => /\.en[^.]*\.json3$/.test(f)) || null;
   };
-  // The "en-orig" track is the captions as YouTube made them. The plain "en" auto track is a
-  // translation layer that YouTube rate limits hard, so it is only asked for when there is no "en-orig".
   for (const langs of ['en-orig,en-US,en-GB', 'en']) {
     if (pick()) break;
     try {
@@ -373,7 +306,6 @@ async function captionsTranscript(videoId) {
 let OUT_DIR = '';
 const readJson = (p, def) => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return def; } };
 const noTxPath = () => path.join(OUT_DIR, 'no-transcript.json');
-// Returns { transcript } or { skip: reason }. `transient` skips are not remembered.
 async function getTranscript(videoId, duration) {
   const cachePath = path.join(OUT_DIR, 'transcripts', `${videoId}.json`);
   const cached = readJson(cachePath, null);
@@ -413,7 +345,6 @@ function run(program, args, { input, timeout = 300000, cwd } = {}) {
   });
 }
 
-// ---------- generation (the same headless Claude call the articles engine uses) ----------
 export function buildPrompt({ title, duration, channelName, blocks, feedback, speaker = STYLE.author }) {
   const hasSpeakers = blocks.some((b) => b.speaker);
   const lines = blocks.map((b) => `[${fmtTime(b.t)}] ${b.speaker ? `${b.speaker}: ` : ''}${b.text}`).join('\n');
@@ -446,8 +377,36 @@ TRANSCRIPT
 ${lines}`;
 }
 import { parseModelJson } from '../research/lib/claude.mjs';
+
+const HELP = `yt-desc-answers.mjs: cleans the stale footer out of a brand's long YouTube descriptions and, in the
+SAME single update, adds a short plain answer (top), a chapters block and the brand's current link lines
+(bottom). The answer and chapters come from the video's own timestamped transcript and are checked in
+code before they can be used. The cleaning rules are in yt-desc-clean.mjs; the brand's own rules and its
+learned list of repeated lines are in <brand folder>/search/yt-boilerplate.json.
+
+  node modules/search/yt-desc-answers.mjs --client <slug> [--limit N]
+      DEFAULT. Read only on YouTube. Works out the next N videos (default 20) and opens a review page:
+      one card per video with the old and new description side by side. Nothing is written.
+  node modules/search/yt-desc-answers.mjs --client <slug> --apply [--review <dir>] [--dry-run]
+      Writes ONLY the cards approved on that page, and only when the live description is still exactly
+      the one shown. The old text goes to the journal first.
+  node modules/search/yt-desc-answers.mjs --client <slug> --undo [videoId]
+      Opens a review that puts back the exact old descriptions from the journal; --apply writes it.
+  node modules/search/yt-desc-answers.mjs --client <slug> --survey
+      Read only. Which long videos have a usable timestamped transcript, and why the rest are skipped.
+  node modules/search/yt-desc-answers.mjs --client <slug> --learn SNAPSHOT.json
+      Rebuilds the learned list of repeated lines in the brand's yt-boilerplate.json from a saved
+      [{ id, desc }] snapshot of every long description. No YouTube calls.
+
+Options: --video ID[,ID] · --channel <key> · --min-seconds N (default 240) · --keep-hashtags · --clean-only
+
+Transcript sources, in order (timestamps must be on the YouTube video's own timeline):
+  1. this script's cache (<cache>/<brand>/yt-desc-answers/transcripts/<id>.json; drop your own there)
+  2. YouTube's own captions through yt-dlp (optional system tool; uploaded captions first, then auto)
+
+Quota: listing costs about 1 unit per 50 videos, each update 50 plus 1 for the live read before it.
+Model: claude -p with PUBLICIST_MODEL (default opus).`;
 export { parseModelJson };
-// Turns the model's reply into checked data. Returns { answer, chapters, errors }.
 export function checkGenerated(raw, { duration, blocks }) {
   const text = blocks.map((b) => b.text).join(' ');
   const answer = String(raw.answer || '').replace(/\s+/g, ' ').trim();
@@ -457,7 +416,6 @@ export function checkGenerated(raw, { duration, blocks }) {
 
 const ask = (prompt) => run('claude', ['-p', '--model', getKey('PUBLICIST_MODEL', 'opus'), '--output-format', 'text'], { cwd: os.tmpdir(), input: prompt, timeout: 10 * 60000 });
 
-// Returns { answer, chapters } that passed every check, or { skip: reason }.
 async function generate(video, transcript, channelName) {
   const blocks = blocksOf(transcript.segments);
   const hash = createHash('sha256').update(JSON.stringify([PROMPT_VERSION, video.duration, blocks])).digest('hex').slice(0, 16);
@@ -485,7 +443,6 @@ async function generate(video, transcript, channelName) {
   return { skip: `the writer could not pass the checks in 3 tries: ${(feedback || []).slice(0, 3).join('; ')}`, transient: true };
 }
 
-/** Journal records still in force (written and not undone), the newest per video. */
 export function recordsInForce(applied, undoneRows) {
   const undone = new Set(undoneRows.map((u) => `${u.id}|${u.appliedAt}`));
   const last = new Map();
@@ -493,7 +450,6 @@ export function recordsInForce(applied, undoneRows) {
   return last;
 }
 
-// ---------- CLI ----------
 async function listLongVideos(channels, keys, minSeconds) {
   const out = [];
   for (const key of keys) {
@@ -593,7 +549,6 @@ async function apply(ctx, argv) {
     getLive: async (r) => (yts[r.channel] ? (await getVideos(yts[r.channel], [r.id])).get(r.id) || null : null),
     write: (r, live, text) => yts[r.channel].videos.update({ part: 'snippet', requestBody: { id: r.id, snippet: snippetFor(live, text) } }),
   });
-  // an undo that went out strikes the original write from the journal, so it is no longer "in force"
   if (!dry) {
     const planRows = JSON.parse(fs.readFileSync(path.join(dir, 'plan.json'), 'utf8')).rows;
     const applied = readJsonl(path.join(OUT_DIR, 'applied.jsonl'));
@@ -637,7 +592,7 @@ function learn(ctx, argv) {
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
   const argv = process.argv.slice(2);
-  if (wantsHelp(argv)) { console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(2, 30).map((l) => l.replace(/^ \* ?/, '')).join('\n')); process.exit(0); }
+  if (wantsHelp(argv)) { console.log(HELP); process.exit(0); }
   (async () => {
     const project = await loadProject();
     OUT_DIR = path.join(cacheDir(project.slug), 'yt-desc-answers');

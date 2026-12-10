@@ -1,17 +1,4 @@
 #!/usr/bin/env node
-/**
- * who-talks.mjs — the stretches of a two person podcast recording where the host is the only one talking.
- *
- * Reads each person's OWN mic track from Riverside (no diarizer guesswork, no mic bleed): a window counts when
- * the host's track carries speech and the guest's does not. Use it before cutting a host only clip
- * (the composed track's transcript does not say who speaks).
- *
- * Usage: node who-talks.mjs <recording id> [--client <slug>] [--from 4:00] [--to 9:00] [--min 25] [--hero "<host name>"] [--other "<guest name>"]
- *   --hero defaults to sources.podcast.host in the client's brand.yaml, --other to the first other participant.
- * Prints one line per stretch: start to end (seconds), the host's share, the guest's share. Times are on the
- * participant tracks; the composed timeline usually sits within a second of them (podcast-compose measures it).
- * Riverside throttles bursts of calls: this makes three (names, two links) with pauses between them.
- */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -37,7 +24,6 @@ const rs = (...a) => execFileSync(process.execPath, [path.join(PLUGIN_ROOT, 'scr
 let other = flag('other');
 if (!other) {
   const info = rs('get', id);
-  // riverside.mjs get prints "  - participant (<name>)  [done]  raw_audio, ..."
   const names = [...info.matchAll(/participant \(([^)]+)\)/g)].map((m) => m[1].trim()).filter((n) => n !== hero);
   other = names[0];
   if (!other) { console.error('who-talks: no second participant on this recording; name one with --other'); process.exit(1); }

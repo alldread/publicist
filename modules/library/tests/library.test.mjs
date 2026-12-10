@@ -1,5 +1,3 @@
-// The library's pure parts, offline: dates, names, duplicates, sessions, audio picks, transcript pieces, the tag
-// validator, the voice check, shards, the tagger's repair loop, the bank and the search ranking.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -26,9 +24,7 @@ const mk = (where, duration_s, bytes) => ({ where, rel_path: where.slice(where.i
 test('dates: camera and recorder file names, container times in the brand zone, folders, file times', () => {
   assert.deepEqual(parseDate('x/DJI_20260402101530_0001_D.MP4', null, null), { date: '2026-04-02', time: '10:15:30', source: 'filename' });
   assert.deepEqual(parseDate('x/2026-04-02 10-25-32.mkv', null, null), { date: '2026-04-02', time: '10:25:32', source: 'filename' });
-  // a recorder that writes local time with a fake Z is read as it is
   assert.equal(parseDate('x/NINJVP_S001_S001_T004.MOV', '2026-04-02T09:00:00.000000Z', null).time, '09:00:00');
-  // a true UTC container time lands in the brand's zone
   const c = parseDate('Events/clip.mov', '2026-04-02T15:00:00Z', null, { timezone: 'America/Chicago' });
   assert.deepEqual([c.date, c.time, c.source], ['2026-04-02', '10:00:00', 'container']);
   assert.equal(parseDate('Course 2024/render 2026.mp4', '2026-01-05T10:00:00Z', null).source, 'folder', 'the folder year wins over a later render');

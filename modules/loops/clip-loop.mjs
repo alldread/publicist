@@ -1,38 +1,4 @@
 #!/usr/bin/env node
-/**
- * clip-loop.mjs: the TikTok retention clip loop. Every new clip goes to TikTok first. Once it has enough views and
- * age, it is judged on its own retention curve, gets ONE change at a time (a round), and the round is posted to TikTok
- * again, up to a few rounds. The best cut (the winner) then goes to Instagram as a trial reel, plus Facebook and a
- * YouTube Short. Every round and every winner goes through the review page first: nothing posts without a person's
- * approval (modules/publish/approval.mjs).
- *
- *   clip-loop.mjs open --client <slug>              a lineage for every clip matched on TikTok since the start date
- *   clip-loop.mjs judge [<lineage>] --client <slug> [--as-of ISO]
- *                                                   judge rounds, apply the stop rules, pick the next change,
- *                                                   write rounds/<root>-r<n>.json for the round maker
- *   clip-loop.mjs make <round> --client <slug> [--file <mp4>]
- *                                                   make the round: re render from the source recording with
- *                                                   scripts/coaching-clip.mjs (cut or hook change), or trim the
- *                                                   finished clip when no source is stored. --file registers a
- *                                                   round rendered elsewhere (an edit plan clip).
- *   clip-loop.mjs replan <plan.json> --slug <round> --out <file> [--keep "a-b,c-d"] [--hook "..."] [--base <mp4>]
- *                                                   an edit plan with the one change applied (words and cues shifted)
- *   clip-loop.mjs gate --client <slug>              put every made round and every winner due into a review gate
- *   clip-loop.mjs post <round> --client <slug>      an APPROVED round to TikTok through Buffer at the next loop slot
- *   clip-loop.mjs skip <round> --why "..." --client <slug>
- *                                                   a round that could not be made: that change is never retried
- *   clip-loop.mjs winner [<lineage>] --client <slug>
- *                                                   publish APPROVED winners: Instagram trial reel, Facebook, YouTube
- *   clip-loop.mjs status | report [--json] | ledger --client <slug>
- *   clip-loop.mjs tick --client <slug> [--force] [--no-read] [--no-maker]
- *                                                   the scheduled job: read TikTok, open, judge, make, gate,
- *                                                   publish approved winners, post approved rounds, write the ledger
- *
- * --dry-run (or CLIPLOOP_DRY=1): reads happen, nothing is written, rendered, posted or published, and no approval is
- * needed because nothing is sent. CLIPLOOP_OFF=1 turns tick off.
- * Exit codes: 0 ok · 1 error · 2 config missing · 3 partial.
- * Settings: loops.clip_loop in brand.yaml (projects/example/brand.yaml). Method: modules/loops/rules/clip-loop.md.
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -44,23 +10,21 @@ import { loopStore } from './loop-store.mjs';
 import { loadAll, loadSnapshots, atAge, evidenceFor, compare, retainedAt, wordsBetween, median, cleanTitle, pct, mmss, parseKeep, keepToSource, MIN_VIEWS, MIN_AGE_H } from './clip-lab.mjs';
 import { captionHead, labAccount, onLab } from './tiktok-metrics.mjs';
 
-// --- the method (kept as is) -----------------------------------------------------------------------------------
-
-export const BEHIND_STOP = 2;              // two rounds in a row behind the best cut: stop
+export const BEHIND_STOP = 2;
 export const MAX_LINEAGE_DAYS = 21;
-export const THIN_DAYS = 7;                // an original still thin after this many days ends
+export const THIN_DAYS = 7;
 export const FINISH_GAP = 0.05;
-export const LONG_S = 45;                  // a weak finish only matters on a clip longer than this
-export const MID_START = 10;               // mid clip drops are looked for from here (the opening swipe away is over)
+export const LONG_S = 45;
+export const MID_START = 10;
 export const MID_WINDOW = 3;
-export const MID_MIN = 0.04;               // a window must lose 4 points
-export const MID_EXCESS = 0.03;            // and 3 points more than the clip's own decay predicts
-export const MID_RATIO = 2;                // and at least twice the decay
-export const MID_FLOOR = 0.10;             // under 10% still watching, a window is a handful of viewers
-export const MID_CLIFF = 1.5;              // and at least this many times what the window before it lost
-export const LINEAGE_GAP_H = 48;           // a lineage never posts twice inside this
+export const MID_MIN = 0.04;
+export const MID_EXCESS = 0.03;
+export const MID_RATIO = 2;
+export const MID_FLOOR = 0.10;
+export const MID_CLIFF = 1.5;
+export const LINEAGE_GAP_H = 48;
 export const LEAD_MIN = 60;
-export const SIBLING_WINDOW_H = 12;        // never inside this of a TikTok post with the same caption opening
+export const SIBLING_WINDOW_H = 12;
 export const MAX_TRIALS_PER_DAY = 2;
 export const TOO_EARLY_RECHECK_H = 6;
 export const CHANGES = { tighter_setup: 'tighter setup', new_hook: 'new hook', later_start: 'later start', cut_middle: 'cut the middle', trim_end: 'trim the end' };
@@ -76,8 +40,6 @@ export const DONE_REASONS = {
 };
 const OPEN_STATES = ['waiting', 'round_due', 'round_scheduled', 'winner_due', 'winner_gated'];
 const IG_CHANNELS = ['instagram', 'ig', 'ig-notify'];
-
-// --- brand settings (one person's taste became these; defaults are sensible) ----------------------------------
 
 export const DEFAULTS = {
   enabled: false, start_date: null, slots: ['12:00', '17:00'], days: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat'],
@@ -99,7 +61,6 @@ export function parseDays(list) {
     return i;
   });
 }
-/** The loop's settings for a brand: loops.clip_loop over DEFAULTS. */
 export function loopConfig(project) {
   const raw = { ...DEFAULTS, ...((project && projectGet(project, 'loops.clip_loop')) || {}) };
   const num = (v, d) => (Number.isFinite(Number(v)) ? Number(v) : d);
@@ -116,13 +77,10 @@ export function loopConfig(project) {
   };
 }
 
-// --- pure helpers ----------------------------------------------------------------------------------------------
-
 const r3 = (x) => Math.round(x * 1000) / 1000;
 const r2 = (x) => Math.round(x * 100) / 100;
-// a sentence ends on punctuation, or (transcribed words often carry none) where the next word is capitalized (not "I")
 const isSentenceEnd = (w, next = null) => /[.?!]["')]*$/.test(String(w?.word || '').trim()) || Boolean(next && /^[A-Z]/.test(String(next.word || '').trim()) && String(next.word || '').trim() !== 'I');
-const SNAP_S = 2.5;   // a cut edge moves to a sentence boundary this close
+const SNAP_S = 2.5;
 const plain = (s) => String(s || '').replace(/[–—]/g, ',').replace(/\s+-\s+/g, ', ').replace(/\*/g, '').trim();
 
 function losses(curve, from, to) {
@@ -135,12 +93,6 @@ function losses(curve, from, to) {
   return out;
 }
 
-/**
- * A real mid clip drop: a 3 second window after second 10 that loses at least 4 points, at least 3 points more than
- * the clip's OWN decay predicts (its median per second loss over the same stretch, times 3), at least twice that
- * decay, at least 1.5 times what the window right before it lost (a cliff, not a slope still settling), while at
- * least 10% are still watching. Ranked by the excess, one per place.
- */
 export function midDrop(curve, duration, words, { start = MID_START, win = MID_WINDOW, max = 2 } = {}) {
   if (!Array.isArray(curve) || curve.length < 4 || !duration) return [];
   const end = Math.floor(duration) - win;
@@ -165,7 +117,6 @@ export function midDrop(curve, duration, words, { start = MID_START, win = MID_W
   return picked;
 }
 
-/** The account's typical clip: medians over the measured originals of the last 90 days. */
 export function benchmarksFrom(evidence, { now = Date.now(), days = 90 } = {}) {
   const usable = evidence.filter((e) => !e.thin && e.tiktok && e.role === 'original' && e.editor === 'house'
     && (e.tiktok.ageHours === null || e.tiktok.ageHours <= days * 24));
@@ -176,11 +127,6 @@ export function benchmarksFrom(evidence, { now = Date.now(), days = 90 } = {}) {
   };
 }
 
-/**
- * What is wrong with a cut. The opening is judged against a TARGET (brand setting, default 70% still watching at
- * 3 seconds) or the typical clip, whichever is higher: judged against its own median alone, a loop can only fix
- * clips worse than average, so the average never moves.
- */
 export function findings(ev, bench, words = [], { targetHold = DEFAULTS.target_hold } = {}) {
   const t = ev?.tiktok;
   if (!t || ev.thin) return null;
@@ -197,7 +143,6 @@ export function findings(ev, bench, words = [], { targetHold = DEFAULTS.target_h
   };
 }
 
-/** ONE change, in order, skipping anything already tried in the lineage; null = nothing left to fix. */
 export function pickChange(f, tried = [], { openingOnly = true } = {}) {
   if (!f) return null;
   const used = new Set((tried || []).map((c) => c.change));
@@ -211,7 +156,6 @@ export function pickChange(f, tried = [], { openingOnly = true } = {}) {
   return null;
 }
 
-/** The measured reason for a change, in plain words with the counts. */
 export function whyFor(change, f) {
   const m = f.measures;
   const held = `Held ${pct(m.hold3)} at 3 seconds against the ${pct(m.targetHold)} target (typical ${pct(m.typicalHold)}, ${m.views} views)`;
@@ -222,10 +166,6 @@ export function whyFor(change, f) {
   return '';
 }
 
-/**
- * The keep map (clip seconds of the best cut) for a cut change, snapped to word edges. null = the change cannot be
- * made from this cut (no sentence boundary in reach, say), which the judge then marks tried and moves past.
- */
 export function keepFor(change, { words = [], duration, firstSpeakerWordAt = null, drop = null }) {
   const end = Number(duration);
   if (!(end > 0)) return null;
@@ -250,7 +190,6 @@ export function keepFor(change, { words = [], duration, firstSpeakerWordAt = nul
     for (let i = Math.max(firstIdx, 0); i < words.length; i++) { if (words[i].end <= to + 0.5) cutEnd = words[i].end; else break; }
     for (let i = firstIdx - 1; i >= 0; i--) { if (isSentenceEnd(words[i], words[i + 1])) { if (cutStart - words[i + 1].start <= SNAP_S) cutStart = words[i + 1].start; break; } }
     for (let i = Math.max(firstIdx, 0); i < words.length; i++) { if (words[i].end >= cutEnd && isSentenceEnd(words[i], words[i + 1])) { if (words[i].end - cutEnd <= SNAP_S) cutEnd = words[i].end; break; } }
-    // the clip's own joints (a word marked br starts after a cut the tight pass made): a cut on a joint is seamless
     const joints = words.map((w, i) => (w.br && i > 0 ? { at: w.start, before: words[i - 1].end } : null)).filter(Boolean);
     const js = joints.find((j) => Math.abs(j.at - cutStart) <= SNAP_S && j.at < cutEnd);
     if (js) cutStart = js.at;
@@ -271,7 +210,6 @@ export function keepFor(change, { words = [], duration, firstSpeakerWordAt = nul
 }
 export const keepString = (segs) => segs.map(([a, b]) => `${a}-${b}`).join(',');
 
-/** A hook line from the clip's own words: the best line, else the landing line, else a full sentence after second 3. */
 export function hookSuggestion({ words = [], hook = '', landingLine = '', bestLine = '', maxWords = 16 }) {
   const norm = (s) => String(s || '').replace(/\*/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
   const count = (s) => norm(s).split(' ').filter(Boolean).length;
@@ -292,7 +230,6 @@ export function hookSuggestion({ words = [], hook = '', landingLine = '', bestLi
   return null;
 }
 
-/** A pending round judged: the verdict recorded, the best cut and the streak moved. Pure. */
 export function applyVerdict(lineage, cmp, roundId, now = new Date().toISOString()) {
   const l = { ...lineage, verdicts: (lineage.verdicts || []).filter((v) => !(v.roundId === roundId && v.verdict === 'too early')) };
   const verdict = cmp.verdict === 'b ahead' ? 'ahead' : cmp.verdict === 'a ahead' ? 'behind' : cmp.verdict === 'mixed' ? 'mixed' : 'too early';
@@ -302,7 +239,6 @@ export function applyVerdict(lineage, cmp, roundId, now = new Date().toISOString
   return { lineage: l, verdict };
 }
 
-/** Why a lineage stops now, or null. `rootAgeDays` = the original's age on TikTok. */
 export function stopReason(lineage, { rootThin = false, rootAgeDays = null, now = Date.now(), maxRounds = DEFAULTS.max_rounds } = {}) {
   if ((lineage.behind_streak || 0) >= BEHIND_STOP) return 'behind_twice';
   if ((lineage.round_n || 0) >= maxRounds) return 'max_rounds';
@@ -312,7 +248,6 @@ export function stopReason(lineage, { rootThin = false, rootAgeDays = null, now 
   return null;
 }
 
-/** Has this moment been on Instagram (the root, its parent, its siblings, or the same moment under another id)? */
 export function igSeen(root, registry, igIds) {
   const fam = new Set([root.creative_id]);
   if (root.parent_id) fam.add(root.parent_id);
@@ -325,17 +260,11 @@ export function igSeen(root, registry, igIds) {
   return false;
 }
 
-/** "Tue 2030-01-15 12:00" in the brand's zone. */
 export function whenLabel(clock, t) {
   const { ymd, h, mi } = clock.parts(t);
   return `${DAY_NAMES[clock.weekday(ymd)].replace(/^./, (c) => c.toUpperCase())} ${ymd} ${String(h).padStart(2, '0')}:${String(mi).padStart(2, '0')}`;
 }
 
-/**
- * The next loop slot in the brand's zone: the slot times on the loop days, at least LEAD_MIN ahead, at least 48 h
- * after the lineage's last post, never on a blocked date (the original's or a sibling's day), at most maxPerDay loop
- * posts a day, never on an instant already taken, never inside 12 h of a TikTok post with the same caption opening.
- */
 export function pickSlot({ clock, now = Date.now(), lastPostAt = null, blockedDates = [], loopCountByDate = {}, takenAt = [], sameCaptionAt = [],
   days = parseDays(DEFAULTS.days), slots = DEFAULTS.slots.map(parseClockTime), maxPerDay = DEFAULTS.max_per_day, leadMin = LEAD_MIN, gapH = LINEAGE_GAP_H, siblingH = SIBLING_WINDOW_H, horizonDays = 14 } = {}) {
   if (!clock) throw new Error('pickSlot needs the brand clock');
@@ -358,7 +287,6 @@ export function pickSlot({ clock, now = Date.now(), lastPostAt = null, blockedDa
   return null;
 }
 
-/** The next winner time (a loop day) at least an hour ahead with no winner booked that day. */
 export function nextWinnerSlot({ clock, now = Date.now(), bookedDates = [], days = parseDays(DEFAULTS.days), at = parseClockTime(DEFAULTS.winner_time), horizonDays = 14 } = {}) {
   const today = clock.ymd(now);
   for (let d = 0; d <= horizonDays; d++) {
@@ -371,12 +299,6 @@ export function nextWinnerSlot({ clock, now = Date.now(), bookedDates = [], days
   return null;
 }
 
-/**
- * An edit plan with the one change applied. `keep` = [[a,b],...] in the plan's clip seconds (null = same cut): words
- * and cues are shifted into the new timeline, words at a new cut get `br`, a cue cut away is dropped, a per frame
- * track is re indexed, and a track that cannot be re indexed (or a matte) is dropped with the cues that lean on it,
- * so the round ships plain rather than wrong. Also used on a bare {words} to shift a clip's word timings.
- */
 export function replanPlan(plan, { keep = null, slug, hook = null, base = null }) {
   const p = JSON.parse(JSON.stringify(plan));
   if (!slug) throw new Error('replan needs --slug');
@@ -437,7 +359,6 @@ export function replanPlan(plan, { keep = null, slug, hook = null, base = null }
   return { plan: p, words, dropped };
 }
 
-/** The lineage's state and reason in plain words. */
 export function stateOf(l, { clock = null, minViews = MIN_VIEWS, minAgeH = MIN_AGE_H } = {}) {
   const s = l.status;
   if (s === 'waiting') return { state: 'watching', reason: (l.round_n || 0) ? `Round ${l.round_n} is judged. Waiting for the next decision.` : `Watching the original. It is judged once it has ${minViews} views and ${minAgeH} hours.` };
@@ -451,7 +372,6 @@ export function stateOf(l, { clock = null, minViews = MIN_VIEWS, minAgeH = MIN_A
   return { state: ['thin', 'expired', 'failed_render'].includes(l.done_reason) ? 'skipped' : 'done', reason: base };
 }
 
-/** The captions a winner goes out with: its own per channel captions, else the TikTok caption's opening block. */
 export function captionsFor(best, root, tkCaption = '', { suffix = '' } = {}) {
   const c = best?.captions || root?.captions || {};
   const opening = String(tkCaption || c.tiktok || '').split(/\n\s*\n/)[0];
@@ -463,7 +383,6 @@ export function captionsFor(best, root, tkCaption = '', { suffix = '' } = {}) {
   };
 }
 
-/** Where a review gate stands for one item, without throwing: approved | waiting | rejected | fix | problem. */
 export function approvalState(gate, verify) {
   if (!gate || !gate.dir || !gate.id) return { state: 'none', why: 'not in a review gate yet' };
   if (!fs.existsSync(path.join(gate.dir, 'selections.json'))) return { state: 'waiting', why: 'the review page has not been submitted' };
@@ -475,7 +394,6 @@ export function approvalState(gate, verify) {
   return { state: 'waiting', why: 'nobody decided it on the review page yet' };
 }
 
-/** The source flag coaching-clip.mjs takes for a stored clip, or null when no recording is stored. */
 export function sourceFlag(row) {
   if (!row?.source_id) return null;
   if (row.timeline === 'vimeo') return ['--video', String(row.source_id)];
@@ -483,7 +401,6 @@ export function sourceFlag(row) {
   return ['--src', String(row.source_id)];
 }
 
-/** How a round gets made: 'source' (re render), 'trim' (cut the finished clip), 'plan' (an edit plan), or a reason it cannot. */
 export function makePlan(best, round) {
   const keep = round.keep ? parseKeep(round.keep) : null;
   if (best?.render?.edit) return { how: 'plan', keep };
@@ -491,8 +408,6 @@ export function makePlan(best, round) {
   if (keep) return { how: 'trim', keep, windows: Array.isArray(best?.windows) && best.windows.length ? keepToSource(best.windows, keep) : null };
   return { how: null, why: 'no source recording is stored for this clip, so a new hook cannot be rendered' };
 }
-
-// --- everything below runs only when this file is executed -----------------------------------------------------
 
 const IS_MAIN = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 const USAGE = `usage: clip-loop.mjs <command> --client <slug> [--dry-run]
@@ -606,7 +521,6 @@ async function main({ project, slug, flags, args }) {
     return { ...all, lineages, igIds, evidence, evById: new Map(evidence.map((e) => [e.id, e])), clipById: new Map(all.registry.map((c) => [c.creative_id, c])) };
   }
 
-  // --- open ---------------------------------------------------------------------------------------------------
   async function cmdOpen(L) {
     let from = startMs();
     if (from === null) {
@@ -618,7 +532,7 @@ async function main({ project, slug, flags, args }) {
     const have = new Set(L.lineages.map((l) => l.lineage_id));
     const roots = L.registry.filter((c) => (c.editor || 'house') === 'house' && (c.role === 'original' || c.role === 'variant' || !c.role) && !c.lineage_id && !have.has(c.creative_id))
       .filter((c) => { const v = L.byCreative.get(c.creative_id); return v && v.create_time && Date.parse(v.create_time) >= from; })
-      .filter((c) => !onLab(L.byCreative.get(c.creative_id)?.permalink, lab?.handle));   // a format test on the lab account is never a lineage
+      .filter((c) => !onLab(L.byCreative.get(c.creative_id)?.permalink, lab?.handle));
     if (!roots.length) { log('open: no new clips on TikTok to open'); return 0; }
     for (const root of roots) {
       const v = L.byCreative.get(root.creative_id);
@@ -638,7 +552,6 @@ async function main({ project, slug, flags, args }) {
     return roots.length;
   }
 
-  // --- judge --------------------------------------------------------------------------------------------------
   async function finishLineage(l, reason, bestEv) {
     const patch = { done_reason: reason, winner_id: l.best_id, status: 'done', closed_at: nowIso() };
     if (l.tiktok_first !== false && reason !== 'already_on_instagram') { patch.status = 'winner_due'; patch.winner_due_at = nowIso(); delete patch.closed_at; }
@@ -664,7 +577,6 @@ async function main({ project, slug, flags, args }) {
       else {
         let a = bestEv, b = rEv;
         const av = L.byCreative.get(a.id), bv = L.byCreative.get(b.id);
-        // read both at the same age: the older one as it stood when it was as old as the younger one
         if (av && bv && a.tiktok && b.tiktok && a.tiktok.ageHours !== null && b.tiktok.ageHours !== null) {
           if (a.tiktok.ageHours > b.tiktok.ageHours) a = evidenceFor({ clip: bestRow, tt: atAge(av, snaps.get(av.tiktok_id), b.tiktok.ageHours), ig: null, now, minViews: cfg.minViews, minAgeH: cfg.minAgeH });
           else if (b.tiktok.ageHours > a.tiktok.ageHours) b = evidenceFor({ clip: r, tt: atAge(bv, snaps.get(bv.tiktok_id), a.tiktok.ageHours), ig: null, now, minViews: cfg.minViews, minAgeH: cfg.minAgeH });
@@ -697,7 +609,6 @@ async function main({ project, slug, flags, args }) {
     const tried = [...(l.changes_tried || [])];
     let change = pickChange(f, tried, { openingOnly: cfg.openingOnly });
     let keep = null;
-    // a cut change the words cannot support is marked tried so the picker moves on
     while (change && change !== 'new_hook') {
       keep = keepFor(change, { words: best.words || [], duration: bestEv.duration, firstSpeakerWordAt: bestEv.firstSpeakerWordAt, drop: f.drop });
       if (keep) break;
@@ -753,7 +664,6 @@ async function main({ project, slug, flags, args }) {
     }
   }
 
-  // --- make ---------------------------------------------------------------------------------------------------
   const probe = (file) => { try { const r = run(tool('ffprobe'), ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file]); const d = Number(r.out.trim()); return Number.isFinite(d) && d > 0 ? Math.round(d * 10) / 10 : null; } catch { return null; } };
 
   async function registerRound(file, best, { mp4, words, windows, how, plan = null }) {
@@ -798,7 +708,7 @@ async function main({ project, slug, flags, args }) {
     const P = makePlan(best, file);
     const keep = P.keep || null;
     const { words } = replanPlan({ words: Array.isArray(best.words) ? best.words : [], cues: [] }, { keep, slug: roundId });
-    if (flags.file) {   // a round rendered elsewhere (an edit plan clip): register it as made
+    if (flags.file) {
       const mp4 = path.resolve(flags.file);
       if (!fs.existsSync(mp4)) throw new Error(`no such file ${mp4}`);
       if (DRY) { log(`[dry-run] would register ${mp4} as ${roundId}`); return 'made'; }
@@ -836,7 +746,6 @@ async function main({ project, slug, flags, args }) {
       await registerRound(file, best, { mp4: out, words, windows: P.windows, how: 'source' });
       return 'made';
     }
-    // trim the finished clip
     const input = assetOf(best);
     if (!fs.existsSync(input)) { await skipRound(file, `the finished clip is missing (${path.basename(input)}) and no source recording is stored`); return 'skipped'; }
     const a = [script('modules/loops/clip-lab.mjs'), 'trim', '--input', input, '--keep', file.keep, '--out', out];
@@ -848,7 +757,6 @@ async function main({ project, slug, flags, args }) {
     return 'made';
   }
 
-  // --- gate ---------------------------------------------------------------------------------------------------
   async function cmdGate(L) {
     const rounds = roundFiles().filter((r) => r.rendered && !r.gate && !r.posted && !r.skipped);
     const winners = L.lineages.filter((l) => l.status === 'winner_due' && !l.winner_gate);
@@ -889,7 +797,6 @@ async function main({ project, slug, flags, args }) {
     return dir;
   }
 
-  // --- post -----------------------------------------------------------------------------------------------------
   async function bufferTikTokPosts(fromMs, toMs) {
     const org = getKey('BUFFER_ORG_ID');
     let ch = ''; try { ch = projectKey(project, 'channels.tiktok.buffer_channel_env'); } catch {}
@@ -938,7 +845,6 @@ async function main({ project, slug, flags, args }) {
     if (file.posted) { log(`${roundId} already posted (${file.posted.bufferId} at ${file.posted.at})`); return; }
     if (file.skipped) throw new Error(`${roundId} was skipped: ${file.skipped.why}`);
     if (!file.rendered) throw new Error(`${roundId} is not made yet (run: clip-loop.mjs make ${roundId})`);
-    // the hard check first, before anything is read or sent: only an approved round, and only its approved file
     let media = file.rendered.file;
     if (!DRY) {
       if (!file.gate) throw new Error(`${roundId} has not been through a review gate, so nobody approved it. Run clip-loop.mjs gate and approve it on the review page. Nothing is posted.`);
@@ -991,7 +897,6 @@ async function main({ project, slug, flags, args }) {
     }
   }
 
-  // --- winner -------------------------------------------------------------------------------------------------
   async function publishWinner(L, l) {
     const root = L.clipById.get(l.root_id), best = L.clipById.get(l.winner_id || l.best_id) || root;
     if (!root || !best) throw new Error('registry rows missing');
@@ -1026,7 +931,6 @@ async function main({ project, slug, flags, args }) {
         log(`${l.lineage_id}: Instagram trial reel published (${ig.permalink || ig.mediaId || 'no link read back'})`);
       }
     }
-    // Facebook and the YouTube Short at the next winner time, one winner a day
     const bookedDates = [];
     for (const p of await db.all('post_metrics', { channel: ['facebook', 'youtube'] })) if (p.scheduled_at && Date.parse(p.scheduled_at) >= NOW()) { const { ymd, h } = clock.parts(Date.parse(p.scheduled_at)); if (h === cfg.winnerAt[0]) bookedDates.push(ymd); }
     const slot = nextWinnerSlot({ clock, now: NOW(), bookedDates, days: cfg.days, at: cfg.winnerAt });
@@ -1064,7 +968,6 @@ async function main({ project, slug, flags, args }) {
     }
   }
 
-  // --- ledger, status, report ---------------------------------------------------------------------------------
   const LEDGER_QUEUE = path.join(LOOP_DIR, 'ledger-queue.json');
   function queueLedger(row) {
     if (DRY) return;
@@ -1126,7 +1029,6 @@ async function main({ project, slug, flags, args }) {
     if (pend.length) console.log(`Rounds in progress: ${pend.map((r) => `${r.roundId} (${r.changeLabel}, ${r.gate ? 'in review' : r.rendered ? 'made' : 'to make'})`).join(', ')}`);
   }
 
-  // --- tick (the scheduled job) ---------------------------------------------------------------------------------
   async function cmdTick() {
     if (getKey('CLIPLOOP_OFF')) { log('CLIPLOOP_OFF is set; nothing runs'); return 0; }
     if (!cfg.enabled) { log(`the clip loop is off for ${slug} (set modules.clip_loop: true in brand.yaml)`); return 0; }
@@ -1145,8 +1047,6 @@ async function main({ project, slug, flags, args }) {
     }
     let code = 0;
     try {
-      // 1. a quick read of the brand's TikTok numbers for the open lineages (read only); the list scan is skipped
-      //    when another job listed the account in the last 2 hours
       if (!flags['no-read']) {
         const tk = readJson(path.join(cacheDir(slug), 'tiktok', 'collector-state.json')) || {};
         const fresh = tk.lastCatalogAt && Date.now() - Date.parse(tk.lastCatalogAt) < 2 * 3600000;
@@ -1157,7 +1057,6 @@ async function main({ project, slug, flags, args }) {
         else if (r.code === 2) log('TikTok reading is not set up yet; judging on what is stored');
         else if (r.code !== 0) { partial = true; log(`tiktok-metrics exited ${r.code}; continuing`); }
       }
-      // 2. the loop: open, judge, make the rounds due
       log('2/3 open, judge, make');
       let L = await loadLoop();
       await cmdOpen(L);
@@ -1169,7 +1068,6 @@ async function main({ project, slug, flags, args }) {
       }
       if (pendingRounds().some((x) => x.needsRender && !x.rendered)) needMaker = true;
       const madeUnchecked = pendingRounds().filter((x) => x.rendered && !x.gate && !x.checked);
-      // the round maker: a headless Claude run renders edit plan rounds and looks at every made round's frames
       if (!DRY && !flags['no-maker'] && (needMaker || (cfg.roundMakerCheck && madeUnchecked.length))) {
         const bin = getKey('CLAUDE_BIN', 'claude');
         const brief = fs.readFileSync(script('commands/cliploop.md'), 'utf8').replace(/\$PLUGIN/g, PLUGIN_ROOT).replace(/\$CLIENT/g, slug);
@@ -1178,7 +1076,6 @@ async function main({ project, slug, flags, args }) {
         if (r.code !== 0) { partial = true; warn(`the round maker exited ${r.code ?? 'without a code'} (${r.err.slice(0, 160)}); the made rounds still go to review`); }
         L = await loadLoop();
       }
-      // 3. review and send: open a gate for what is new, publish approved winners, book approved rounds
       log('3/3 review gate, approved winners and rounds');
       await cmdGate(L);
       L = await loadLoop();
@@ -1204,7 +1101,6 @@ async function main({ project, slug, flags, args }) {
     return code;
   }
 
-  // --- dispatch -------------------------------------------------------------------------------------------------
   const cmd = args[0];
   if (cmd === 'open') { await cmdOpen(await loadLoop()); }
   else if (cmd === 'judge') { await cmdJudge(await loadLoop(), args[1] || null); }

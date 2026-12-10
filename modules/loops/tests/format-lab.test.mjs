@@ -1,5 +1,3 @@
-// The format test: which clip gets which format and when, how a format is scored, and that no variant posts
-// without passing the review page. No keys, no network: node --test modules/loops/tests/
 import { ROOT, tmp, runNode, makeGate } from '../../publish/tests/helpers.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -27,7 +25,7 @@ test('only approved clips are used, newest first, never twice in one test', () =
 });
 
 test('booking: the brand\'s times on its posting days, one post a slot, the halves of a pair 48 hours apart', () => {
-  const now = C.clockMs('2026-12-07', 6, 0);                                       // a Monday morning
+  const now = C.clockMs('2026-12-07', 6, 0);
   const want = Array.from({ length: 12 }, (_, i) => ({ pairId: `p${i}`, side: 'a' }));
   const first = bookSlots({ now, want, days: 3, tz: TZ });
   assert.equal(first.length, 12);
@@ -39,11 +37,9 @@ test('booking: the brand\'s times on its posting days, one post a slot, the halv
   const second = bookSlots({ now, want: first.map(x => ({ pairId: x.pairId, side: 'b' })), taken: first.map(x => x.at), lastByPair: Object.fromEntries(first.map(x => [x.pairId, x.at])), days: 6, tz: TZ });
   for (const s of second) assert.ok(Math.abs(s.at - first.find(x => x.pairId === s.pairId).at) >= 48 * 3600000);
   assert.ok(second.every(s => !first.some(f => f.at === s.at)));
-  // never too close, never a slot that is taken
   const late = C.clockMs('2026-12-07', 10, 30), one = C.clockMs('2026-12-07', 13, 0);
   const got = bookSlots({ now: late, want: [{ pairId: 'x' }], taken: [one], days: 0, tz: TZ });
   assert.equal(got.length, 1); assert.notEqual(got[0].at, C.clockMs('2026-12-07', 11, 0)); assert.notEqual(got[0].at, one);
-  // the brand's own skip days and times
   const sat = bookSlots({ now, want: [{ pairId: 'q' }], days: 6, tz: TZ, times: ['08:30'], weekdays: [6] });
   assert.equal(C.weekday(C.parts(sat[0].at).ymd), 6); assert.equal(C.parts(sat[0].at).mi, 30);
 });
@@ -111,8 +107,6 @@ test('an Instagram trial for a format takes its own times, and a variant passes 
   assert.equal(variantStage({ mp4: '/v.mp4', review: { gateDir: '/g', id: 'x' } }, { patch: {} }), 'post');
 });
 
-// ---- the command line, offline ----------------------------------------------------------------------------
-
 function brandHome() {
   const home = tmp('sm-lab-home-');
   const proj = path.join(home, 'projects', 'acme'); fs.mkdirSync(proj, { recursive: true });
@@ -159,15 +153,12 @@ test('a variant never posts until its exact file is approved on the review page'
   assert.ok(fs.existsSync(path.join(gate, 'index.html')), 'the review page is in the folder');
   assert.doesNotMatch(lab(b, ['tick']).stdout, new RegExp(`REFUSED ${slug}`), 'not submitted yet: it just waits');
 
-  // a stamp typed by hand
   fs.writeFileSync(path.join(gate, 'selections.json'), JSON.stringify({ mode: 'creative', approved: [{ id: slug }], rejected: [], fixes: [], _submitted: { via: 'review-server', at: new Date().toISOString() } }));
   assert.match(lab(b, ['tick']).stdout, new RegExp(`REFUSED ${slug}: the stamp on selections\\.json does not match`));
-  // approved for real, then the file changed
   const { makeStamp } = await import('../../publish/approval.mjs');
   fs.writeFileSync(path.join(gate, 'selections.json'), JSON.stringify(makeStamp(gate, { mode: 'creative', approved: [{ id: slug }], rejected: [], fixes: [] })));
   fs.appendFileSync(v, ' edited later');
   assert.match(lab(b, ['tick']).stdout, new RegExp(`REFUSED ${slug}: variant\\.mp4 is not a file the reviewer approved`));
-  // rejected: never tried again
   fs.writeFileSync(path.join(gate, 'selections.json'), JSON.stringify(makeStamp(gate, { mode: 'creative', approved: [], rejected: [slug], fixes: [] })));
   lab(b, ['tick']);
   assert.equal(state(b).posts.find(p => p.slug === slug).failed, 'rejected at review');

@@ -1,24 +1,4 @@
 #!/usr/bin/env node
-/**
- * podcast-brand.mjs — brand a composed 1080x1920 podcast clip as a "framed card":
- * the video is inset with ROUNDED corners on a background mat, wrapped by a single
- * accent border, with the show logo top-left (optional) and a topic lower third that is
- * FULLY VISIBLE FROM FRAME 0 (fast scrollers never see a hook that fades in) and swipes away
- * after a few seconds.
- *
- * Everything that names the show comes from the client's brand.yaml (see brandConfig below):
- *   show_card.label (else sources.podcast.name), show_card.handle (else handles.instagram),
- *   show_card.logo (a PNG path, relative to the project folder; optional), brand.colors.accent,
- *   brand.fonts.hook (the topic) and brand.fonts.body (label and handle pill).
- * Flags override the brand file for one run.
- *
- * Usage:
- *   node podcast-brand.mjs --input <mp4> --topic "Your first sales hire" [--client <slug>] \
- *     [--mat blur|dark|gold] [--out <mp4>] [--logo <png>] [--accent EBB94A] \
- *     [--label "<show name>"] [--handle @handle] [--life 5.6] [--slide 0] [--dur <sec>]
- *   --slide N   seconds of fade/slide-in for the lower third. 0 (default) = on from frame 0;
- *               0.45 gives the old swoop in.
- */
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
@@ -31,13 +11,8 @@ const execFileP = promisify(execFile);
 
 const USAGE = 'usage: podcast-brand.mjs --input <mp4> --topic "<topic>" [--client <slug>] [--mat blur|dark|gold] [--out <mp4>] [--logo <png>] [--accent HEX] [--label "<show>"] [--handle @h] [--life 5.6] [--slide 0] [--dur <sec>]';
 
-/** A Google Fonts css2 family parameter for a face name ("DM Serif Display" -> "DM+Serif+Display"). */
 export const gfFamily = (name) => String(name).trim().replace(/\s+/g, '+');
 
-/**
- * The show card's look for one client, from brand.yaml. Pure: no file reads beyond the logo
- * existence check, so tests can call it with a parsed project.
- */
 export function brandConfig(project, over = {}) {
   const get = (k, d) => projectGet(project, k, d);
   const logoRaw = over.logo || get('show_card.logo', '');
@@ -58,7 +33,6 @@ export function brandConfig(project, over = {}) {
   };
 }
 
-/** The plan.card block the studio renderer's card look reads. */
 export function cardBlock(cfg, topic, lifeS = 5.6) {
   return { topic: String(topic), label: cfg.label, handle: cfg.handle, lifeS: Number(lifeS), logo: cfg.logo && fs.existsSync(cfg.logo) ? cfg.logo : null };
 }
@@ -79,25 +53,18 @@ const CLIENT = clientSlug(argv);
 const project = CLIENT ? await loadProject(CLIENT) : null;
 const cfg = brandConfig(project, { logo: flag('logo'), accent: flag('accent'), label: flag('label'), handle: flag('handle') });
 const { chromium } = await import('playwright');
-const mat = flag('mat', 'blur');           // blur | dark | gold
+const mat = flag('mat', 'blur');
 const out = flag('out', input.replace(/\.mp4$/i, '') + `-${mat}.mp4`);
 const logo = cfg.logo;
 const accent = cfg.accent;
 const label = cfg.label;
 const handle = cfg.handle;
 const LIFE = Number(flag('life', 5.6));
-const dur = flag('dur');                    // optional: trim output to N seconds (for samples)
+const dur = flag('dur');
 const fps = 30;
 const W = 1080, H = 1920;
-const SLIDE = Number(flag('slide', 0)), OUT_T = 0.6;   // --slide 0 = visible at t=0 (default); 0.45 = the old swoop
-// framed card geometry (keeps the 9:16 video aspect; uniform-ish margin).
-// FLUSH BY CONSTRUCTION: the video is scaled to the
-// border's OUTER rect (INW x INH at X0,Y0) and the 12px accent stroke is drawn ON TOP of
-// its outer edge, so the video meets the stroke's inner edge with zero mat gap and the
-// visible corner radius equals the border's inner radius (R - BORDER). Do NOT inset the
-// video by the stroke width; the underlap is what makes seams impossible. If a "mat
-// ring" ever shows inside the border, the ring is baked into the INPUT, not this geometry.
-const INW = 992, INH = 1764, X0 = 44, Y0 = Math.round((H - INH) / 2); // 78
+const SLIDE = Number(flag('slide', 0)), OUT_T = 0.6;
+const INW = 992, INH = 1764, X0 = 44, Y0 = Math.round((H - INH) / 2);
 const R = 44, BORDER = 12;
 const DARK = '0x14130f';
 
@@ -109,7 +76,6 @@ const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'podbrand-'));
 const browser = await chromium.launch();
 
-// ---- 1. lower-third frames -> alpha mov ----
 const LT_HTML = `<!doctype html><html><head><meta charset="utf-8">
 <link href="https://fonts.googleapis.com/css2?family=${gfFamily(cfg.topicFont)}:wght@600;700&family=${gfFamily(cfg.bodyFont)}:wght@600;700&display=swap" rel="stylesheet">
 <style>*{margin:0;box-sizing:border-box}html,body{width:${W}px;height:${H}px;background:transparent;overflow:hidden;font-family:'${cfg.bodyFont}',sans-serif}
@@ -135,7 +101,6 @@ window.__render=render;</script></body></html>`;
 const ltMov = path.join(tmp, 'lt.mov');
 await execFileP(FFMPEG, ['-y', '-framerate', String(fps), '-i', path.join(tmp, 'lt-%05d.png'), '-c:v', 'qtrle', '-pix_fmt', 'argb', ltMov, '-loglevel', 'error'], { maxBuffer: 1 << 26 });
 
-// ---- 2. rounded-rect MASK png (white rrect on black, inset size) ----
 const maskPng = path.join(tmp, 'mask.png');
 {
   const f = path.join(tmp, 'mask.html');
@@ -146,7 +111,6 @@ const maskPng = path.join(tmp, 'mask.png');
   await page.close();
 }
 
-// ---- 3. accent FRAME border png (transparent, single rounded stroke + soft shadow) ----
 const framePng = path.join(tmp, 'frame.png');
 {
   const f = path.join(tmp, 'frame.html');
@@ -159,8 +123,6 @@ const framePng = path.join(tmp, 'frame.png');
 }
 await browser.close();
 
-// ---- 4. composite ----
-// backdrop per mat: blur = darkened blurred zoom; dark/gold (or accent) = solid fill from the frame.
 const bgFilter = mat === 'blur'
   ? `[vbg]scale=${W/4}:${H/4},gblur=sigma=12,eq=brightness=-0.10:saturation=0.92,scale=${W}:${H},setsar=1[bg]`
   : `[vbg]drawbox=x=0:y=0:w=iw:h=ih:t=fill:c=${(mat === 'gold' || mat === 'accent') ? accent.replace('#','0x') : DARK}[bg]`;
@@ -176,7 +138,6 @@ const fc =
   (hasLogo ? `[1:v]scale=132:-1[lg];[c2][lg]overlay=${X0+22}:${Y0+22}[c3];` : `[c2]null[c3];`) +
   `[c3][4:v]overlay=0:0[outv]`;
 
-// input 1 is the logo; with no logo a 1x1 transparent color source holds its place so the indexes stay put
 const logoIn = hasLogo ? ['-i', logo] : ['-f', 'lavfi', '-i', 'color=c=black@0:s=2x2:d=1'];
 const args = ['-y', '-i', input, ...logoIn, '-i', ltMov, '-i', maskPng, '-i', framePng,
   '-filter_complex', fc, '-map', '[outv]', '-map', '0:a?'];

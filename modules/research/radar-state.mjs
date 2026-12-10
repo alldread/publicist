@@ -1,39 +1,4 @@
 #!/usr/bin/env node
-/**
- * radar-state.mjs: the state engine for the trend radar (/radar). The judgment (what is a
- * trend, how well it fits, writing the takes) lives in commands/radar.md and
- * rules/trend-radar.md; this script owns the files, the aging rules, the gates and the page.
- *
- * Files live in the brand's radar folder (paths.radar, default <brand>/research/radar):
- *   trends.json   the live board          archive.json  everything that left (dedup memory, resurgence pool)
- *   killed.json   the permanent no list   status.json   the last run's result
- *   radar.html    the board as one page you open in a browser
- *
- *   radar-state.mjs preflight --client <slug>            the run briefing (board, dedup index, kill derived gates, tenure)
- *   radar-state.mjs check <run.json> --client <slug>     dry gate check, writes nothing, exit 1 when anything would be blocked
- *   radar-state.mjs commit <run.json> --client <slug>    merge a run, apply every rule, render the page
- *   radar-state.mjs kill <id> --reason <r> [--note "..."]  never show this card again (reasons below)
- *   radar-state.mjs unkill <id>...                       undo a kill
- *   radar-state.mjs retire <id>... --why "<reason>"      archive cards on demand
- *   radar-state.mjs rotate-embeds [--force]              pick fresh example videos now
- *   radar-state.mjs mark-failed                          record a failed run (the page shows it)
- *   radar-state.mjs reset                                empty the board (archive kept)
- *   radar-state.mjs page [--out file.html]               render the page again
- *
- * Run file shape:
- *   { result: "ok"|"degraded", creditsUsed, apifyCost,
- *     newTrends: [<full card>], confirmed: [{ id, examples?, embed?, status?, momentum?, lane?, fit? }],
- *     regen: [{ id, takes: [...] }], notes: { rejected: [{ candidate, source, verdict, note }] } }
- * A card: { id, name, type: audio|format|interactive, status: rising|peaking|fading, lane: momentum|durable,
- *   why, howItWorks, audio?: { name, link }, examples: [{ url, platform, creator, views }],
- *   momentum?: { heat 1-5, note, direction?, obs: [{ metric, value, label? }] },
- *   fit: { mechanic, against, score, why }, takes: [{ title, hook, beats: [], onScreenText, caption }] }
- *
- * Kill reasons: not-funny, off-brand, seen-it, too-hard, too-young, just-no. Three kills of one
- * reason (or one card type) turn into a gate the next run applies before it writes anything.
- * A kill is not an archive: an archived card can come back when it trends again, a killed one
- * never does (blocked by id and by name).
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -43,21 +8,57 @@ import { projectGet, wantsHelp } from '../../lib/env.mjs';
 import { notify } from '../../lib/notify.mjs';
 import { brandTheme, renderPage, card as cardHtml, pill, copyButton, esc } from './lib/page.mjs';
 
+const HELP = `
+radar-state.mjs: the state engine for the trend radar (/radar). The judgment (what is a
+trend, how well it fits, writing the takes) lives in commands/radar.md and
+rules/trend-radar.md; this script owns the files, the aging rules, the gates and the page.
+
+Files live in the brand's radar folder (paths.radar, default <brand>/research/radar):
+  trends.json   the live board          archive.json  everything that left (dedup memory, resurgence pool)
+  killed.json   the permanent no list   status.json   the last run's result
+  radar.html    the board as one page you open in a browser
+
+  radar-state.mjs preflight --client <slug>            the run briefing (board, dedup index, kill derived gates, tenure)
+  radar-state.mjs check <run.json> --client <slug>     dry gate check, writes nothing, exit 1 when anything would be blocked
+  radar-state.mjs commit <run.json> --client <slug>    merge a run, apply every rule, render the page
+  radar-state.mjs kill <id> --reason <r> [--note "..."]  never show this card again (reasons below)
+  radar-state.mjs unkill <id>...                       undo a kill
+  radar-state.mjs retire <id>... --why "<reason>"      archive cards on demand
+  radar-state.mjs rotate-embeds [--force]              pick fresh example videos now
+  radar-state.mjs mark-failed                          record a failed run (the page shows it)
+  radar-state.mjs reset                                empty the board (archive kept)
+  radar-state.mjs page [--out file.html]               render the page again
+
+Run file shape:
+  { result: "ok"|"degraded", creditsUsed, apifyCost,
+    newTrends: [<full card>], confirmed: [{ id, examples?, embed?, status?, momentum?, lane?, fit? }],
+    regen: [{ id, takes: [...] }], notes: { rejected: [{ candidate, source, verdict, note }] } }
+A card: { id, name, type: audio|format|interactive, status: rising|peaking|fading, lane: momentum|durable,
+  why, howItWorks, audio?: { name, link }, examples: [{ url, platform, creator, views }],
+  momentum?: { heat 1-5, note, direction?, obs: [{ metric, value, label? }] },
+  fit: { mechanic, against, score, why }, takes: [{ title, hook, beats: [], onScreenText, caption }] }
+
+Kill reasons: not-funny, off-brand, seen-it, too-hard, too-young, just-no. Three kills of one
+reason (or one card type) turn into a gate the next run applies before it writes anything.
+A kill is not an archive: an archived card can come back when it trends again, a killed one
+never does (blocked by id and by name).
+ `;
+
 export const KILL_REASONS = ['not-funny', 'off-brand', 'seen-it', 'too-hard', 'too-young', 'just-no'];
 
 export const LIMITS = Object.freeze({
-  fading_days: 5,            // a momentum card unconfirmed this long fades
-  archive_days: 10,          // and leaves the board after this long
+  fading_days: 5,
+  archive_days: 10,
   board_cap: 15,
-  durable_cap: 5,            // evergreen formats, exempt from board cap eviction
+  durable_cap: 5,
   durable_fading_days: 14,
   durable_archive_days: 21,
-  durable_max_tenure_days: 45,   // then it rests (a sabbatical), and may come back later
+  durable_max_tenure_days: 45,
   durable_rest_days: 14,
-  embed_rotate_days: 3,      // the example video changes every few days so the board never goes stale
-  embed_min_views: 100000,   // a rotation candidate still has to be a real outlier
+  embed_rotate_days: 3,
+  embed_min_views: 100000,
   embed_history: 4,
-  audio_reserved: 3,         // momentum slots kept for sound led cards
+  audio_reserved: 3,
 });
 
 export function limitsOf(project) {
@@ -79,9 +80,6 @@ export function dedupIndex(trends, archive) {
   };
 }
 
-// ---- embed rotation ----------------------------------------------------------------------
-// The example video walks through the card's newest proven examples on a short clock and
-// remembers its last few picks. Without this a card locks onto its first big video forever.
 export function embedFromUrl(u = '') {
   let m = u.match(/tiktok\.com\/@[^/]+\/video\/(\d+)/);
   if (m) return { platform: 'tiktok', id: m[1] };
@@ -96,7 +94,6 @@ export function embedCandidates(card, hist, L = LIMITS) {
   const pool = [];
   for (const e of card.examples || []) {
     const p = embedFromUrl(e.url);
-    // an unmeasured example never becomes the embed: with no view count we cannot tell an outlier from a nobody
     if (!p || typeof e.views !== 'number' || e.views < L.embed_min_views) continue;
     pool.push({ ...p, url: e.url, views: e.views, creator: e.creator || '', addedAt: e.addedAt || card.firstSeen });
   }
@@ -105,7 +102,6 @@ export function embedCandidates(card, hist, L = LIMITS) {
   return use.sort((a, b) => (b.addedAt || '').localeCompare(a.addedAt || '') || (b.views || 0) - (a.views || 0));
 }
 
-/** spread rotation days by a stable hash of the id, so the whole board never changes on one day */
 export function staggerDay(id, d, L = LIMITS) {
   const off = [...id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % L.embed_rotate_days;
   return addDays(d, -off);
@@ -118,7 +114,6 @@ function installEmbed(card, e, d, L) {
 }
 
 export function rotateEmbed(card, runEmbed, d, L = LIMITS) {
-  // the run's pick always joins the example pool, even when it does not win today
   if (runEmbed?.url && !(card.examples || []).some((e) => e.url === runEmbed.url)) {
     (card.examples = card.examples || []).push({ url: runEmbed.url, platform: runEmbed.platform, creator: runEmbed.creator, views: runEmbed.views, addedAt: d, note: 'embed candidate from the run' });
   }
@@ -128,7 +123,6 @@ export function rotateEmbed(card, runEmbed, d, L = LIMITS) {
     if (best) installEmbed(card, best, d, L);
     return;
   }
-  // a much bigger example (3x) installs now, but joins the history so it rotates away on schedule
   const p = runEmbed?.url ? embedFromUrl(runEmbed.url) : null;
   if (p && !hist.includes(p.id) && (runEmbed.views || 0) > 3 * (card.embed.views || 0)) {
     installEmbed(card, { ...p, url: runEmbed.url, views: runEmbed.views, creator: runEmbed.creator }, d, L);
@@ -140,8 +134,6 @@ export function rotateEmbed(card, runEmbed, d, L = LIMITS) {
   else card.embedRotatedAt = d;
 }
 
-// ---- momentum ----------------------------------------------------------------------------
-/** append observations; direction comes from the latest two same metric points (15% either way beats the run's guess) */
 export function applyMomentum(card, m, d) {
   if (!m) return;
   const cur = card.momentum || { series: [] };
@@ -166,11 +158,9 @@ function archiveCard(trends, archive, card, why, d) {
   archive.archived = [{ ...card, archivedAt: d, archivedWhy: why }, ...archive.archived.filter((t) => t.id !== card.id)];
 }
 
-// ---- kills -------------------------------------------------------------------------------
 export function killSets(store) {
   return { ids: new Set(store.killed.map((k) => k.id)), names: new Set(store.killed.map((k) => norm(k.name)).filter(Boolean)) };
 }
-/** three kills of one reason or one type become a gate the command applies before it writes a card */
 export function derivedGates(killed) {
   const tally = (f) => killed.reduce((a, k) => { const v = f(k); a[v] = (a[v] || 0) + 1; return a; }, {});
   const reasons = tally((k) => k.reason || 'unknown');
@@ -188,12 +178,6 @@ export function derivedGates(killed) {
   };
 }
 
-// ---- the merge -----------------------------------------------------------------------------
-/**
- * Pure: merge a run into { trends, archive, killed } for day d. Returns { trends, archive, killed, counts, log }.
- * Order: kills, confirmations (with re-audits), new cards and resurgences, regenerated takes,
- * embed rotation, aging and tenure, the durable cap, the board cap (momentum only), then a heal pass.
- */
 export function mergeRun(state, run, d, { limits = LIMITS, gates } = {}) {
   const L = limits;
   const trends = structuredClone(state.trends);
@@ -247,7 +231,6 @@ export function mergeRun(state, run, d, { limits = LIMITS, gates } = {}) {
     const buried = archive.archived.find((t) => t.id === card.id);
     if (buried?.cooldownUntil && buried.cooldownUntil > d) { log.push(`"${card.id}" is resting until ${buried.cooldownUntil}`); counts.blocked++; continue; }
     if (buried) {
-      // a resurgence keeps its original firstSeen so the history stays honest
       archive.archived = archive.archived.filter((t) => t.id !== card.id);
       const back = { ...buried, ...card, firstSeen: buried.firstSeen, lastConfirmed: d, sightings: (buried.sightings || 1) + 1, resurged: d };
       delete back.archivedAt; delete back.archivedWhy; delete back.cooldownUntil;
@@ -295,7 +278,6 @@ export function mergeRun(state, run, d, { limits = LIMITS, gates } = {}) {
     if (idle > fadeAfter && t.status !== 'fading') t.status = 'fading';
   }
 
-  // touched today is the first eviction key, fit breaks ties inside each group
   const evictionOrder = (a, b) => (a.lastConfirmed === d) - (b.lastConfirmed === d) || (scoreOf(a.fit) ?? 0) - (scoreOf(b.fit) ?? 0);
   const durables = () => trends.trends.filter((t) => laneOf(t) === 'durable');
   if (durables().length > L.durable_cap) {
@@ -320,7 +302,6 @@ export function mergeRun(state, run, d, { limits = LIMITS, gates } = {}) {
   return { trends, archive, killed, counts, log, gate };
 }
 
-// ---- the page ----------------------------------------------------------------------------
 const STATUS_ORDER = { rising: 0, peaking: 1, fading: 2 };
 export function renderRadarPage(project, trends, status = {}) {
   const theme = brandTheme(project);
@@ -363,11 +344,10 @@ ${k.onScreenText ? `<p class="quiet">On screen: ${esc([].concat(k.onScreenText).
   });
 }
 
-// ---- the commands ----------------------------------------------------------------------------
 export async function main(argv = process.argv.slice(2)) {
   const [cmd, ...rest] = positionals(argv);
   if (!cmd || wantsHelp(argv)) {
-    console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('*/')[0].replace(/^#!.*\n\/\*\*?/, '').replace(/^ \* ?/gm, ''));
+    console.log(HELP);
     return 0;
   }
   const st = await openState('radar', { argv });

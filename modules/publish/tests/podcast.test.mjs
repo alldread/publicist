@@ -1,6 +1,4 @@
-// Podcast publishing: help, dry runs, the approval refusals, release timing, the pointer, the autopilot states.
-// No keys, no network: node --test modules/publish/tests/podcast.test.mjs
-import { ROOT, tmp, runNode, makeGate } from './helpers.mjs';   // first: sets a throwaway stamp key and env
+import { ROOT, tmp, runNode, makeGate } from './helpers.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -9,7 +7,6 @@ import YAML from 'yaml';
 
 const P = name => `modules/publish/podcast/${name}`;
 
-/** A throwaway brand "acme": the example brand, its podcast block changed by extra. */
 function brandHome(extra = {}) {
   const home = tmp('sm-pod-home-');
   const dir = path.join(home, 'projects', 'acme'); fs.mkdirSync(dir, { recursive: true });
@@ -66,15 +63,12 @@ test('a real Captivate send refuses without a stamped approval, before any key o
   check(await makeGate({ items: [episode()], stamped: null }), /no selections\.json/);
   check(await makeGate({ items: [episode()], approve: ['ep12'], stamped: 'forged' }), /does not match/);
   check(await makeGate({ items: [episode()], reject: ['ep12'] }), /not approved .*rejected/);
-  // approved, but a different file than the one approved
   const g = await makeGate({ items: [episode()], approve: ['ep12'] });
   const other = path.join(tmp('sm-pod-other-'), 'ep12-audio.mp3'); fs.writeFileSync(other, 'not the approved file');
   const r = runNode(P('captivate.mjs'), ['publish', '--client', 'acme', '--file', other, '--title', 'E12', '--number', '12', '--description-file', notesFile(), '--gate', g, '--id', 'ep12'], b.env);
   assert.equal(r.status, 1); assert.match(r.stderr, /not a file the reviewer approved/);
-  // approved and the right file: the approval passes and it stops at the missing key, still before the network
   const ok = runNode(P('captivate.mjs'), args(g), b.env);
   assert.equal(ok.status, 1); assert.match(ok.stderr, /missing key: CAPTIVATE_USER_ID/);
-  // an update (how the release publishes) needs the approval too
   const up = runNode(P('captivate.mjs'), ['update', 'abc', '--client', 'acme', '--status', 'Published'], b.env);
   assert.equal(up.status, 1); assert.match(up.stderr, /needs --gate/);
 });
@@ -90,7 +84,7 @@ test('release gate builds an episode item; stage refuses without approval and dr
   const data = JSON.parse(fs.readFileSync(path.join(gateDir, 'data.json'), 'utf8'));
   const it = data.creatives[0];
   assert.equal(it.kind, 'episode'); assert.equal(it.number, 12); assert.deepEqual(it.assets, ['ep12-audio.mp3']);
-  assert.equal(it.releaseAt, '2030-01-15T07:00:00-06:00');                        // the next Tuesday, 7 AM in the brand's zone
+  assert.equal(it.releaseAt, '2030-01-15T07:00:00-06:00');
   assert.ok(fs.existsSync(path.join(gateDir, 'ep12-audio.mp3')) && fs.existsSync(path.join(gateDir, 'qc-report.md')) && fs.existsSync(path.join(gateDir, 'index.html')));
   const refused = runNode(P('release.mjs'), ['stage', '--client', 'acme', '--gate', gateDir, '--id', 'ep12'], b.env);
   assert.equal(refused.status, 1); assert.match(refused.stderr, /no selections\.json/);
@@ -105,16 +99,16 @@ test('release timing: the brand\'s weekday and time in its own zone, one per rel
   const { podcastConfig, releaseIso, nextDate, respace, dueNow, releaseDayAfter } = await import('../podcast/release.mjs');
   const cfg = podcastConfig({ slug: 'x', data: { posting: { timezone: 'America/Chicago' }, podcast: { release: { weekday: 'tuesday', time: '07:00' } } } });
   assert.equal(releaseIso('2030-01-15', cfg), '2030-01-15T07:00:00-06:00');
-  assert.equal(releaseIso('2030-03-12', cfg), '2030-03-12T07:00:00-05:00');       // after the clocks change
+  assert.equal(releaseIso('2030-03-12', cfg), '2030-03-12T07:00:00-05:00');
   assert.equal(releaseDayAfter('2030-01-15', cfg), '2030-01-22');
   const at = s => Date.parse(s);
   const empty = { paused: false, items: [] };
-  assert.equal(nextDate(empty, cfg, at('2030-01-15T06:00:00-06:00')), '2030-01-15'); // release day, before the time: today
-  assert.equal(nextDate(empty, cfg, at('2030-01-15T07:30:00-06:00')), '2030-01-22'); // too late: next week
+  assert.equal(nextDate(empty, cfg, at('2030-01-15T06:00:00-06:00')), '2030-01-15');
+  assert.equal(nextDate(empty, cfg, at('2030-01-15T07:30:00-06:00')), '2030-01-22');
   assert.equal(nextDate(empty, cfg, at('2030-01-13T10:00:00-06:00')), '2030-01-15');
   assert.equal(nextDate({ items: [{ ep: 1, status: 'queued', releaseOn: '2030-01-22' }] }, cfg, at('2030-01-13T10:00:00-06:00')), '2030-01-29');
   const q = respace({ lastReleaseOn: '2030-01-22', items: [{ ep: 2, status: 'queued', releaseOn: '2030-01-22' }, { ep: 3, status: 'queued', releaseOn: '2030-01-22' }] }, cfg);
-  assert.deepEqual(q.items.map(i => i.releaseOn), ['2030-01-29', '2030-02-05']);  // a held backlog never goes out at once
+  assert.deepEqual(q.items.map(i => i.releaseOn), ['2030-01-29', '2030-02-05']);
   const one = () => ({ paused: false, items: [{ ep: 5, status: 'queued', releaseOn: '2030-01-15' }] });
   assert.equal(dueNow(one(), cfg, at('2030-01-15T06:59:00-06:00')).do, 'wait');
   assert.equal(dueNow(one(), cfg, at('2030-01-15T07:00:00-06:00')).do, 'release');
@@ -171,12 +165,11 @@ test('autopilot: off by default; each state leads to the right step; staging onl
   assert.equal(nextStep({ phase: 'idle', lastCheck: new Date(now - 2 * H).toISOString() }, { now, force: true }).do, 'check');
   const review = { phase: 'review', readyAt: new Date(now - H).toISOString() };
   assert.equal(nextStep(review, { now, gateStamp: { ok: false, why: 'no selections.json' } }).do, 'wait');
-  assert.equal(nextStep(review, { now, gateStamp: { ok: false, why: 'the stamp does not match' } }).do, 'wait');   // a hand written file stages nothing
+  assert.equal(nextStep(review, { now, gateStamp: { ok: false, why: 'the stamp does not match' } }).do, 'wait');
   assert.equal(nextStep(review, { now, gateStamp: { ok: true, approved: true } }).do, 'stage');
   assert.equal(nextStep(review, { now, gateStamp: { ok: true, approved: false } }).do, 'drop');
   assert.equal(nextStep({ ...review, readyAt: new Date(now - (REMIND_AFTER_H + 1) * H).toISOString() }, { now, gateStamp: null }).do, 'remind');
 
-  // a real brand with the autopilot on, waiting on a stamped gate: a dry tick says it would stage
   const on = brandHome({ autopilot: { enabled: true } });
   const gate = await makeGate({ items: [episode()], approve: ['ep12'] });
   const st = path.join(on.cache, 'acme', 'state'); fs.mkdirSync(st, { recursive: true });

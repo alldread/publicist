@@ -1,12 +1,4 @@
 #!/usr/bin/env node
-// voice-video.mjs: a video's full read in the brand's own ElevenLabs voice. Money as words (modules/voice/spoken.mjs),
-// chunks under 4,500 characters at paragraph breaks, stitched with previous_request_ids so the delivery carries across
-// chunks.
-//   node voice-video.mjs <videoDir> --client <slug> [--script <file>] [--voice-id <id>] [--model eleven_v3]
-//        [--settings '<json>'] [--dry-run]                                            -> <videoDir>/animatic/voice.mp3
-// The voice: --voice-id, else the env variable that brand.yaml voice.elevenlabs.voice_id_env names (a voice id is not a
-// secret, but it stays out of brand.yaml like every id). The key: ELEVENLABS_API_KEY. --dry-run prints what would be
-// read and its length, and calls nothing (ElevenLabs charges by the character).
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -47,7 +39,6 @@ for (const [i, text] of chunks.entries()) {
   if (i < chunks.length - 1) body.next_text = chunks[i + 1].slice(0, 300);
   const call = (b) => fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(vid)}?output_format=mp3_44100_128`, { method: 'POST', headers: { 'xi-api-key': K, 'Content-Type': 'application/json' }, body: JSON.stringify(b) });
   let r = await call(body);
-  // a model that does not take request stitching gets the plain request
   if (r.status === 400) { const { previous_request_ids, next_text, ...plain } = body; r = await call(plain); }
   if (!r.ok) die(`chunk ${i}: ${r.status} ${(await r.text()).slice(0, 200)}`);
   const rid = r.headers.get('request-id'); if (rid) ids.push(rid);

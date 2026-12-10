@@ -1,5 +1,3 @@
-// The Instagram trial ladder: timing, the one change per step, the numbers read back, and the approval check.
-// No keys, no network: node --test modules/loops/tests/
 import { ROOT, tmp, runNode, makeGate } from '../../publish/tests/helpers.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -19,7 +17,7 @@ const clip = (mainYmd, extra = {}) => ({ mainAt: iso(mainYmd, 9), hookAltFile: '
 const FIX = path.join(ROOT, 'modules', 'loops', 'tests', 'fixtures', 'trials');
 
 test('the first trial goes out the day before the main post, never on a skip day and never after it', () => {
-  const now = at('2026-12-02', 22);                                         // a Wednesday night
+  const now = at('2026-12-02', 22);
   const clips = { a: clip('2026-12-04'), mon: clip('2026-12-07'), sent: clip('2026-11-27'), tomorrow: clip('2026-12-03') };
   const { assign, skip } = planLadder(clips, cfg, now);
   const f = id => assign.find(x => x.id === id && x.step === 'first');
@@ -117,7 +115,7 @@ test('numbers come back: links matched to the account\'s media, insights read, t
     a: { steps: { first: {}, zoom: { changed: 'zoom' }, hook: { changed: 'none' } } },
     b: { steps: { first: {}, hook: { changed: 'none' } } },
     c: { steps: { first: {}, hook: { changed: 'words' } } },
-    d: { steps: { first: {}, zoom: {} } },                                  // no numbers yet: left out
+    d: { steps: { first: {}, zoom: {} } },
   };
   const results = { a: { first: { views: 100 }, hook: { views: 150 }, zoom: { views: 90 } }, b: { first: { views: 200 }, hook: { views: 260 } }, c: { first: { views: 50 }, hook: { views: 40 } }, d: { first: { views: 10 } } };
   const rows = variableReport(st, results);
@@ -131,8 +129,6 @@ test('numbers come back: links matched to the account\'s media, insights read, t
   assert.deepEqual(refeedPicks({ now, clips: ladder, results: res, offered: ['done'], n: 5 }).map(p => p.key), ['old2', 'old1']);
 });
 
-// ---- the command line, offline ----------------------------------------------------------------------------
-
 function brandHome() {
   const home = tmp('sm-trials-home-');
   const proj = path.join(home, 'projects', 'acme'); fs.mkdirSync(proj, { recursive: true });
@@ -141,7 +137,6 @@ function brandHome() {
   fs.writeFileSync(path.join(proj, 'brand.yaml'), YAML.stringify(y));
   return { home, env: { PUBLICIST_HOME: home, PUBLICIST_CACHE_DIR: path.join(home, 'cache'), PUBLICIST_NOTIFY_CMD: 'true' } };
 }
-/** A main post day whose day before is not a Sunday and is still ahead of us. */
 function mainDay() {
   let d = C.ymdShift(C.ymd(), 2);
   if (C.weekday(C.ymdShift(d, -1)) === 0) d = C.ymdShift(d, 1);

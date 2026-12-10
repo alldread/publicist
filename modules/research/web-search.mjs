@@ -1,19 +1,4 @@
 #!/usr/bin/env node
-/**
- * web-search.mjs: real web search results through a real Google Chrome window, for unattended
- * runs that have no WebSearch tool. In a Claude Code session, WebSearch is simpler; use this
- * only when a scheduled run needs links.
- *
- * DuckDuckGo first, Bing only when DuckDuckGo gives fewer than three links. Ads are dropped.
- * Nothing is invented: every link is one a person would have clicked. The browser keeps its
- * own profile under the cache folder, separate from your everyday Chrome.
- *
- *   node web-search.mjs --queries '["garden center pricing","nursery staff turnover"]' [--max 10] [--engine ddg|bing]
- *
- * Prints JSON: { "<query>": [{ "url": "...", "title": "..." }, ...], ... }
- * Needs Google Chrome installed and the playwright package (root package.json). The window
- * opens off screen for a moment per query; that is normal.
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { cacheDir, wantsHelp } from '../../lib/env.mjs';

@@ -1,13 +1,4 @@
 #!/usr/bin/env node
-/**
- * ideas-page.mjs: the ideas bank as one standalone HTML page, in the brand's own colors.
- *
- *   node ideas-page.mjs --client <slug> [--dir <state folder>] [--out <file.html>]
- *
- * ideas-state.mjs renders it by itself after every change (commit, refresh, kill, script); run this
- * only to render it again by hand. It reads ideas.json from the state folder and writes ideas.html
- * next to it. The page carries what a person reads and nothing that points into a private recording.
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -50,7 +41,6 @@ function ideaCard(t, typeWords, { lead = false } = {}) {
 <dt>What a plain AI already says</dt><dd>${esc(t.aiTest?.aiAnswer || '')}</dd>
 <dt>What it misses, and this video teaches</dt><dd><ul>${(t.aiTest?.misses || []).map((m) => `<li>${esc(m)}</li>`).join('')}</ul></dd>
 </dl>`;
-  // this week's cards open with the full case for the idea; older ones stay short and fold it away
   const body = `<p class="lead">${esc(t.promise)}</p>
 ${lead ? `<p>${esc(t.storyLine)}</p>
 ${quote ? `<blockquote><p>${esc(quote.quote)}</p><p class="quiet">${esc(quote.label)}</p></blockquote>` : ''}
@@ -78,7 +68,6 @@ function skeletonText(t) {
   return lines.join('\n').trim();
 }
 
-// an idea card is long reading: a wider column than the shared default keeps lines near 60 characters
 const WIDE = '<style>#this-week .grid, #still-good .grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 30rem), 1fr)); }</style>';
 
 export function renderIdeasPage(board, project, { typeWords = {} } = {}) {

@@ -1,16 +1,4 @@
 #!/usr/bin/env node
-/**
- * articles-volumes.mjs: search volume per phrase for the articles engine's picker.
- *
- * Reads the brand's saved keywords from OpenSEO (list_saved_keywords: it reads OpenSEO's own
- * database and spends NO credits) and writes <cache>/<brand>/articles/volumes.json
- *   { updatedAt, phrases: { "<phrase lowercased>": { v, kd } } }
- * pickNext() ranks questions by that file, so the phrases with the most searches and the least
- * competition get written first. No OpenSEO: the file is simply absent and the picker uses the
- * topic map's own order.
- *
- *   node modules/search/articles-volumes.mjs --client <slug> [--dry-run]
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -23,7 +11,6 @@ export function loadVolumes(file = volumesPath()) {
   try { return JSON.parse(fs.readFileSync(file, 'utf8')).phrases || {}; } catch { return {}; }
 }
 
-/** Rows of list_saved_keywords -> { phrase: { v, kd } }. */
 export function volumesFromRows(rows = []) {
   const phrases = {};
   for (const row of rows) {

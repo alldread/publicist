@@ -1,9 +1,3 @@
-"""thumb_match.py <base.png> <cands.mp4> <x> <y> <w> <h>: which frame of a short full rate clip of the RAW recording is the
-same moment as the edit's frame? The matte belongs to the edit's frame, so the sharper raw frame may only be used when it
-is the same picture: a frame or two off and their hand or mouth has moved out from under the matte. So the comparison is
-made on their FACE (the box, in 1080 pixels, grown by a third), brightness and contrast evened out because the edit is
-graded and the raw is not. The true frame scores about 0.06, its neighbours 0.08 to 0.12, another moment 0.25 and up.
-Prints {"best": frame index, "err", "edge": the best is the first or last frame, "n": frames}."""
 import json, sys
 import cv2
 import numpy as np

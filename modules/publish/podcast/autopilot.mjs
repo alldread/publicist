@@ -1,30 +1,4 @@
 #!/usr/bin/env node
-/**
- * autopilot.mjs: the podcast runs itself, up to the one step that is always yours: the review.
- * Off unless brand.yaml says `modules.podcast_autopilot: true` and the timer is installed
- * (node modules/loops/schedule-jobs.mjs install --client <slug>).
- *
- * Each tick (the timer runs one a day, and you can run one by hand):
- *   idle     1. (optional, podcast.autopilot.riverside_maker: true) the Riverside maker exports any new
- *               recording's Magic Episode (riverside-studio.mjs auto).
- *            2. A headless Claude pass reads the decision sheet (autopilot-sheet.md): is there a new episode
- *               (a new Riverside export, or a file dropped in the brand's podcast inbox folder)? If so it
- *               downloads it, transcribes it, checks the start, the end and the whole middle for things to
- *               cut, writes the title, show notes and chapters, and builds the review gate. It never
- *               uploads or publishes anything (it cannot: every send needs the review page's stamp).
- *            3. When a gate is ready, the review page is started and you get a notification with its address.
- *   review   the page waits for you. Once it is submitted:
- *               approved      -> release.mjs stage (Captivate draft, YouTube private, queued for release day)
- *               not approved  -> you get a note saying so; nothing is staged
- *            A reminder goes out once if it has waited a day.
- * Going live is the release job's alone (release.mjs run), so a bad stage can never go live the same minute.
- *
- *   autopilot.mjs tick   --client <slug> [--dry-run] [--force]   --force skips the "ran in the last 12 hours" check
- *   autopilot.mjs status --client <slug>
- *
- * --dry-run decides and prints; it runs no Claude pass, starts no page, stages and notifies nothing.
- * State: <cache>/<brand>/state/podcast-autopilot.json. Log lines go to stdout (the timer keeps them).
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
@@ -38,16 +12,11 @@ import { verifyStamp } from '../approval.mjs';
 const SELF = path.dirname(fileURLToPath(import.meta.url));
 const USAGE = 'usage: autopilot.mjs <tick|status> --client <slug> [--dry-run] [--force]';
 const H = 3600000;
-export const CHECK_GAP_H = 12;          // a check pass at most this often (a timer and a hand run never double up)
-export const LOCK_STALE_H = 4;          // a lock older than this is a crashed run
+export const CHECK_GAP_H = 12;
+export const LOCK_STALE_H = 4;
 export const REMIND_AFTER_H = 24;
-export const PASS_TIMEOUT_H = 3;        // a full episode pass (download, transcribe, write) must finish inside this
+export const PASS_TIMEOUT_H = 3;
 
-/**
- * The next step from the saved state and the facts on disk. Pure, so the tests can walk every state.
- *   state: { phase: 'idle'|'review', lastCheck, gateDir, id, readyAt, remindedAt }
- *   facts: { now, force, gateStamp: { ok, approved, why } | null }
- */
 export function nextStep(state, facts) {
   const phase = state.phase || 'idle';
   if (phase === 'review') {
@@ -79,7 +48,6 @@ function serve(gateDir, port, host) {
   return child.pid;
 }
 
-/** The headless check pass: the decision sheet plus this run's facts, on stdin, in the foreground. */
 function checkPass(project, gateDir, log) {
   const sheet = fs.readFileSync(path.join(SELF, 'autopilot-sheet.md'), 'utf8');
   const facts = [
@@ -147,7 +115,7 @@ async function tick(project, argv) {
         log(`Riverside maker exit ${m.status}`);
       }
       const gateDir = path.join(cacheDir(slug), 'gates', `podcast-${makeClock(defaultZone(project)).ymd()}`);
-      fs.rmSync(path.join(gateDir, 'ready.json'), { force: true });   // a leftover ready file must never open a review
+      fs.rmSync(path.join(gateDir, 'ready.json'), { force: true });
       checkPass(project, gateDir, log);
       const ready = (() => { try { return JSON.parse(fs.readFileSync(path.join(gateDir, 'ready.json'), 'utf8')); } catch { return null; } })();
       if (!ready || !ready.id) { log('nothing new to prepare'); store.write({ ...state, phase: 'idle', lastCheck: new Date().toISOString() }); return; }

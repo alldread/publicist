@@ -1,16 +1,4 @@
 #!/usr/bin/env node
-/**
- * tag.mjs: tag transcripts with topics, keywords, pillars and clip-ready moments. A plain node batch: for every
- * untagged item it sends the tagging brief and the stamped transcript to Claude (headless, PUBLICIST_MODEL),
- * checks the answer with the same validator the catalog uses, sends the errors back for a fix (two rounds), and
- * writes the tag file only when it passes.
- *
- *   node tag.mjs footage  --client <slug> [--limit N] [--id x] [--parallel 2] [--dry-run]
- *   node tag.mjs podcast  --client <slug> [...]   (episodes from scripts/catalog-episodes.mjs build)
- *   node tag.mjs coaching --client <slug> [...]   (calls from scripts/catalog-coaching.mjs build)
- * Then rebuild the catalog note (footage.mjs build, or the episode / coaching catalog's build).
- * --dry-run lists what would be tagged and the rough size; nothing is sent.
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,7 +10,6 @@ import { parseCaptions } from './transcribe.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const readJson = (p, d = null) => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return d; } };
 
-/** Voice windows -> a few readable runs ("00:00 to 01:40 self"), so the tagger can place moments on their voice. */
 export function speakerRuns(speaker) {
   const runs = [];
   for (const w of speaker?.windows || []) {
@@ -59,10 +46,6 @@ ${lines.trim()}
 
 const parseJSON = (s) => { const m = String(s).match(/\{[\s\S]*\}/); if (!m) throw new Error('no JSON object in the answer'); return JSON.parse(m[0]); };
 
-/**
- * Tag one item. ask(prompt) -> text. validate(tag) -> {ok, errors}. The mechanical fields (id, kind, read_to) are
- * set here, not trusted to the model. Returns {tag, ok, errors, rounds}.
- */
 export async function tagItem(item, { brief, lines, runs = [], ask, validate, rounds = 2 }) {
   const stamps = lines.split('\n').map((l) => (l.match(/^(\d{1,3}:\d{2})\s/) || [])[1]).filter(Boolean);
   const fix = (t) => ({ ...t, id: item.id, kind: item.item_kind, read_to: stamps[stamps.length - 1] });
@@ -79,7 +62,6 @@ export async function tagItem(item, { brief, lines, runs = [], ask, validate, ro
   return { tag, ok: res.ok, errors: res.errors || [], warns: res.warns || [], rounds: round };
 }
 
-/** A lighter check for podcast and coaching tags (their catalogs keep no stamped lines of their own). */
 export function validateEpisodeTag(tag, stamps, pillars = []) {
   const errors = [];
   if (typeof tag.topic !== 'string' || !tag.topic.trim()) errors.push('topic is empty');
@@ -97,7 +79,6 @@ export function validateEpisodeTag(tag, stamps, pillars = []) {
   return { ok: !errors.length, errors, warns: [] };
 }
 
-/** Untagged podcast episodes or coaching calls, from the catalogs' manifests in the cache (no API calls). */
 export function episodeItems(project, kind) {
   const man = readJson(path.join(cacheDir(project.slug), kind, 'manifest.json'), { episodes: [] });
   const tagsDir = path.join(project.path('tags', 'catalogs/tags'), kind);

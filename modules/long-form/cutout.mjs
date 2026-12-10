@@ -1,17 +1,4 @@
 #!/usr/bin/env node
-// cutout.mjs <job> --client <slug>: the bases and the speaker's cutout (step 3 of the long form run).
-//   1. where the face is in each source (scripts/facecrop.py on five small frames)                     -> faces.json
-//   2. one base per video, cut from the kept segments at 30 fps on this computer: the YouTube video at 1920x1080, each
-//      short at its look's size (the stage looks take 1620x1920 from a full width camera, stage.srcW). Two synced
-//      cameras: a plain look's YouTube video switches angle at each real cut (lib/segments assignCameras)  -> bases.json
-//   3. stage looks only (studio, loft, gallery, paper, ink, split):
-//      a. one clean plate of the room per camera, cropped to each base (cutout/lib/plate.mjs roomPlate: Qwen Image
-//         edit through ComfyUI on the GPU box, else an OpenCV fill on this computer)                         -> work/plates/
-//      b. per base, in 30 s chunks: the matte (cutout/lib/matte.mjs: SAM 3 through ComfyUI, else MediaPipe here), then
-//         optionally CorridorKey on the GPU box with that matte as its hint (CORRIDORKEY_PYTHON set; brand.yaml
-//         long_form.cutout.corridorkey: intro | all | off). Each chunk becomes a VP9 webm with alpha; the chunks are
-//         joined per base                                                                                    -> cutout.json
-// Looks without a cutout (fullframe, letterbox) stop after step 2. Resumes chunk by chunk.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -31,7 +18,7 @@ const { roomPlate } = await import(path.join(MODULES, 'cutout', 'lib', 'plate.mj
 const { comfyProblem } = await import(path.join(MODULES, 'cutout', 'lib', 'comfy.mjs'));
 
 const id = await projectId();
-const CHUNK = 900;   // 30 s at 30 fps: SAM and CorridorKey hold a chunk in memory
+const CHUNK = 900;
 const sha = (x) => crypto.createHash('sha1').update(JSON.stringify(x)).digest('hex').slice(0, 8);
 const exists = (f) => fs.existsSync(f) && fs.statSync(f).size > 0;
 
@@ -51,7 +38,6 @@ await main(async () => {
     return [sync.ref, ...Object.entries(sync.files).filter(([n, s]) => n !== sync.ref && s.synced && info[n]?.video).map(([n]) => n)];
   };
 
-  // ---- 1. faces ----
   phase(0, 0.08);
   const facesFile = path.join(dir, 'faces.json');
   const faces = readJSON(facesFile, {});
@@ -63,7 +49,6 @@ await main(async () => {
     const gdir = path.join(W, `faces-${i}`);
     await media(['grab', info[name].path, gdir, '5']);
     const jpgs = fs.readdirSync(gdir).filter((f) => f.endsWith('.jpg')).map((f) => path.join(gdir, f));
-    // facecrop.py (YuNet): the crop centre, and with --debug every face it kept; the speaker = the kept faces near that centre
     let fc = null, boxes = [];
     try {
       const r = spawnSync(pythonBin(), [path.join(SCRIPTS, 'facecrop.py'), '--aspect', '9:16', '--debug', ...jpgs], { encoding: 'utf8' });
@@ -82,14 +67,12 @@ await main(async () => {
   }
   progress(1, 'Found the face');
 
-  // ---- 2. bases ----
   phase(0.08, needCut ? 0.25 : 1);
   const jobs = [{ name: 'long', kind: 'long', segs: long.segments }, ...shorts.map((s) => ({ name: `short${s.n}`, kind: 'short', segs: s.src }))];
   const basesFile = path.join(dir, 'bases.json');
   const bases = readJSON(basesFile, {});
   for (const [i, job] of jobs.entries()) {
     const size = baseSize(proj.look, job.kind);
-    // a plain look's YouTube video switches camera at real cuts; cutout looks and shorts stay on one camera
     const multi = job.kind === 'long' && !needCut;
     let segs = job.segs;
     if (multi) {
@@ -101,7 +84,7 @@ await main(async () => {
       segments: segs.map((g) => {
         let cam = g.cam || g.file;
         const off = cam === g.file ? 0 : (sync.files[cam]?.offset || 0);
-        let vsrc = g.src0 - off;   // a sound at t in camera B is at t + offset in the reference
+        let vsrc = g.src0 - off;
         if (vsrc < 0 || vsrc + g.frames / 30 > info[cam].dur) { cam = g.file; vsrc = g.src0; }
         const crop = cropFor(info[cam].video, size, faces[cam]);
         return { file: info[cam].path, src0: +vsrc.toFixed(4), frames: g.frames, vf: crop.vf, audioFile: info[g.file].path, audioSrc0: g.src0 };
@@ -122,7 +105,6 @@ await main(async () => {
       if (m) progress((i + Number(m[1]) / Number(m[2])) / jobs.length, `Cutting ${label}: piece ${m[1]} of ${m[2]}`);
     } });
     if (!exists(base)) throw new Error(`the ${label} base was not made`);
-    // the previous version of this base (a redo) and its cutout are ours to clear
     if (bases[job.name]?.file && bases[job.name].file !== base) rmPaths(bases[job.name].file, bases[job.name].file.replace(/\.mp4$/, '.cutout.webm'));
     const frames = spec.segments.reduce((s, g) => s + g.frames, 0);
     const made = Number((await media(['count', base])).trim().split('\n').pop());
@@ -130,22 +112,19 @@ await main(async () => {
     bases[job.name] = { file: base, hash, w: size.w, h: size.h, srcW: size.srcW || null, frames, duration: +(frames / 30).toFixed(3), cams: [...new Set(spec.segments.map((g) => path.basename(g.file)))], crop: { cw: crop.cw, ch: crop.ch, cx: crop.cx, cy: crop.cy, mode: crop.mode, src: refCam }, face: fif };
     writeJSON(basesFile, bases);
   }
-  // drop bases of shorts that are no longer in the plan
   for (const k of Object.keys(bases)) if (!jobs.some((j) => j.name === k)) delete bases[k];
   writeJSON(basesFile, bases);
   progress(1, 'Every video is cut');
   if (!needCut) { writeJSON(path.join(dir, 'cutout.json'), { look: proj.look, cutout: false }); return; }
 
-  // which engines this run uses (said once, so the log explains a slow or a soft cutout)
-  const engine = getKey('CUTOUT_ENGINE', settings.cutout.engine || 'auto');   // auto | sam | local
+  const engine = getKey('CUTOUT_ENGINE', settings.cutout.engine || 'auto');
   const comfyIssue = await comfyProblem();
   const useSam = engine === 'sam' || (engine === 'auto' && !comfyIssue);
   if (engine === 'sam' && comfyIssue) throw new Error(`the SAM cutout needs ComfyUI: ${comfyIssue}`);
-  const ckMode = getKey('LONG_FORM_CK', settings.cutout.corridorkey || 'intro');   // intro | all | off
+  const ckMode = getKey('LONG_FORM_CK', settings.cutout.corridorkey || 'intro');
   const useCk = ckMode !== 'off' && hasGpuHost() && Boolean(getKey('CORRIDORKEY_PYTHON')) && Boolean(gpuWorkdir());
   note(`cutout: ${useSam ? 'SAM 3 on the GPU box' : 'MediaPipe on this computer'}${useCk ? `, CorridorKey (${ckMode})` : ''}`);
 
-  // ---- 3a. one clean plate of the room per camera, cropped to each base ----
   phase(0.25, 0.32);
   const pdir = path.join(W, 'plates'); fs.mkdirSync(pdir, { recursive: true });
   const cutFile = path.join(dir, 'cutout.json');
@@ -159,7 +138,7 @@ await main(async () => {
     const src = path.join(pdir, `src.${cam}.jpg`);
     await media(['still', info[cam].path, src, String(Math.min(info[cam].dur / 2, 8).toFixed(2))]);
     let mask = null;
-    if (!useSam) {   // the local fill needs to know where the person is: one MediaPipe frame
+    if (!useSam) {
       const clip = path.join(pdir, `src.${cam}.mp4`), m = path.join(pdir, `src.${cam}.alpha.mp4`);
       execFileSync(tool('ffmpeg'), ['-v', 'error', '-y', '-loop', '1', '-i', src, '-t', '0.2', '-r', '30', '-pix_fmt', 'yuv420p', clip]);
       await matteVideo(clip, m, { engine: 'local' });
@@ -186,7 +165,6 @@ await main(async () => {
   }
   writeJSON(cutFile, cut);
 
-  // ---- 3b. the matte, then CorridorKey with the matte as its hint, chunk by chunk ----
   phase(0.32, 1);
   const total = Object.values(bases).reduce((s, b) => s + b.frames, 0);
   let doneF = 0, ckReady = false;
@@ -211,8 +189,6 @@ await main(async () => {
         if (r.empty) note(`${label} part ${k + 1}: ${r.empty} frame(s) with nobody found`);
       }
       at(0.3);
-      // fast mode (intro): CorridorKey only on the long video's first part, where the intro puts the speaker on a dark
-      // stage; after that they sit on a plate of their own room, so the matte alone hides its edge
       const ckHere = useCk && (ckMode === 'all' || (name === 'long' && k === 0));
       if (ckHere) {
         if (!ckReady) { await ckSetup(); ckReady = true; }
@@ -234,7 +210,6 @@ await main(async () => {
   progress(1, 'The speaker is cut out');
 });
 
-// ---- CorridorKey on the GPU box (optional) ----
 const boxDir = () => `${gpuWorkdir().replace(/\\/g, '/').replace(/\/$/, '')}/long-form/ck`;
 const q = (s) => `'${String(s).replace(/'/g, "''")}'`;
 

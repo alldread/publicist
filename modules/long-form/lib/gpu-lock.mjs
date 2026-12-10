@@ -1,9 +1,3 @@
-// gpu-lock.mjs: one heavy job on the graphics card at a time.
-//   - the lock is a folder, <cache>/gpu.lock (mkdir is atomic); owner.json inside says which process holds it
-//   - a lock whose owner process is gone (a crash) is cleared; a live owner is always waited for, never stopped
-//   - with a GPU box (GPU_HOST), the card itself is asked too (lib/gpu.mjs gpuFreeFor): a card busy with someone
-//     else's work (a game, another program) means wait, never fight
-// The box is optional. Without one, the steps that need a card say so and use their fallback.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -15,7 +9,7 @@ const LOCK = () => path.join(cacheDir(null), 'gpu.lock');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function owner() {
-  try { const o = JSON.parse(fs.readFileSync(path.join(LOCK(), 'owner.json'), 'utf8')); if (o.pid) return o; } catch { /* none */ }
+  try { const o = JSON.parse(fs.readFileSync(path.join(LOCK(), 'owner.json'), 'utf8')); if (o.pid) return o; } catch { }
   return null;
 }
 function alive(pid) { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } }
@@ -24,12 +18,11 @@ let held = 0;
 function release() {
   if (held <= 0) return;
   held = 0;
-  try { if (owner()?.pid === process.pid) fs.rmSync(LOCK(), { recursive: true, force: true }); } catch { /* already gone */ }
+  try { if (owner()?.pid === process.pid) fs.rmSync(LOCK(), { recursive: true, force: true }); } catch { }
 }
 process.on('exit', release);
 for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => { release(); process.exit(130); });
 
-/** Take the GPU lock (waiting for other holders and, with a box, for a busy card), run fn, release. Re-entrant. */
 export async function withGpu(label, fn, { pct = 0, maxWaitMin = 360, needMiB = 0 } = {}) {
   if (held > 0) { held++; try { return await fn(); } finally { held--; } }
   fs.mkdirSync(path.dirname(LOCK()), { recursive: true });
@@ -67,7 +60,6 @@ export async function withGpu(label, fn, { pct = 0, maxWaitMin = 360, needMiB = 
   try { return await fn(); } finally { release(); }
 }
 
-/** Ask an idle ComfyUI to let go of its models (only when its queue is empty; never touches a running job). */
 export async function comfyFree() {
   const q = await comfyQueue();
   if (!q || q.running || q.pending) return false;

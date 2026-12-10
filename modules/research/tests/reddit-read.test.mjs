@@ -1,6 +1,3 @@
-// The public Reddit reader: parsers read Reddit's JSON and Atom answers, the client is polite
-// (waits when told, never retries a refusal, stops after two) and can only read.
-// No network: fetch is stubbed and the answers come from fixtures/reddit.mjs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -30,7 +27,7 @@ function stubFetch(script) {
 
 test('listing json: posts come out in a plain feed item shape', () => {
   const { items, after } = P.parseListingJson(JSON.parse(F.NEW_JSON));
-  assert.equal(items.length, 3); // the t5 row is not a post
+  assert.equal(items.length, 3);
   assert.equal(after, 't3_1zzz003');
   const p = items[0];
   assert.deepEqual(
@@ -39,7 +36,6 @@ test('listing json: posts come out in a plain feed item shape', () => {
   assert.equal(p.permalink, 'https://www.reddit.com/r/smallbusiness/comments/1zzz001/got_an_offer_to_buy_my_lawn_care_business/');
   assert.match(p.selftext, /4 crews & about \$900k/);
   assert.equal(items[1].stickied, true);
-  // a post the moderators removed reads as removed, whatever text Reddit still sends
   assert.equal(items[2].selftext, '[removed]');
   assert.equal(items[2].locked, true);
 });
@@ -75,7 +71,7 @@ test('atom feed: titles and bodies are decoded, the "submitted by" footer is cut
   assert.equal(p.permalink, 'https://www.reddit.com/r/gardening/comments/1yyy001/tomatoes_split/');
   assert.equal(p.selftext, "I water four times a week & my tomatoes still split.\n\nWhat should I change?");
   assert.doesNotMatch(p.selftext, /submitted by|\[link\]|<|&amp;/);
-  assert.equal(p.numComments, null); // not zero: the feed does not say
+  assert.equal(p.numComments, null);
   assert.equal(items[1].selftext, 'Which mulch for clay soil?');
 });
 
@@ -84,7 +80,6 @@ test('atom feed: Reddit\'s "Not Found" feed and a web page are both refused', ()
   assert.deepEqual(P.parseAtomFeed(notFound).items, []);
   assert.throws(() => P.parseAtomFeed(F.BLOCKED_HTML), /not an Atom feed/);
 });
-
 
 test('public: a plain GET, a generic User-Agent, no login, no cookie', async () => {
   P.resetPublic();
@@ -129,18 +124,17 @@ test('public: when the JSON is refused the RSS feed gets one try', async () => {
   assert.equal(out.source, 'reddit-rss');
   assert.equal(out.items.length, 2);
   assert.equal(calls[1].url, 'https://www.reddit.com/r/gardening/new/.rss?limit=50');
-  assert.equal(P.stats.blocked, false); // the feed answered, so Reddit is not refusing this computer
+  assert.equal(P.stats.blocked, false);
 });
 
 test('public: a 403 is never retried, and after two in a row Reddit is not asked again this run', async () => {
   P.resetPublic();
   const calls = stubFetch([reply(403, F.BLOCKED_HTML), reply(404, '<feed xmlns="http://www.w3.org/2005/Atom"><title>Not Found</title></feed>'), reply(403, F.BLOCKED_HTML)]);
   await assert.rejects(P.publicFeed({ subreddit: 'gardening' }), (e) => /blocked by network security/.test(e.message) && /the RSS feed: HTTP 404/.test(e.message));
-  assert.equal(calls.length, 2); // json once, rss once, no retry of either
+  assert.equal(calls.length, 2);
   await assert.rejects(P.publicFeed({ subreddit: 'houseplants' }), /blocked by network security|not asked again/);
   assert.equal(calls.length, 3);
   assert.equal(P.stats.blocked, true);
-  // from here on: no network at all (the stub would throw "unexpected call")
   await assert.rejects(P.publicFeed({ subreddit: 'smallbusiness' }), (e) => e.blocked && /not asked again this run/.test(e.message));
   await assert.rejects(P.publicThread('https://www.reddit.com/r/x/comments/abc123/'), (e) => e.blocked === true);
   assert.equal(calls.length, 3);

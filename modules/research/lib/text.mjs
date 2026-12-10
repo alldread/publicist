@@ -1,22 +1,3 @@
-/**
- * text.mjs: the word tools every research, ideas and scripts module shares.
- *
- *   houseRules(project)          the brand's writing rules, with defaults (dashes, never words, banned phrases)
- *   houseProblems(pairs, rules)  [path, text] pairs -> plain English problems, one per break
- *   cleanExternal(s, rules)      clean a name or title that came from outside (never reject it)
- *   topicWords / sameTopic       "are these two topics the same conversation?"
- *   kebab(topic)                 a short id made from a topic's core words
- *   properNouns(line)            the names in a line (for the "no proper nouns" rules)
- *   jaccard(a, b)                word overlap between two strings, 0..1
- *   walkStrings(obj, keys)       every string inside an object, with its path
- *
- * One person's taste is a brand setting here, never a hard rule:
- *   voice.no_dashes: true          (default true)  no em dashes, en dashes or spaced hyphens
- *   voice.no_hyphens: true         (default false) no hyphens at all, even inside words
- *   voice.never_words: [always]    (default [])    words the person never says out loud
- *   voice.banned_phrases: [...]                    phrases that read as filler or as a machine
- *   research.topic_phrases: [...]                  multi word terms in this field that count as one word
- */
 import { projectGet } from '../../../lib/env.mjs';
 
 export const DASH_RE = /[—–‒―]/;
@@ -38,7 +19,6 @@ export const DEFAULT_RULES = Object.freeze({ noDashes: true, noHyphensInCards: f
 
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** pairs: [[path, text], ...]. spokenPaths: which paths are words said out loud (never words apply there). */
 export function houseProblems(pairs, rules = DEFAULT_RULES, { spoken = () => true } = {}) {
   const out = [];
   for (const [p, v] of pairs) {
@@ -59,7 +39,6 @@ export function houseProblems(pairs, rules = DEFAULT_RULES, { spoken = () => tru
   return out;
 }
 
-/** Names and titles from outside are cleaned, never rejected: a show called "All-Out" did not break a rule. */
 export function cleanExternal(s, rules = DEFAULT_RULES) {
   let v = String(s ?? '');
   if (rules.noDashes) {
@@ -69,11 +48,8 @@ export function cleanExternal(s, rules = DEFAULT_RULES) {
   return v.replace(/\s+,/g, ',').replace(/,\s*,/g, ',').replace(/\s{2,}/g, ' ').replace(/^[,\s]+|[,\s]+$/g, '');
 }
 
-// ---- topics --------------------------------------------------------------------------------
 export const STOP = new Set(`a an and are as at be been being but by can could did do does doing for from had has have having he her hers him his how i if in into is it its itself just me more most my no nor not of off on once only or other our ours out over own same she so some such than that the their theirs them then there these they this those through to too under until up us very was we were what when where which while who whom why will with would you your yours about above after again against all am any because before below between both down during each few further here should now vs versus really actually still ever even much many get gets got going go make makes made need needs want wants say says said thing things way ways lot kind sort`.split(/\s+/));
-// so common in business talk that sharing them says nothing about two topics being the same
 export const DOMAIN_STOP = new Set(`business businesses company companies owner owners founder founders operator operators entrepreneur entrepreneurs right wrong better best worth good bad today year years people money big new old time real`.split(/\s+/));
-// general multi word terms that count as ONE word; a brand adds its own with research.topic_phrases
 export const BASE_PHRASES = ['artificial intelligence', 'real estate', 'cash flow', 'interest rates', 'interest rate', 'small business', 'personal brand', 'capital gains', 'venture capital', 'net worth', 'side hustle', 'price increase', 'remote work', 'return to office', 'four day week', 'customer service', 'social media', 'white collar', 'blue collar', 'middle management', 'tax code'];
 
 export function stem(w) {
@@ -101,7 +77,6 @@ export function topicWords(text, extraPhrases = []) {
   return out;
 }
 
-/** Two topics are the same when their core words overlap enough (a phrase on one side meets its spelled out parts on the other). */
 export function sameTopic(a, b, extraPhrases = []) {
   const A = new Set(a instanceof Set ? a : topicWords(a, extraPhrases));
   const B = new Set(b instanceof Set ? b : topicWords(b, extraPhrases));
@@ -131,7 +106,6 @@ export function kebab(topic) {
 }
 export const ID_RE = /^[a-z0-9][a-z0-9-]{1,59}$/;
 
-// ---- proper nouns --------------------------------------------------------------------------
 export const ACRONYMS_OK = new Set(['AI', 'CEO', 'COO', 'CFO', 'CMO', 'CTO', 'EBITDA', 'IPO', 'VC', 'ROI', 'KPI', 'HR', 'US', 'USA', 'UK', 'LLC', 'SaaS', 'B2B', 'B2C', 'CPA', 'MBA', 'GDP', 'OK', 'TV', 'DIY', 'CRM', 'ERP', 'AOV', 'LTV', 'CAC', 'NDA', 'IT', 'PR', 'RTO', 'P&L', 'M&A', 'R&D', 'Q1', 'Q2', 'Q3', 'Q4']);
 const STARTERS = new Set(`is are was were do does did should can could will would what why how when who which where has have had if may might must shall am isnt arent dont doesnt shouldnt cant wont`.split(/\s+/));
 
@@ -146,7 +120,6 @@ export function properNouns(line, okAcronyms = []) {
     if (ok.has(bare) || bare === 'I' || /^I[’'](m|d|ll|ve)$/.test(w)) return;
     const first = i === 0 || /[.?!:]$/.test(tokens[i - 1]);
     if (first) {
-      // a sentence may open with a capital, so the first word is only a name when it LOOKS like one
       const low = bare.toLowerCase().replace(/[’']/g, '');
       if (STARTERS.has(low) || STOP.has(low) || DOMAIN_STOP.has(low)) return;
       const nextRaw = (tokens[i + 1] || '').replace(/^[^A-Za-z0-9&]+|[^A-Za-z0-9&]+$/g, '').replace(/[’']s$/, '');
@@ -167,7 +140,6 @@ export function jaccard(a, b) {
   return n / (A.size + B.size - n);
 }
 
-/** Every string inside obj with its dotted path. skip: keys whose subtree is data, not words a person reads. */
 export function walkStrings(obj, skip = new Set(), base = '', out = []) {
   if (typeof obj === 'string') { out.push([base, obj]); return out; }
   if (Array.isArray(obj)) { obj.forEach((v, i) => walkStrings(v, skip, `${base}[${i}]`, out)); return out; }

@@ -1,14 +1,9 @@
-/**
- * caption-render.mjs — shared caption helpers for the podcast clip tools.
- * This ffmpeg build has no libass/drawtext, so captions are rendered in the browser
- * (Playwright) to transparent PNGs and composited with the core `overlay` filter.
- */
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 
 export const W = 1080, H = 1920, FPS = 30;
-export const CAP_W = W, CAP_H = 460, CAP_Y = 1120; // caption band, lower third
+export const CAP_W = W, CAP_H = 460, CAP_Y = 1120;
 
 const FILLERS = new Set(['uh', 'um', 'uhh', 'umm', 'mm', 'hmm', 'er', 'ah', 'like', 'you know']);
 
@@ -28,7 +23,6 @@ export function parseSrt(text) {
   return cues;
 }
 
-// Slice cues into a clip window, rebased to clip-relative time; drop fillers if clean.
 export function sliceCues(cues, clipStart, clipDur, clean = false) {
   const sel = [];
   for (const c of cues) {
@@ -46,7 +40,6 @@ export function sliceCues(cues, clipStart, clipDur, clean = false) {
   return sel;
 }
 
-// Render each cue to a transparent PNG via Playwright. Returns [{png,s,e}] or null.
 export async function renderCaptionPngs(sel, dir) {
   let chromium;
   try { ({ chromium } = await import('playwright')); } catch { return null; }

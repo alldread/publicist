@@ -1,5 +1,3 @@
-// The writing model, offline: the fact lock, the script passthrough, the checked rewrite loop and the checker's lookup.
-// node --test modules/voice/tests/
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -27,7 +25,6 @@ test('numbers: written and spoken forms read to the same value', () => {
   assert.deepEqual(vals('two and a half million'), [2.5e6]);
   assert.equal(extractNumbers('thirty percent')[0].kind, 'percent');
   assert.equal(extractNumbers('$600,000')[0].kind, 'money');
-  // words that are also object property names never count as numbers
   assert.deepEqual(vals('the constructor of the toString'), []);
 });
 
@@ -59,9 +56,7 @@ test('fact lock catches a missing or invented name', () => {
   assert.deepEqual(factLock(input, 'My accountant says it simply. Cash is the job.').missing, ['name Dana', 'name Ortiz']);
   const added = factLock(input, 'My accountant Dana Ortiz, who also works with Globex, says it simply. Cash is the job.');
   assert.deepEqual(added.added, ['name Globex']);
-  // a name moved to the start of a sentence still counts as kept
   assert.equal(factLock('We sold it to Initech last year.', 'Initech bought it last year.').ok, true);
-  // acronyms are facts too
   assert.deepEqual(factLock('Use an SBA loan.', 'Use a bank loan.').missing, ['name SBA']);
 });
 
@@ -173,7 +168,6 @@ test('revoice keeps every non spoken line byte for byte and falls back when the 
   assert.ok(output.includes('## SKELETON (riff this)\n- Layer 1: carve out about 20 percent'));
   assert.equal(report.paragraphs.length, 2);
   assert.ok(report.paragraphs.every((p) => p.status === 'rewritten'));
-  // a writer that always invents a number: the paragraph falls back to the input and is flagged
   const liar = async ({ text }) => `${text} It made $9 million.`;
   const r2 = await revoiceMarkdown(SCRIPT, { generate: liar, tries: 2 });
   assert.ok(r2.report.paragraphs.every((p) => p.status === 'fallback'));

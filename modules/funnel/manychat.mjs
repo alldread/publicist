@@ -1,33 +1,4 @@
 #!/usr/bin/env node
-/**
- * manychat.mjs: ManyChat for the brand's Instagram comment keyword flows.
- *
- * ManyChat's API cannot create flows, triggers or keywords: the flows are built in ManyChat's editor
- * (rules/manychat-flows.md is the recipe). This script checks the account, records each flow's id,
- * creates the tags and fields the flows use, and fills Instagram usernames onto DM and lead rows.
- *
- *   whoami                           page info (proves the key works)
- *   flows                            lists flows; records the id of each "<prefix> <KEYWORD>" flow in
- *                                    <brand folder>/funnel/flows.json
- *   tags | fields                    lists tags or custom fields
- *   setup                            creates the missing tags and fields (safe to run again)
- *   subscriber <id>                  one subscriber's info
- *   enrich [--limit n]               fills ig_username on DM and lead rows that lack it (read from ManyChat)
- *
- * Actions that reach a real person (ManyChat may send a message when a tag or field changes, and a
- * flow IS a message). Each needs the owner's OK on the review page first:
- *   send-flow <subscriber> <flow_ns> [--note "why"]   first run: writes a review card, sends nothing
- *   tag <subscriber> <tag>                              same
- *   set-field <subscriber> <field> <value>              same
- *   ... --review <dir>                                  after Submit: does what was approved, once
- *
- *   --dry-run   nothing written or sent anywhere; works with no key
- *   --json      raw API data for the read commands
- *   --client <slug>
- *
- * Key: the env name brand.yaml funnel.manychat.api_key_env gives (default MANYCHAT_API_KEY). The API
- * needs ManyChat Pro. Exit codes: 0 ok, 1 error, 2 key missing.
- */
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getKey, projectGet, wantsHelp } from '../../lib/env.mjs';
@@ -36,10 +7,9 @@ import { funnelContext, parseFlags, writeJsonAtomic, readJson, proposeRound, sen
 
 const log = mkLog('manychat'), warn = mkWarn('manychat');
 const BASE = 'https://api.manychat.com/fb/';
-const ENRICH_RPS = 8;       // ManyChat allows 10 requests a second; stay under it
-const ENRICH_MAX = 300;     // per run
+const ENRICH_RPS = 8;
+const ENRICH_MAX = 300;
 
-/** Tags and fields every flow relies on (setup creates the missing ones). Per magnet: kw_<id>, and optin_<id> when gated. */
 export const BASE_TAGS = ['followed', 'qualified', 'soft_invite_sent'];
 export const FIELDS = [
   { name: 'last_magnet', type: 'text', description: 'Last magnet id sent by DM' },
@@ -50,14 +20,12 @@ export const FIELDS = [
   { name: 'dm_unlock_url', type: 'text', description: 'Link the site hands back after an email typed in the DM' },
 ];
 
-/** The tags setup wants for this registry. */
 export function wantedTags(registry) {
   const out = [...BASE_TAGS];
   for (const m of registry.magnets) { if (!m.keyword) continue; out.push(`kw_${m.id}`); if (m.gated) out.push(`optin_${m.id}`); }
   return out;
 }
 
-/** Match "<prefix> <KEYWORD>" flow names to magnets: returns { found: {id: ns}, missing: [flow names] }. */
 export function matchFlows(flows, registry) {
   const byName = new Map(flows.map((f) => [String(f.name || '').trim().toUpperCase(), f.ns ?? f.id]));
   const found = {}, missing = [];
@@ -69,7 +37,6 @@ export function matchFlows(flows, registry) {
   return { found, missing };
 }
 
-/** Find an Instagram username anywhere in a subscriber/getInfo payload. */
 export function igUsernameFrom(data) {
   if (!data || typeof data !== 'object') return null;
   for (const [k, v] of Object.entries(data)) {
@@ -82,7 +49,6 @@ export function igUsernameFrom(data) {
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-// ManyChat types subscriber_id as a number in POST bodies; rows store it as text.
 const subId = (id) => (/^\d+$/.test(String(id)) ? Number(id) : id);
 
 function client(apiKey) {
@@ -114,7 +80,6 @@ async function main() {
   const api = () => { if (!apiKey) { console.error(`${keyName} is not set in the env file (ManyChat Pro, Settings, API).`); process.exit(2); } return client(apiKey); };
   const brand = ctx.project.data.brand_name || ctx.project.data.name || ctx.project.slug;
 
-  // --- the three that reach a person ---
   if (['send-flow', 'tag', 'set-field'].includes(cmd)) {
     if (flags.review) {
       const out = await sendApproved(path.resolve(flags.review), async (p) => {

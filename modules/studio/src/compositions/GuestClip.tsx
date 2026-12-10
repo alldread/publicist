@@ -1,6 +1,3 @@
-// GuestClip: a guest share kit clip (gigs/guest-kit.mjs makes the props and renders it).
-// 4:5 (1080x1350): the show's cover art, the show and guest names, and word timed captions in the show's own
-// colors, over a 20 to 45 second cut of the episode audio. Made for the guest to post on publish day.
 import React, { useEffect } from 'react';
 import { AbsoluteFill, Audio, Easing, Img, continueRender, delayRender, interpolate, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
 import { useBrand } from '../brand';
@@ -27,7 +24,6 @@ export const GuestClip: React.FC<GuestClipProps> = (p) => {
   const soft = p.soft || 'rgba(255,255,255,.72)';
   const k = fadeIn(t, 0.1, 0.5);
   const out = interpolate(t, [p.duration - 0.6, p.duration], [1, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
-  // a slow breath on the art so the frame is never dead still
   const breathe = 1 + 0.012 * Math.sin((t / p.duration) * Math.PI);
   return (
     <AbsoluteFill style={{ background: p.bg, fontFamily: SANS, color: p.ink, opacity: out }}>

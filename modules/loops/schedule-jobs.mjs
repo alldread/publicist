@@ -1,21 +1,4 @@
 #!/usr/bin/env node
-/**
- * schedule-jobs.mjs: the timed jobs a brand turns on, installed as launchd jobs on a Mac or printed as crontab
- * lines on Linux. One place lists every job, its command, when it runs and the brand setting that turns it on.
- *
- *   schedule-jobs.mjs list      --client <slug> [--json]   every job: wanted by the brand? installed?
- *   schedule-jobs.mjs print     --client <slug>            what install would write (plists or crontab lines); changes nothing
- *   schedule-jobs.mjs install   --client <slug>            Mac: write and load a launchd job for each wanted job, remove
- *                                                          the ones no longer wanted. Linux: print the crontab lines to add.
- *   schedule-jobs.mjs uninstall --client <slug>            remove every job of this brand
- *
- * Labels: com.publicist.<slug>.<job>. Logs: <cache>/<slug>/logs/<job>.log.
- * A job is wanted when its brand setting is on (the table below). The brand can force one on or off with a
- * `jobs:` block, for example  jobs: { podcast-latest: true, watch: false }.
- * Times are in the brand's zone (posting.timezone) and are turned into this computer's clock when installed.
- * If the two zones change clocks on different days, install again after the change.
- * Every job only does what its own switch and the review page allow: installing a job never approves anything.
- */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -26,10 +9,6 @@ import { makeClock, defaultZone } from '../../lib/clock.mjs';
 
 const USAGE = 'usage: schedule-jobs.mjs list|print|install|uninstall --client <slug> [--json]';
 
-/**
- * The jobs. cmd: the script (relative to the plugin) and its arguments (--client is added).
- * when: { every: minutes } or { at: ['HH:MM', ...], setting?: a brand key that overrides at } in the brand's zone. wanted(project): the default switch.
- */
 export const JOBS = [
   { job: 'auto', what: 'starting the next week by itself', cmd: ['scripts/week-auto.mjs', 'tick'], when: { every: 15 }, wanted: p => moduleOn(p, 'auto', 'auto.enabled') },
   { job: 'trials', what: 'booking trial reels as they come due and reading their numbers back', cmd: ['modules/loops/trial-ladder.mjs', 'tick'], when: { at: ['07:30', '15:30'] }, wanted: p => moduleOn(p, 'trials', 'trials.enabled') },
@@ -47,14 +26,12 @@ export const JOBS = [
 
 export const labelOf = (slug, job) => `com.publicist.${slug}.${job}`;
 
-/** Is the job wanted for this brand? The `jobs:` block wins over the default switch. */
 export function isWanted(project, j) {
   const forced = (projectGet(project, 'jobs', {}) || {})[j.job];
   if (typeof forced === 'boolean') return forced;
   return Boolean(j.wanted(project));
 }
 
-/** Brand zone "HH:MM" -> this computer's {Hour, Minute} today. */
 export function localTimes(at, tz, localTz = Intl.DateTimeFormat().resolvedOptions().timeZone, now = new Date()) {
   const brand = makeClock(tz), here = makeClock(localTz);
   const day = brand.ymd(now);
@@ -63,7 +40,6 @@ export function localTimes(at, tz, localTz = Intl.DateTimeFormat().resolvedOptio
 
 const x = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-/** One launchd job. */
 export function plist({ label, args, when, times, logFile, envPath, pathEnv }) {
   const sched = when.every
     ? `  <key>StartInterval</key><integer>${when.every * 60}</integer>`
@@ -91,7 +67,6 @@ ${sched}
 `;
 }
 
-/** One crontab line. Times already in this computer's clock. */
 export function cronLine({ args, when, times, logFile }) {
   const q = s => `'${String(s).replace(/'/g, `'\\''`)}'`;
   const cmd = `${args.map(q).join(' ')} >> ${q(logFile)} 2>&1`;
@@ -105,7 +80,6 @@ export function cronLine({ args, when, times, logFile }) {
   return [...byMinute].map(([m, hs]) => `${m} ${hs.join(',')} * * * ${cmd}`).join('\n');
 }
 
-/** Everything install would do, worked out without touching the disk. */
 export function buildJobs(project, { node = process.execPath, localTz } = {}) {
   const tz = defaultZone(project);
   const logs = path.join(cacheDir(project.slug), 'logs');

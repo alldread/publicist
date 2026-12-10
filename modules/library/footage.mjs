@@ -1,35 +1,4 @@
 #!/usr/bin/env node
-/**
- * footage.mjs: the tagged media library. Every video and audio file under the brand's footage folders, transcribed,
- * checked for whose voice it is, tagged with topics and clip-ready moments, and written into one searchable catalog.
- *
- * Commands (all take --client <slug>):
- *   scan [--dry-run] [--json]  walk library.roots, probe every file, drop duplicates, group into sessions. Ids are frozen:
- *                              a file keeps its id forever, new files get the next number.
- *   transcribe [--engine openai|groq|local|sidecar] [--dry-run] [--limit N] [--id x] [--force] [--retry-failed]
- *                              timed transcripts (transcribe.mjs). --dry-run prints hours and cost and sends nothing.
- *   tagtxt [--id x]            rewrite the 12 to 15 second stamped lines the tagger reads
- *   speaker [--calibrate]      is it actually them talking? Scores every transcript against the voice print
- *                              (../voice/speaker.py; voice print at ~/.cache/publicist/<client>/voice/voiceprint.json)
- *   ready [--json]             items with a transcript and no valid tag
- *   shards [--json]            cut the untagged items into tagging batches (one source per batch)
- *   validate [--id x] [--strict] [--json]   check tag files: stamps copied from real lines, pillars from the brand's list
- *   build [--dry-run] [--allow-empty]       write the catalog note (paths.footage_catalog) and the manifest
- *   stats [--audit]            counts; --audit flags weak transcripts (holes, loops, low coverage, prompt echo)
- *   failed [--clear id|all]    transcription failures
- * Tagging itself: tag.mjs footage (a plain node batch that asks Claude, validates and repairs).
- *
- * Brand settings (brand.yaml):
- *   library.roots: [{path: ~/Footage, name: footage}]   folders on any drive; name is how the catalog refers to it
- *   library.sources: [{match: "Events/", slug: events, label: "Live events", kind: event, order: time}]
- *       kind decides the privacy rule (event and qa have audience members on camera, never named) and the tagging
- *       style (course, takes, misc). match is a path prefix inside a root, or /a regex/. Unmatched files are grouped
- *       by their top folder.
- *   library.exclude: ["Old Projects/"]   prefixes or /regex/ to leave out
- *   library.vocabulary: "names and terms"   teaches the transcriber how to spell them
- *   library.min_seconds (20), library.take_seconds (60), library.public_names: [names allowed in event tags]
- *   content.pillars: the fixed pillar list tags must use
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -47,7 +16,6 @@ const VIDEO_EXT = new Set(['mp4', 'mov', 'm4v', 'mkv', 'webm']);
 const SKIP_PATH_RE = /(^|\/)\._|(^|\/)\.[^/]+\/|\.fcpproj\/|\.fcpbundle\/|\.(?:prproj|drp)\//;
 const SESSION_GAP_MIN = 90;
 
-// ---------------------------------------------------------------- context (brand -> settings)
 const rx = (s) => { const m = String(s).match(/^\/(.+)\/([a-z]*)$/); return m ? new RegExp(m[1], m[2]) : null; };
 const matcher = (s) => { const r = rx(s); return r ? (p) => r.test(p) : (p) => p.startsWith(String(s)); };
 
@@ -88,7 +56,6 @@ export function context(project) {
   };
 }
 
-// ---------------------------------------------------------------- small helpers (pure)
 const pad2 = (n) => String(n).padStart(2, '0');
 export function slugify(s, max = 48) { return String(s || '').toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, max) || 'x'; }
 export function mmss(sec) { const s = Math.max(0, Math.round(sec)); return `${pad2(Math.floor(s / 60))}:${pad2(s % 60)}`; }
@@ -101,7 +68,6 @@ function writeAtomic(p, text) { ensureDir(path.dirname(p)); fs.writeFileSync(`${
 const writeJson = (p, obj) => writeAtomic(p, JSON.stringify(obj, null, 2) + '\n');
 const cmpKeys = (a, b) => { for (let i = 0; i < a.length; i++) { if (a[i] < b[i]) return -1; if (a[i] > b[i]) return 1; } return 0; };
 
-// ---------------------------------------------------------------- dates
 const MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12 };
 export function folderDate(rel) {
   for (const seg of rel.split('/').slice(0, -1)) {
@@ -120,7 +86,6 @@ export function inZone(iso, timeZone) {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(d).map((x) => [x.type, x.value]));
   return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}:${p.second}` };
 }
-/** The date a file was recorded: from its name (camera and screen recorder patterns), its container, its folder, or its file time. */
 export function parseDate(rel, creationTime, mtimeMs, { timezone = 'UTC', localTimeCameras = ['NINJVP_'] } = {}) {
   const base = path.basename(rel);
   let m;
@@ -133,7 +98,6 @@ export function parseDate(rel, creationTime, mtimeMs, { timezone = 'UTC', localT
   const folder = folderDate(rel);
   let ct = null;
   if (creationTime) {
-    // some recorders write local wall time with a fake "Z"; read those as they are
     if (localTimeCameras.some((p) => base.toUpperCase().startsWith(String(p).toUpperCase()))) { const mm = String(creationTime).match(/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}:\d{2})/); if (mm) ct = { date: mm[1], time: mm[2] }; }
     else ct = inZone(creationTime, timezone);
   }
@@ -143,7 +107,6 @@ export function parseDate(rel, creationTime, mtimeMs, { timezone = 'UTC', localT
   return { date: null, time: null, source: 'none' };
 }
 
-// ---------------------------------------------------------------- naming
 export function sourceOf(where, ctx) {
   const rel = where.slice(where.indexOf('/') + 1);
   for (const s of ctx.sources) if (s.test(rel) || s.test(where)) return { slug: s.slug || slugify(s.label), label: s.label || s.slug, kind: s.kind, order: s.order };
@@ -168,7 +131,6 @@ export function sortKey(f) {
   return [f.date || '9999', f.time || '99', takeNumber(f.rel_path) ?? 999999, f.rel_path];
 }
 
-// ---------------------------------------------------------------- scan
 function probe(abs) {
   const r = spawnSync(tool('ffprobe'), ['-v', 'error', '-show_entries', 'format=duration,size:format_tags=creation_time:stream=index,codec_type,codec_name,channels,width,height', '-of', 'json', abs], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
   if (r.status !== 0) return null;
@@ -203,14 +165,6 @@ export function listMedia(root) {
   return out.sort((a, b) => a.where.localeCompare(b.where));
 }
 
-/**
- * Duplicates, in tiers; each file gets at most one rule (mutates files):
- *   1. sidecar: a wav or m4a beside a video of the same name is that video's audio, never a row of its own
- *   2. same name and length within half a second (also folds "- Face" and "- Screen" pairs)
- *   3. same byte size confirmed by a head and tail fingerprint (renamed copies)
- *   4. a raw recording (library.raw_folders) as long as a finished file from the same source
- * The kept copy: not raw, not named copy or backup, not a screen recording, the higher bitrate.
- */
 export function dedupe(files, { rawDirs = /(^|\/)(raw)(\/|$)/i } = {}) {
   const byDir = new Map();
   for (const f of files) { const d = path.dirname(f.where); if (!byDir.has(d)) byDir.set(d, []); byDir.get(d).push(f); }
@@ -260,7 +214,6 @@ export function dedupe(files, { rawDirs = /(^|\/)(raw)(\/|$)/i } = {}) {
   }
 }
 
-/** Sessions: one event day or one course folder. By time: a new day or a gap over 90 minutes starts a new session. */
 export function groupSessions(items) {
   const bySource = new Map();
   for (const it of items) { if (!bySource.has(it.source)) bySource.set(it.source, []); bySource.get(it.source).push(it); }
@@ -295,7 +248,6 @@ export function groupSessions(items) {
   return sessions;
 }
 
-/** Frozen ids: old ids stay; new files get the next number after the highest one their source ever had. */
 export function assignIds(files, prevIds = []) {
   const next = new Map();
   const bump = (id) => { const m = String(id || '').match(/^(.*)-(\d{3,})$/); if (m) next.set(m[1], Math.max(next.get(m[1]) || 1, +m[2] + 1)); };
@@ -370,7 +322,6 @@ export function scan(ctx, { log = () => {}, probeFn = probe } = {}) {
   };
 }
 
-// ---------------------------------------------------------------- inventory access
 export function loadInventory(ctx) { const inv = readJson(ctx.inventory, null); if (!inv) throw new Error('no inventory yet: run footage.mjs scan first'); return inv; }
 export const itemsOf = (inv) => inv.files.filter((f) => !f.skip && !f.dupe_of);
 export function absOf(ctx, where) { const name = where.split('/')[0]; const root = ctx.roots.find((r) => r.name === name); return root ? path.join(root.path, where.slice(name.length + 1)) : null; }
@@ -382,7 +333,6 @@ export function hasTranscript(ctx, id) { const p = P(ctx).vtt(id); return fs.exi
 export function readTag(ctx, id) { const p = P(ctx).tag(id); if (!fs.existsSync(p)) return null; try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return { _unparseable: true }; } }
 export const itemKind = (f, ctx) => (f.duration_s < (ctx?.takeSeconds ?? 60) ? 'take' : 'long');
 
-// ---------------------------------------------------------------- audio
 export function parseAstats(stderr) {
   const out = [];
   let ch = null;
@@ -393,7 +343,6 @@ export function parseAstats(stderr) {
   }
   return out;
 }
-/** Live channels are above -50 dB; take the loudest and any within 1.5 dB (a stereo pair). Mixing a lav and a room mic would comb filter. */
 export function pickChannels(levels) {
   const live = levels.filter((l) => l.rms > -50);
   if (!live.length) return null;
@@ -412,7 +361,6 @@ function runAsync(cmd, args) {
 }
 const ffmpeg = (args) => runAsync(tool('ffmpeg'), ['-nostdin', '-y', '-v', 'error', ...args]);
 
-/** 16 kHz mono wav of an item: the loudest audio stream, or the live channels of a multichannel recorder. */
 export async function extractWav(ctx, f, tmpDir) {
   const src = absOf(ctx, f.audio_sidecar || f.where);
   const wav = path.join(tmpDir, `${f.id}.wav`);
@@ -455,8 +403,6 @@ export async function extractWav(ctx, f, tmpDir) {
   return { wav, pick, mean };
 }
 
-// ---------------------------------------------------------------- transcripts
-/** One line per 12 to 15 seconds, each starting with its own MM:SS stamp. The tagger copies stamps from here. */
 export function toTagtxt(segments) {
   const lines = [];
   let cur = null, lastEnd = null;
@@ -476,7 +422,7 @@ export function writeTranscript(ctx, id, segments, meta) {
   const p = P(ctx);
   writeJson(p.segs(id), { id, ...meta, segments });
   writeAtomic(p.tagtxt(id), toTagtxt(segments));
-  writeAtomic(p.vtt(id), vttOf(segments)); // last: the vtt is the "done" marker
+  writeAtomic(p.vtt(id), vttOf(segments));
 }
 export function tagtxtStamps(ctx, id) {
   const p = P(ctx).tagtxt(id);
@@ -503,8 +449,6 @@ export async function transcribeItem(ctx, f, { engine, tmpRoot }) {
   } finally { fs.rmSync(tmpDir, { recursive: true, force: true }); }
 }
 
-// ---------------------------------------------------------------- the voice check
-/** Share of their voice inside [a, b] seconds; null when under minSec of decided speech. */
 export function voiceShare(speaker, a, b, minSec = 8) {
   if (!speaker?.windows) return null;
   let r = 0, o = 0;
@@ -534,8 +478,6 @@ export function voiceCheck(tag, speaker, persona = 'them') {
   return { errors, warns };
 }
 
-// ---------------------------------------------------------------- validate
-/** Names in an event or qa tag that are not on the brand's public list: audience members are never named. */
 export function suspectNames(text, allowed = []) {
   const names = [];
   for (const m of String(text).matchAll(/(^|[.!?:]\s+|\s)((?:[A-Z][a-z]{2,}\s+)+[A-Z][a-z]{2,})\b/g)) {
@@ -620,8 +562,6 @@ export function tagStatus(ctx, f) {
   return { tag, valid: r.ok, errors: r.errors, warns: r.warns };
 }
 
-// ---------------------------------------------------------------- shards
-/** A batch is an in order slice of ONE source (the privacy rule is per source): up to 90 min or 40 items. */
 export function cutShards(items, { maxSec = 90 * 60, maxItems = 40, foldSec = 20 * 60, foldItems = 10, takeSeconds = 60 } = {}) {
   const shards = [];
   const bySource = new Map();
@@ -648,7 +588,6 @@ export function cutShards(items, { maxSec = 90 * 60, maxItems = 40, foldSec = 20
   return shards;
 }
 
-/** What the tagger needs for each untagged item (tag.mjs reads this). */
 export function readyItems(ctx, inv) {
   const p = P(ctx);
   const silent = readJson(ctx.silent, {});
@@ -658,7 +597,6 @@ export function readyItems(ctx, inv) {
   }));
 }
 
-// ---------------------------------------------------------------- build
 const cell = (s) => String(s ?? '').replace(/\|/g, '\\|').replace(/\n/g, ' ');
 export function renderNote(man, ctx) {
   const eps = man.items;
@@ -739,7 +677,6 @@ export function buildManifest(ctx, inv) {
   };
 }
 
-/** The transcriber sometimes repeats its vocabulary prompt over silence or music. */
 export function promptEcho(text, vocabulary) {
   const terms = String(vocabulary || '').replace(/\.$/, '').split(/[.,]\s*/).map((x) => x.trim().toLowerCase()).filter((x) => x.length > 3);
   const t = String(text || '').toLowerCase();
@@ -748,7 +685,6 @@ export function promptEcho(text, vocabulary) {
   return best >= 4;
 }
 
-// ---------------------------------------------------------------- CLI
 async function main() {
   const argv = process.argv.slice(2);
   const cmd = argv[0];

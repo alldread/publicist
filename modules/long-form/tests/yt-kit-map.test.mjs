@@ -1,4 +1,3 @@
-// The kit graphics and the camera: node --test modules/long-form/tests/yt-kit-map.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -7,7 +6,6 @@ import { pathToFileURL } from 'node:url';
 import { toKit, planCamera, iconFor } from '../animatic/yt-kit-map.mjs';
 import { STUDIO } from '../lib/studio.mjs';
 
-// the studio's palette check and looks (modules/studio); that test skips when the studio is not installed
 const studioFile = (f) => path.join(STUDIO, 'src', ...f.split('/'));
 const HAS_STUDIO = fs.existsSync(studioFile('plan-core.js')) && fs.existsSync(studioFile('youtube/kit/looks.js'));
 const { lintPalette } = HAS_STUDIO ? await import(pathToFileURL(studioFile('plan-core.js')).href) : {};
@@ -45,7 +43,7 @@ test('looks: glass only for the lower third, everything else alternates by chapt
   const k = toKit(cues);
   const look = Object.fromEntries(k.map((c) => [c.id, c.look]));
   assert.deepEqual(look, { G01: 'night', G02: 'night', G03: 'paper', G04: 'paper', G05: 'night', G06: 'glass', G07: 'night' });
-  assert.deepEqual(k.filter((c) => c.sfx).map((c) => c.id), []);          // the screenshot file is missing, so it falls back to a photo card (no swish)
+  assert.deepEqual(k.filter((c) => c.sfx).map((c) => c.id), []);
   assert.equal(k.find((c) => c.id === 'G07').kind, 'photo');
   assert.equal(k.find((c) => c.id === 'G03').data.title, 'a');
 });
@@ -73,7 +71,6 @@ test('the camera slides aside for a card and punches in only on the face', () =>
   assert.ok(cam.zoom.length >= 2);
 });
 
-// the example brand rules out purple, violet and pink (brand.colors.never); the kit's own looks must pass that check
 test('the kit looks carry none of the colours the example brand rules out', { skip: !HAS_STUDIO && 'the studio module is not installed' }, () => {
   const colors = Object.fromEntries(Object.entries(lookColors()).filter(([, v]) => String(v).startsWith('#')));
   assert.deepEqual(lintPalette(colors, ['purple', 'violet', 'pink']), []);

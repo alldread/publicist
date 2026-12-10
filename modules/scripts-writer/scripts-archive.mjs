@@ -1,15 +1,4 @@
 #!/usr/bin/env node
-/**
- * scripts-archive.mjs: one standalone page with every long form script the brand has, newest batch
- * first. Each card shows the title, the search question it answers, the opening lines, the read
- * length, a link to the Google Doc (or to the local file when there is no Doc) and a button that
- * copies the YouTube description. Nothing is deployed: it is one HTML file you open or send.
- *
- *   node scripts-archive.mjs build --client <slug> [--out <file.html>] [--json]
- *
- * Reads <paths.scripts>/<YYYY-MM-DD>/YouTube - *.md (and shorts/<date>/Short - *.md). Writes
- * <paths.scripts>/index.html unless --out says otherwise.
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
@@ -21,7 +10,6 @@ import { scriptConfig, spokenWords, NOTE_LINE } from './script-rules.mjs';
 const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 const clean = (s) => String(s).replace(/^---\s*$/gm, '').replace(/^#+\s*/gm, '').replace(/\*\*([^*]+)\*\*/g, '$1').replace(/\n{3,}/g, '\n\n').trim();
 
-/** The first spoken paragraph of the hook: it answers the target query, so it doubles as "what is this video". */
 export function hookBlurb(md, max = 240) {
   const m = md.match(/^##\s+HOOK[^\n]*\n([\s\S]*?)(?=\n---\n|\n##\s)/m);
   if (!m) return '';
@@ -29,7 +17,6 @@ export function hookBlurb(md, max = 240) {
   if (!para) return '';
   return para.length > max ? `${para.slice(0, max - 3).replace(/\s+\S*$/, '')}...` : para;
 }
-/** The description block, ready to paste into YouTube ('' when the script has none). */
 export function descriptionOf(md) {
   const at = md.search(/^##\s+DESCRIPTION/m);
   if (at < 0) return '';
@@ -37,7 +24,6 @@ export function descriptionOf(md) {
   const end = rest.search(/^##\s/m);
   return (end < 0 ? rest : rest.slice(0, end)).trim();
 }
-/** One script file -> its card data. */
 export function parseScript(md, { file, date }) {
   const title = (md.match(/^#\s+(.*)/m) || [, path.basename(file, '.md')])[1].trim();
   const docUrl = (md.match(/^>\s*Google Doc:\s*(https?:\/\/\S+)/m) || [])[1] || '';
@@ -47,7 +33,6 @@ export function parseScript(md, { file, date }) {
   const idea = (md.match(/^>\s*Idea:\s*([a-z0-9-]+)/m) || [])[1] || '';
   return { date, title, category, question, docUrl, file, idea, words: spokenWords(md), blurb: hookBlurb(md), description: descriptionOf(md) };
 }
-/** Every script under the scripts folder, newest date first, then by title. */
 export function collect(root) {
   const out = [];
   const scan = (dir, prefix, kind) => {

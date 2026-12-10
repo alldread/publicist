@@ -1,24 +1,9 @@
-// The long video's second layer as reusable rules: one planner prompt plus code checks, so every video gets a first
-// draft by itself (overlays.mjs). The studio draws them: LongOverlays.tsx, HookType.tsx. The method is in
-// rules/overlays.md.
-//
-// overlays.json: { items: [...], dropSlides: [gi], dropCards: [gi] }; every item points at transcript word numbers (gi):
-//   hook    {kind, at, until}                                   the spoken hook typed out behind the speaker (always first)
-//   define  {kind, at, term, text, hold?}                       a jargon word on first use and what it means
-//   line    {kind, at, text, mark, until?|hold?}                a quotable line under the speaker, `mark` underlined by hand
-//   phone   {kind, at, until, heading, title, count, items:[{at, app, icon, text}]}   an everyday example piling up
-//   map     {kind, at, hold?, heading, rows:[{label, title}], lit?}                 the parts the speaker is about to walk
-//   circle  {kind, at, delay, hold, box:[x,y,w,h]}              a ring on a number on one of the speaker's slides (by hand:
-//                                                               the box needs eyes on the slide, so the draft leaves it out)
-
 export const LIMITS = {
   term: 18, define: 110, line: 56, heading: 28, title: 28, count: 16, app: 12, note: 46, label: 8, row: 26,
   phoneItems: [3, 6], mapRows: [2, 5], hookSec: [2, 30],
 };
 export const ICONS = ['chat', 'phone', 'doc', 'mail', 'team'];
-// spacing, from the research (a hand placed 12 minute video ran 14 items; the outliers change something every ~6 s, but
-// a graphic is one change among cuts, slides and punch ins): never two at once, room around the speaker's slides
-export const GAP = { between: 6, slide: 4 };   // between: seconds from one graphic's end to the next one's start
+export const GAP = { between: 6, slide: 4 };
 
 export function buildOverlayPrompt({ words, slides, title, settings = {} }) {
   const who = settings.speaker || 'the speaker';
@@ -51,7 +36,6 @@ Transcript (word number:word, the time is where the line starts):
 ${lines.join('\n')}`;
 }
 
-/** Checks a draft against the words and the limits; returns the items that pass and the reasons for the rest. */
 export function checkOverlays(ans, { words, slides, settings = {} }) {
   const dashRe = settings.dashRe || /(?!)/;
   const errors = [];
@@ -89,7 +73,6 @@ export function checkOverlays(ans, { words, slides, settings = {} }) {
     if (o.kind !== 'hook' && at > end - 20) { errors.push(`${o.kind} at ${at.toFixed(1)} s is in the last 20 s`); continue; }
     items.push({ o, t0: at, t1 });
   }
-  // spacing: keep the earlier one when two crowd each other (the hook always stays)
   items.sort((a, b) => a.t0 - b.t0);
   const kept = [];
   for (const x of items) {
@@ -101,7 +84,6 @@ export function checkOverlays(ans, { words, slides, settings = {} }) {
   return { items: kept.map((x) => x.o), errors };
 }
 
-/** True when a slide within 30 s already shows most of these words (a map or line that only repeats the slide). */
 function repeatsSlide(text, at, slides, tOf) {
   const words = (x) => new Set(String(x || '').toLowerCase().match(/[a-z0-9$%]{3,}/g) || []);
   const mine = words(text);

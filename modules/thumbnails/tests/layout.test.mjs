@@ -1,6 +1,3 @@
-// The thumbnail layout rules (pure), the brand settings, the font lookup, and (when the python and the fonts are there)
-// a real render of every look from a drawn stand in figure. Offline: the render test only uses fonts already in
-// THUMB_FONT_DIR and skips when they are not (node modules/thumbnails/lib/fonts.mjs fetches them at install).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -61,7 +58,6 @@ test('fonts: the css2 address and the TTF link in its answer', () => {
   assert.equal(ttfFrom("src: url(https://fonts.gstatic.com/s/anton/v25/abc.woff2) format('woff2');"), null);
 });
 
-// ---- a real render (skipped without the python packages or the cached fonts) ----
 const PY = pythonBin();
 const FONT_DIR = process.env.THUMB_FONT_DIR || '';
 const fontFiles = FONT_DIR && { display: path.join(FONT_DIR, 'Anton-400.ttf'), marker: path.join(FONT_DIR, 'PermanentMarker-400.ttf'), sans: path.join(FONT_DIR, 'Figtree-700.ttf'), sans_bold: path.join(FONT_DIR, 'Figtree-800.ttf') };
@@ -71,7 +67,6 @@ const canRender = fs.existsSync(PY) && fontFiles && Object.values(fontFiles).eve
 test('every look renders a 1280x720 JPEG from a drawn stand in figure', { skip: canRender ? false : 'needs PUBLICIST_PYTHON with pillow, numpy and scipy, and THUMB_FONT_DIR with the fonts' }, () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sm-thumb-test-'));
   try {
-    // the stand in: a head and shoulders shape on the right of a 1920x1080 frame, its alpha, and a background
     const draw = `
 from PIL import Image, ImageDraw
 W, H = 1920, 1080

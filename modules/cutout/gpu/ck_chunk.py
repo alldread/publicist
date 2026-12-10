@@ -1,10 +1,3 @@
-# ck_chunk.py: one chunk of video through CorridorKey on the GPU box, with a SAM matte as its hint.
-# Runs ON the GPU box, next to ck_render.py and ck_cutout_any.py (the long form cutout step copies all three over).
-# CorridorKey is optional and not included: it is a separate product with its own licence (see ck_render.py).
-#   python ck_chunk.py <chunk.mp4> <alpha.mp4> <out.webm> [--window 40] [--ffmpeg ffmpeg]
-# Steps: frames out of the chunk and the matte, CorridorKey with the matte as its hint, the blend (CorridorKey above
-# the shoulders, SAM below), a VP9 webm with alpha. A CorridorKey failure falls back to the SAM matte alone and prints
-# FALLBACK, so the job still finishes. The work folder is deleted at the end.
 import os, sys, glob, shutil, argparse, subprocess
 ap = argparse.ArgumentParser()
 ap.add_argument('chunk'); ap.add_argument('alpha'); ap.add_argument('out')

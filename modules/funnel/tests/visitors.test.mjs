@@ -1,4 +1,3 @@
-// Visitor follow up: who is due, how a person is sorted, and the weekly type check. Offline, no keys.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -51,7 +50,6 @@ test('decideSkip: one email per address ever, pending waits, unsure needs new vi
   assert.equal(decideSkip({ status: 'error', tries: 3 }, NOW, { nowMs: NOW }).go, false);
 });
 
-// one fixture for the selection rules: every reason a person is or is not looked at
 const fixture = (now) => ({
   leads: [
     { email: 'Ready@Mail.test', kind: 'magnet', magnet: 'pricing', source: 'site', visitor_id: 'v-ready', created_at: iso(now - 3 * D) },
@@ -88,12 +86,10 @@ test('selectDue: quiet window, inquiries, test and excluded emails, no visits, h
   const ledger = { people: {} };
   const r = selectDue({ people, pageviews: fx.pageviews, inquiredEmails: fx.inquiries.map((q) => q.email), ledger, personas, nowMs: NOW });
   assert.deepEqual(r.due.map((p) => p.email), ['ready@mail.test', 'unsure@mail.test']);
-  assert.equal(r.due[0].pvs.length, 2);   // the bot row is dropped
+  assert.equal(r.due[0].pvs.length, 2);
   assert.deepEqual(r.waiting, { quiet: 1, noVisits: 1, handled: 0, excluded: 4 });
-  // a test run includes the test addresses, never the inquiries or the excluded domain
   const t = selectDue({ people, pageviews: fx.pageviews, inquiredEmails: ['asked@mail.test'], ledger, personas, includeTests: true, nowMs: NOW });
   assert.deepEqual(t.due.map((p) => p.email).sort(), ['flagged@mail.test', 'ready@mail.test', 'someone@example.com', 'unsure@mail.test']);
-  // handled people stay out
   upsertLedger(ledger, { email_norm: 'ready@mail.test', status: 'enrolled', type_id: 'ready_to_talk' }, iso(NOW));
   const again = selectDue({ people, pageviews: fx.pageviews, ledger, personas, nowMs: NOW });
   assert.ok(!again.due.some((p) => p.email === 'ready@mail.test'));
@@ -174,7 +170,7 @@ test('ledger counts: tests never count, per type this week and all time', () => 
   assert.deepEqual(w, { byType: { reader: { since: 1, all: 2 } }, unsure: 1, errors: 0, pending: 1 });
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sm-ledger-'));
   fs.writeFileSync(path.join(dir, 'broken.json'), '{ not json');
-  assert.throws(() => readLedger(path.join(dir, 'broken.json')));   // never start over and email twice
+  assert.throws(() => readLedger(path.join(dir, 'broken.json')));
   assert.deepEqual(readLedger(path.join(dir, 'missing.json')).people, {});
 });
 
@@ -198,10 +194,8 @@ test('weekly type check: rules, path patterns, priority, inquired and other', ()
   assert.equal(conditionHolds({ magnets: ['pricing'] }, f([['/x', 1]]), ['pricing']), true);
   assert.equal(conditionHolds({ only_paths: ['/', '/podcast'] }, f([['/', 1], ['/podcast', 1]])), true);
   assert.equal(conditionHolds({ only_paths: ['/'] }, f([['/', 1], ['/blog/x', 1]])), false);
-  assert.equal(conditionHolds({}, f([['/x', 1]])), false);   // a condition that names nothing never holds
+  assert.equal(conditionHolds({}, f([['/x', 1]])), false);
 });
-
-// --- the whole plan and send run, as a nightly job would do it ------------------------------------------
 
 function sandbox() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sm-visitors-'));
@@ -215,7 +209,7 @@ function sandbox() {
     FUNNEL_DB: 'local',
     VISITOR_PERSONAS: personas,
     VISITOR_LEDGER: path.join(root, 'ledger.json'),
-    CLAUDE_BIN: path.join(root, 'no-claude'),   // the answers come from a file; Claude must never be called
+    CLAUDE_BIN: path.join(root, 'no-claude'),
   };
   return { root, env };
 }
@@ -225,7 +219,6 @@ test('plan: confident people go on a review page, unsure ones wait, nothing is s
   const { root, env } = sandbox();
   const now = Date.now();
   fs.writeFileSync(path.join(root, 'from.json'), JSON.stringify(fixture(now)));
-  // p1 = the newest visitor (ready), p2 = unsure
   fs.writeFileSync(path.join(root, 'answers.txt'), JSON.stringify([
     { key: 'p1', type_id: 'ready_to_talk', confidence: 0.9, reason: 'looked at the work page twice' },
     { key: 'p2', type_id: 'reader', confidence: 0.4, reason: 'one blog post' },
@@ -247,12 +240,10 @@ test('plan: confident people go on a review page, unsure ones wait, nothing is s
   assert.deepEqual(Object.values(payloads).map((p) => p.email), ['ready@mail.test']);
   assert.ok(fs.existsSync(path.join(dir, 'index.html')));
 
-  // the next night: both are handled (one waits for review, the other has no new visits)
   const again = run(env, ['plan', '--from', path.join(root, 'from.json'), '--answers', path.join(root, 'answers.txt')]);
   assert.equal(again.status, 0, again.stderr);
   assert.match(again.stdout, /0 due/);
 
-  // not approved yet: a real plan run refuses to start
   fs.writeFileSync(env.VISITOR_PERSONAS, JSON.stringify(EXAMPLE));
   assert.match(run(env, ['plan', '--from', path.join(root, 'from.json')]).stdout, /not approved yet/);
 });
@@ -271,13 +262,11 @@ test('send: refuses without a stamped approval; a genuine submit reaches the sen
   assert.equal(s.status, 1);
   assert.match(s.stderr, /nothing was submitted/);
 
-  // typed by hand, with the review page's name in it but no signature
   fs.writeFileSync(path.join(dir, 'selections.json'), JSON.stringify({ approved: [{ id: idReady }], rejected: [idReader], _submitted: { via: 'review-server', at: 'now' } }));
   s = run(env, ['send', '--review', dir, '--dry-run']);
   assert.equal(s.status, 1);
   assert.match(s.stderr, /stamp|review page/);
 
-  // a genuine submit, signed the way the review page signs it
   process.env.PUBLICIST_STAMP_KEY_FILE = env.PUBLICIST_STAMP_KEY_FILE;
   const { makeStamp } = await import('../../publish/approval.mjs');
   fs.writeFileSync(path.join(dir, 'selections.json'), JSON.stringify(makeStamp(dir, { approved: [{ id: idReady }], rejected: [idReader] })));
@@ -285,12 +274,10 @@ test('send: refuses without a stamped approval; a genuine submit reaches the sen
   assert.equal(s.status, 0, s.stderr);
   assert.match(s.stdout, /would send v-p1-/);
   assert.match(s.stdout, /1 would be sent, 0 not sent, 0 refused, 1 rejected/);
-  // a real send with no newsletter key stops before anything leaves the machine
   s = run(env, ['send', '--review', dir]);
   assert.equal(s.status, 2);
   assert.match(s.stderr, /nothing can be sent/);
 
-  // the cards changed after the submit: nothing counts
   const data = JSON.parse(fs.readFileSync(path.join(dir, 'data.json'), 'utf8'));
   data.dateline += ' (edited)';
   fs.writeFileSync(path.join(dir, 'data.json'), JSON.stringify(data));

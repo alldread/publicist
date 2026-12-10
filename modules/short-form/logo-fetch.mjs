@@ -1,26 +1,4 @@
 #!/usr/bin/env node
-/**
- * logo-fetch.mjs — fetch a company logo and rasterize it to a transparent PNG.
- *
- * Replaces the manual "Wikipedia Special:FilePath → Playwright rasterize" recipe
- * (Clearbit is dead). No API keys, no signups: Wikipedia/Wikimedia hosts the SVGs,
- * Playwright (already installed) does the rasterizing.
- *
- * Usage:
- *   node modules/short-form/logo-fetch.mjs "File:Anthropic logo.svg" --out logo.png [--white] [--size=800]
- *   node modules/short-form/logo-fetch.mjs "https://upload.wikimedia.org/.../logo.svg" --out logo.png
- *
- * Arg 1: a Wikipedia file title ("File:Xyz logo.svg" — find it in the article's infobox)
- *        OR a direct image URL (svg/png).
- * --out=<path>   output PNG (required)
- * --white        recolor the mark to solid white (filter: brightness(0) invert(1)) for dark slides
- * --size=800     max canvas dimension in px (default 800)
- *
- * GOTCHA: some wordmark SVGs rasterize with broken glyphs
- * (the Anthropic wordmark's "I" once rendered as a backslash → "ANTHROP\C").
- * ALWAYS Read the output PNG afterwards and check glyph integrity; if a wordmark
- * is broken, use the icon mark + typeset the company name in the slide's own font.
- */
 const args = process.argv.slice(2);
 if (args.includes('--help') || args.includes('-h')) { console.log('usage: logo-fetch.mjs <"File:Xyz logo.svg" | image-url> --out=<png> [--white] [--size=800]'); process.exit(0); }
 const { chromium } = await import('playwright');
@@ -35,7 +13,6 @@ if (!src || !out) {
   process.exit(1);
 }
 
-// A "File:..." title resolves through Wikipedia's Special:FilePath redirect.
 const url = /^https?:\/\//i.test(src)
   ? src
   : `https://en.wikipedia.org/wiki/Special:FilePath/${encodeURIComponent(src.replace(/^File:/i, ''))}`;

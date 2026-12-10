@@ -1,5 +1,3 @@
-// The short form module: spoken numbers, the show card config, the callout helpers and the command lines.
-// Offline and keyless: no model, no browser, no ffmpeg run. The env file is pointed at nothing.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -19,7 +17,6 @@ const { brandConfig, cardBlock, gfFamily } = await import('../podcast-brand.mjs'
 const core = await import('../cues-core.mjs');
 const { loadProject } = await import('../../../lib/env.mjs');
 
-// ---- spoken numbers ----
 test('whole numbers in words, no hyphens', () => {
   assert.equal(intWords(0), 'zero');
   assert.equal(intWords(28), 'twenty eight');
@@ -44,13 +41,12 @@ test('multiples, percents and counts; years stay', () => {
   assert.equal(speakable('In 2017 we sold it.'), 'In 2017 we sold it.');
 });
 
-// ---- the show card config comes from brand.yaml ----
 test('podcast-brand reads the example brand', async () => {
   const pj = await loadProject('example');
   const cfg = brandConfig(pj);
-  assert.equal(cfg.label, 'The Sample Garden Show');        // sources.podcast.name (no show_card block)
-  assert.equal(cfg.handle, '@alexsample.example');          // handles.instagram
-  assert.equal(cfg.accent, '#E0A526');                      // brand.colors.accent
+  assert.equal(cfg.label, 'The Sample Garden Show');
+  assert.equal(cfg.handle, '@alexsample.example');
+  assert.equal(cfg.accent, '#E0A526');
   assert.equal(cfg.topicFont, 'Fraunces');
   assert.equal(cfg.bodyFont, 'Inter');
   assert.equal(cfg.host, 'Alex Sample');
@@ -70,11 +66,10 @@ test('show_card overrides and flags win, logo resolves against the project folde
   assert.equal(none.label, 'Podcast');
   assert.equal(none.handle, '');
   const card = cardBlock(cfg, 'Your first hire', 4);
-  assert.deepEqual(card, { topic: 'Your first hire', label: 'Card Label', handle: '@card', lifeS: 4, logo: null });   // a missing logo file is left out
+  assert.deepEqual(card, { topic: 'Your first hire', label: 'Card Label', handle: '@card', lifeS: 4, logo: null });
   assert.equal(gfFamily('DM Serif Display'), 'DM+Serif+Display');
 });
 
-// ---- callout helpers ----
 test('credible outlets: default, brand list, suffixes', () => {
   assert.deepEqual(core.credibleList(null), core.CREDIBLE_DEFAULT);
   const list = core.credibleList({ data: { clips: { credible_sources: ['https://www.Reuters.com/', '.gov'] } } });
@@ -117,10 +112,9 @@ test('a proof pack becomes cue runs timed by reading time', () => {
   assert.equal(cues.length, 3);
   const [a, b, c] = cues;
   assert.equal(a.run, 'r'); assert.equal(b.runIndex, 1); assert.deepEqual(a.runStarts, [0, 2]);
-  assert.equal(a.t0, 1); assert.equal(a.t1, 5);             // two cards of 2 s from 1 s
+  assert.equal(a.t0, 1); assert.equal(a.t1, 5);
   assert.equal(b.w, 400); assert.equal(a.w, 940);
   assert.equal(c.run, null); assert.equal(c.t0, 9); assert.equal(c.t1, 11);
-  // a run that would overrun the clip starts earlier
   const late = core.packCuesFrom({ assets: [{ id: 'q', kind: 'headline', title: 'T', at: 19 }] }, 20, () => 3);
   assert.equal(late[0].t0, 16.7);
 });
@@ -133,7 +127,7 @@ test('a base track maps into the card inset', () => {
   assert.deepEqual(t.frames[0].face, [94, 178, 25, 30]);
   assert.deepEqual(t.frames[0].tip, [49, 88]);
   assert.deepEqual(t.spans[0].tip, [49, 88]);
-  assert.deepEqual(t.camera.frames[0], [1, 2, 1, true]);   // s*d + I*(1 - sc) with sc = 1
+  assert.deepEqual(t.camera.frames[0], [1, 2, 1, true]);
 });
 
 test('pack paths are found next to pack.json', () => {
@@ -145,7 +139,6 @@ test('pack paths are found next to pack.json', () => {
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-// ---- command lines answer --help with no keys ----
 for (const script of ['clip-run.mjs', 'context-cues.mjs', 'proof-pack.mjs', 'podcast-compose.mjs', 'podcast-brand.mjs', 'who-talks.mjs', 'page-shot.mjs', 'caption-video.mjs', 'logo-fetch.mjs']) {
   test(`${script} --help exits 0 without keys`, () => {
     const r = spawnSync(process.execPath, [path.join(MOD, script), '--help'], { encoding: 'utf8', cwd: ROOT, env: { ...process.env } });

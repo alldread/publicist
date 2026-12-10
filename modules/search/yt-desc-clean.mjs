@@ -1,32 +1,11 @@
-/**
- * yt-desc-clean.mjs: the pure cleaning rules for a brand's YouTube descriptions. No network and no
- * files written here. Used by yt-desc-answers.mjs and yt-desc-links.mjs.
- *
- * A description is split line by line into:
- *   - the video's OWN text (summary, guests, quotes, real timestamps, co host credits): kept byte for
- *     byte, in its own order
- *   - BOILERPLATE (the repeated footer: an old social block, old bio, like and subscribe lines, dead
- *     offers, podcast app links, long hashtag rows): taken out
- *   - OUR lines (the short answer line, the site link line from yt-desc-links.mjs, the brand's link
- *     lines and social block): lifted out and put back in their fixed places by the caller
- *
- * A line is boilerplate when a rule names it, OR when it is on the frozen list of lines that sat on
- * MIN_VIDEOS or more videos when the list was learned (learnBoilerplate, run by yt-desc-answers.mjs
- * --learn). The list is frozen on purpose: counted live, lines would drop under the bar as videos get
- * cleaned and the last ones would be left. Anything not named by a rule and not on the list is KEPT.
- *
- * Everything that names the brand (its domain, its own profiles, old offers, an old bio line) lives in
- * the brand's template file <brand folder>/search/yt-boilerplate.json (example:
- * modules/search/examples/yt-boilerplate.example.json), compiled by useBrandRules().
- */
 import fs from 'node:fs';
 
 export const ANSWER_MARK = 'The short answer: ';
-export const MIN_VIDEOS = 15; // a line on this many videos is boilerplate
-export const UNCERTAIN_MIN = 5; // a kept line on 5 to 14 videos is reported as "uncertain"
-export const HASHTAG_ROW_MIN = 4; // a line of this many hashtags (and nothing else) is a footer row
+export const MIN_VIDEOS = 15;
+export const UNCERTAIN_MIN = 5;
+export const HASHTAG_ROW_MIN = 4;
 
-const NEVER = /(?!)/; // a regex that matches nothing
+const NEVER = /(?!)/;
 const rx = (src, flags = 'i') => (src ? new RegExp(src, flags) : NEVER);
 const escRe = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -40,7 +19,6 @@ export const BASE_FAMILIES = {
   header: 'Section headers left with nothing under them',
   separator: 'Divider lines left around removed sections',
 };
-// Rules that hold for any channel. A brand's template adds its own after these.
 const BASE_TEXT_RULES = [
   ['share', /^if you know anyone who could use this information, share this video/i],
   ['share', /^if you found this video valuable, give it a like\.?$/i],
@@ -55,15 +33,6 @@ const BASE_TEXT_RULES = [
 const BASE_SOFT_HEADER = '(connect|resources|more resources|links and resources mentioned in this episode|follow me|connect on social)';
 const BASE_OWN_HEADER = '(highlights?|time ?stamps?|key timestamps|chapters|key takeaways|in this episode,? you\'?ll learn|in this video,? you\'?ll (learn|understand)|pulled quotes( from (this )?video)?|resources|more resources|connect|links and resources mentioned in this episode|hosts?)';
 
-/**
- * The brand's rules, compiled. cfg:
- *   siteDomain     the brand's site host ("example.com"): the site link line is ours
- *   linkLines      ["Label: https://example.com/go/tools?src=yt&post=yt:{videoId}", ...] the brand's fixed link lines
- *   socialHeader   "Follow Alex"   socialLines ["Instagram: https://www.instagram.com/...", ...]
- *   template       the brand's yt-boilerplate.json: families, text_rules [[family, regex]], url_rules,
- *                  own_profiles, own_promo, own_handles, own_channels, cohost, soft_headers, own_headers,
- *                  plus the learned lists (min, uncertainMin, lines, uncertain)
- */
 let R;
 export function useBrandRules(cfg = {}) {
   const t = cfg.template || {};
@@ -94,9 +63,7 @@ export function useBrandRules(cfg = {}) {
 }
 useBrandRules();
 export const brandRules = () => R;
-/** The site link line pattern (yt-desc-links.mjs writes it). */
 export const siteLinePattern = () => R.SITE_LINE;
-/** The brand's fixed link lines for one video, then its social block. */
 export function linkLines(videoId) {
   const lines = R.cfg.linkLines.map((l) => String(l).replaceAll('{videoId}', videoId));
   const social = R.cfg.socialLines.length ? [R.cfg.socialHeader, ...R.cfg.socialLines].filter(Boolean) : [];
@@ -104,13 +71,11 @@ export function linkLines(videoId) {
 }
 export const families = () => R.families;
 
-// ---------- line helpers ----------
 const URL_RE = /https?:\/\/[^\s<>"]+/gi;
 const EMOJI_RE = /[\p{Extended_Pictographic}\u{FE0F}\u{200D}\u{1F3FB}-\u{1F3FF}]/gu;
 const stripEmoji = (s) => s.replace(EMOJI_RE, '');
 const plain = (s) => stripEmoji(s).replace(/[’‘]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, ' ').trim();
 
-// A URL with the parts that vary for no reason taken off (scheme, www, query, trailing slash, case).
 export function canonUrl(u) {
   let s = String(u).trim().replace(/[.,;)\]]+$/, '').replace(/^https?:\/\//i, '').replace(/^www\./i, '');
   const q = s.indexOf('?');
@@ -118,9 +83,8 @@ export function canonUrl(u) {
   if (q !== -1) { query = s.slice(q + 1); s = s.slice(0, q); }
   s = s.replace(/#.*$/, '').replace(/\/+$/, '').toLowerCase();
   const v = /(^|&)v=([\w-]{6,})/.exec(query);
-  return /^(m\.)?youtube\.com\/watch$/.test(s) && v ? `${s}?v=${v[2]}` : s; // a watch link is only itself with its video id
+  return /^(m\.)?youtube\.com\/watch$/.test(s) && v ? `${s}?v=${v[2]}` : s;
 }
-// The form a line is counted in: emojis out, URLs canonical, lower case, one space.
 export function normLine(line) {
   return plain(String(line).replace(URL_RE, (u) => ` <${canonUrl(u)}> `)).toLowerCase();
 }
@@ -131,23 +95,17 @@ const hashtagCount = (l) => (HASHTAG_ROW.test(l) ? l.match(/#/g).length : 0);
 const SEPARATOR = /^[\s\-_=*━─~•.]{4,}$/;
 const urlsOf = (l) => l.match(URL_RE) || [];
 const isUrlOnly = (l) => /^\s*https?:\/\/\S+\s*$/.test(l);
-// "Label: <url>" or "Label 👉 <url>": a short line that ends in its link.
 function isLinkLine(l) {
   const u = urlsOf(l);
   if (!u.length) return false;
   const p = plain(l);
   return /https?:\/\/\S+$/i.test(p) && plain(l.replace(URL_RE, '')).length <= 170;
 }
-// A label with its link on the NEXT line: no link of its own, ends in an arrow, colon or dash.
 const isOpenLabel = (l) => !urlsOf(l).length && /(👉|:|-|–|—)\s*$/u.test(l.replace(/[\u{FE0F}\s]+$/u, ''));
 
 const FULL_EPISODE = /\bfull (episode|video|interview)\b/i;
 const DISCLOSURE = /^(sponsored by|this (video|episode) is (sponsored|brought to you)|brought to you by|disclaimer|disclosure)\b|\b(not (financial|legal|investment|tax) advice|affiliate links?|paid promotion|paid partnership)\b|#(ad|sponsored)\b/i;
 
-// ---------- the frozen list ----------
-// descs: [{ desc }] or plain strings. Returns { lines: { norm: count }, uncertain: { norm: count } }:
-// `lines` are on min or more videos (boilerplate by frequency), `uncertain` on uncertainMin to min-1.
-// Lines the cleaner protects (timestamps, our lines, the video's own section names) are left out of both.
 export function learnBoilerplate(descs, { min = MIN_VIDEOS, uncertainMin = UNCERTAIN_MIN } = {}) {
   const counts = new Map();
   for (const d of descs) {
@@ -167,14 +125,12 @@ export function learnBoilerplate(descs, { min = MIN_VIDEOS, uncertainMin = UNCER
   }
   return { min, uncertainMin, lines, uncertain };
 }
-/** Read a brand's template file (rules plus the learned lists). */
 export function loadBoilerplate(file) {
   return JSON.parse(fs.readFileSync(file, 'utf8'));
 }
 
-// Lines that are always the video's own, whatever the rules or the counts say.
 function isProtected(line, { keepHashtags = false } = {}) {
-  if (R.SITE_LINE.test(line)) return true; // handled as ours before this is asked, kept here for the learner
+  if (R.SITE_LINE.test(line)) return true;
   if (TIMESTAMP_LINE.test(line)) return true;
   const p = plain(line);
   if (R.OWN_HEADER.test(p)) return true;
@@ -195,63 +151,46 @@ function familyOf(line, boiler) {
   return null;
 }
 
-/**
- * Splits one description. Returns:
- *   own         the video's own text, every kept line byte for byte and in order (may be '')
- *   answerLine  the "The short answer: ..." line when the description already has one, else null
- *   siteLine    the yt-desc-links line when present, else null
- *   removed     [{ line, family }] every boilerplate line taken out
- *   families    the family keys seen in `removed`
- *   uncertain   [{ line, norm, count, why }] kept lines the owner should look at
- *   disclosures kept sponsor or legal lines
- *   hashtagRowsRemoved  how many hashtag rows went
- */
 export function cleanDescription(desc, { boiler = null, keepHashtags = false } = {}) {
   const lines = String(desc || '').replace(/\r\n/g, '\n').split('\n');
   const n = lines.length;
-  // kind: own | blank | boiler | ours
   const rows = lines.map((text) => ({ text, kind: text.trim() ? 'own' : 'blank', family: null }));
   let answerLine = null, siteLine = null;
   const nextText = (i) => { for (let j = i + 1; j < n; j++) if (rows[j].kind !== 'blank') return j; return -1; };
   const prevText = (i) => { for (let j = i - 1; j >= 0; j--) if (rows[j].kind !== 'blank') return j; return -1; };
   const cut = (i, family) => { rows[i].kind = 'boiler'; rows[i].family = family; };
 
-  // 1. our own lines come out first; the caller puts them back in their places
   rows.forEach((r, i) => {
     if (r.kind !== 'own') return;
     if (r.text.startsWith(ANSWER_MARK)) { if (answerLine == null) answerLine = r.text.replace(/\s+$/, ''); r.kind = 'ours'; } else if (R.SITE_LINE.test(r.text)) { if (siteLine == null) siteLine = r.text.replace(/\s+$/, ''); r.kind = 'ours'; } else if (R.TEMPLATE_LINK.test(r.text) || R.OUR_SOCIAL.test(r.text)) r.kind = 'ours';
     void i;
   });
 
-  // 2. line rules and the frozen list
   rows.forEach((r, i) => {
     if (r.kind !== 'own' || isProtected(r.text, { keepHashtags })) return;
     if (hashtagCount(r.text) >= HASHTAG_ROW_MIN) { cut(i, 'hashtags'); return; }
-    if (hashtagCount(r.text) > 0) return; // a short row of 1 to 3 hashtags is the video's own
+    if (hashtagCount(r.text) > 0) return;
     const fam = familyOf(r.text, boiler);
     if (fam) cut(i, fam);
   });
 
-  // 3. a bare "Instagram:" label goes when the line under it is one of the brand's own profiles
   rows.forEach((r, i) => {
     if (r.kind !== 'own' || !R.BARE_PLATFORM.test(plain(r.text))) return;
     const j = nextText(i);
     if (j !== -1 && rows[j].kind === 'boiler' && rows[j].family === 'social') cut(i, 'social');
   });
 
-  // 4. a removed label with its link on the next line takes that link with it
   rows.forEach((r, i) => {
     if (r.kind !== 'boiler' || !isOpenLabel(r.text)) return;
     const j = nextText(i);
     if (j === -1) return;
     const t = rows[j];
     if (t.kind === 'own' && !R.SITE_LINE.test(t.text) && (isUrlOnly(t.text) || R.HANDLE_FRAGMENT.test(plain(t.text)))) cut(j, r.family === 'learnmore' ? 'social' : r.family);
-    else if (t.kind === 'boiler' && t.family === 'repeated' && isUrlOnly(t.text) && r.family !== 'learnmore') t.family = r.family; // the same wrong link pasted under the label on many videos
+    else if (t.kind === 'boiler' && t.family === 'repeated' && isUrlOnly(t.text) && r.family !== 'learnmore') t.family = r.family;
     if (r.family === 'learnmore') r.family = rows[j].kind === 'boiler' && rows[j].family !== 'learnmore' ? rows[j].family : 'social';
   });
   rows.forEach((r) => { if (r.family === 'learnmore') r.family = 'social'; });
 
-  // 5. a removed bare link takes the short label that introduced it ("Discover the strategy ...:" + link)
   rows.forEach((r, i) => {
     if (r.kind !== 'boiler' || !isUrlOnly(r.text)) return;
     const j = prevText(i);
@@ -260,7 +199,6 @@ export function cleanDescription(desc, { boiler = null, keepHashtags = false } =
     if (t.kind === 'own' && isOpenLabel(t.text) && plain(t.text).length <= 220 && !isProtected(t.text, { keepHashtags }) && !R.SOFT_HEADER.test(plain(t.text))) cut(j, r.family);
   });
 
-  // 6. headers with nothing left under them
   const resourceLike = (t) => /^\s*[•\-*·]/.test(t) || urlsOf(t).length > 0;
   for (let pass = 0; pass < 2; pass++) {
     rows.forEach((r, i) => {
@@ -272,13 +210,11 @@ export function cleanDescription(desc, { boiler = null, keepHashtags = false } =
       }
       if (!gone) return;
       const t = next === -1 ? null : rows[next].text;
-      // what is left under it still reads as its content only when it is a bullet or a link, not another section
       if (t == null || R.SOFT_HEADER.test(plain(t)) || R.OWN_HEADER.test(plain(t)) || SEPARATOR.test(t) || hashtagCount(t) > 0 || TIMESTAMP_LINE.test(t) || !resourceLike(t)) cut(i, 'header');
     });
   }
 
-  // 7. divider lines stranded by a removal: at an edge of what is left, or doubled up
-  const touched = (i) => { // is a removed line next to this one, looking through blank lines and our own lines
+  const touched = (i) => {
     for (let j = i - 1; j >= 0 && rows[j].kind !== 'own'; j--) if (rows[j].kind === 'boiler') return true;
     for (let j = i + 1; j < n && rows[j].kind !== 'own'; j++) if (rows[j].kind === 'boiler') return true;
     return false;
@@ -294,7 +230,6 @@ export function cleanDescription(desc, { boiler = null, keepHashtags = false } =
     });
   }
 
-  // 8. put the kept lines back together. Blank lines are only squeezed where something was taken out.
   const out = [];
   let gap = 0, gapTouched = false;
   for (const r of rows) {
@@ -303,7 +238,7 @@ export function cleanDescription(desc, { boiler = null, keepHashtags = false } =
       out.push(r.text);
       gap = 0; gapTouched = false;
     } else if (r.kind === 'blank') gap++;
-    else gapTouched = true; // boiler or ours
+    else gapTouched = true;
   }
   const own = out.join('\n').replace(/\s+$/, '');
 
@@ -323,7 +258,6 @@ export function cleanDescription(desc, { boiler = null, keepHashtags = false } =
   return { own, answerLine, siteLine, removed, families: [...new Set(removed.map((r) => r.family))], uncertain, disclosures, hashtagRowsRemoved: removed.filter((r) => r.family === 'hashtags').length };
 }
 
-// Totals over many videos, for the dry run report. videos: [{ id, desc }]; build(desc, id) returns the new description.
 export function cleanReport(videos, { boiler, keepHashtags = false, build } = {}) {
   const fam = {}, unc = new Map(), disc = [];
   const saved = [];

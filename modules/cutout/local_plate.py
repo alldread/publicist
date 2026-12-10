@@ -1,12 +1,3 @@
-"""local_plate.py: an empty room plate on a plain computer (no graphics card).
-
-The GPU path paints the room behind the person with an image edit model. Without a card, this fills the person's
-area from the pixels around it (OpenCV inpainting, Telea), then softens the whole plate so the patch does not read as
-a patch. The stage looks blur and darken the room behind the person anyway; check the plate by eye before using it.
-
-Usage: python local_plate.py <frame.png> <mask.png|-> <out.png> [--grow 0.04] [--blur 6]
-  mask: white where the person is (any size; scaled to the frame). '-' = no mask (only the softening).
-"""
 import argparse
 import numpy as np
 import cv2
@@ -26,7 +17,6 @@ if a.mask != '-':
     m = (m > 40).astype(np.uint8) * 255
     k = max(3, int(a.grow * max(W, H))) | 1
     m = cv2.dilate(m, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k)))
-    # inpaint at half size (a large hole fills faster and smoother), then back to full size inside the hole only
     small = cv2.resize(img, (W // 2, H // 2), interpolation=cv2.INTER_AREA)
     sm = cv2.resize(m, (W // 2, H // 2), interpolation=cv2.INTER_NEAREST)
     filled = cv2.inpaint(small, sm, 9, cv2.INPAINT_TELEA)

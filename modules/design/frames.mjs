@@ -1,14 +1,4 @@
 #!/usr/bin/env node
-/**
- * frames.mjs: pull frames out of a rendered reel and lay them out as one contact sheet, so a person
- * (or Claude) can look at the whole reel in one picture before anyone approves it.
- *
- *   node frames.mjs <reel.mp4> [--at 0,0.5,3,8] [--every 2] [--width 270] [--cols 5] [--out sheet.png]
- *
- * Defaults: frame 0 and 0.5 s (the hook has to be moving at frame 0), then one every 2 seconds, and
- * the last frame. Each tile carries the reels safe zone as a faint band (top 14%, bottom 35%) unless
- * --no-safe. Needs ffmpeg.
- */
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -25,7 +15,6 @@ export function frameTimes(duration, { at, every = 2 } = {}) {
   return [...new Set(ts)];
 }
 
-/** The ffmpeg drawbox filters that shade the reels safe zone on a tile of the given width. */
 export function safeBoxes(width, safe = { top: 0.14, bottom: 0.35, right: 150 }) {
   const h = Math.round(width * 1920 / 1080), r = Math.round((safe.right / 1080) * width);
   return [

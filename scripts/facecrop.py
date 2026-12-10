@@ -1,25 +1,4 @@
 #!/usr/bin/env python3
-"""
-facecrop.py — compute a face-centered crop box of a target aspect ratio.
-
-Detector: YuNet DNN (cv2.FaceDetectorYN) — handles hats, glasses, and off-axis
-heads that defeat the Haar cascade (which famously locked onto a wall painting
-instead of the speaker). Model downloads once to ~/.cache/publicist/models/ (or FACECROP_MODEL).
-Falls back to the bundled Haar cascade if the model is unavailable.
-
-Selection: all detections across all sample frames are collected, small faces
-(<12% of frame height — gallery thumbnails, background art) are dropped, the
-rest are clustered by horizontal center, and the dominant cluster (seen in the
-most frames; tie-break = largest faces) anchors the crop at its median center.
-Falls back to center crop if no face is found.
-
-Usage:
-  facecrop.py --aspect 9:16 frame1.jpg [frame2.jpg ...]
-  facecrop.py --aspect 1080:1190 --debug frame1.jpg frame2.jpg ...
-Output (stdout, JSON): {"x":int,"y":int,"w":int,"h":int,"W":int,"H":int,"face":bool}
-Run with the publicist python (~/.config/publicist/venv/bin/python, made by doctor.mjs --install).
-Needs opencv-python-headless and numpy.
-"""
 import sys, os, json, argparse
 import cv2
 import numpy as np
@@ -47,7 +26,6 @@ args = ap.parse_args()
 aw, ah = (float(x) for x in args.aspect.split(":"))
 target = aw / ah
 
-
 def get_yunet():
     if not os.path.exists(MODEL_PATH):
         try:
@@ -63,19 +41,16 @@ def get_yunet():
         print(f"facecrop: YuNet init failed ({e}), falling back to Haar", file=sys.stderr)
         return None
 
-
 yunet = get_yunet()
 haar = None if yunet else cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
 
 W = H = None
-dets = []  # (frame_idx, cx, cy, area)
+dets = []
 for i, fp in enumerate(args.frames):
     img = cv2.imread(fp)
     if img is None:
         continue
     H, W = img.shape[:2]
-    # relative min size: a real speaker face is big; thumbnails/background art are not.
-    # A wide stage shot (--zoom / --track) is the exception: at 4K his face is about 5% of the height.
     min_side = max(60, int(H * (0.04 if (args.zoom or args.track) else 0.12)))
     if yunet is not None:
         yunet.setInputSize((W, H))
@@ -99,8 +74,6 @@ if W is None:
 
 found = len(dets) > 0
 if found:
-    # cluster detections by horizontal center (within 15% of frame width; 8% on a wide stage shot, where
-    # two people a few feet apart would otherwise merge into one cluster centered between them)
     clusters = []
     tol = 0.08 if (args.zoom or args.track) else 0.15
     for d in sorted(dets, key=lambda d: d[1]):
@@ -108,12 +81,8 @@ if found:
             clusters[-1].append(d)
         else:
             clusters.append([d])
-    # dominant cluster: most distinct frames agree; tie-break = largest total face area.
-    # With --hint and several clusters: the cluster whose center is nearest the hint wins (that is the speaker).
     best = max(clusters, key=lambda c: (len({m[0] for m in c}), sum(m[3] for m in c)))
     if (args.zoom or args.track) and len(clusters) > 1 and not args.hint:
-        # a wide stage shot: the speaker is the face nearest the camera, so the largest median face wins
-        # (an audience member three rows back is a third of the speaker's size); someone seated beside the speaker needs --hint
         best = max(clusters, key=lambda c: np.median([m[4] for m in c]))
     if args.hint and len(clusters) > 1:
         hx, hy = (float(v) for v in args.hint.split(","))
@@ -128,7 +97,6 @@ if found:
 else:
     cx, cy = W / 2, H / 2
 
-# biggest crop of target aspect that fits the frame
 if W / H > target:
     crop_h = H
     crop_w = crop_h * target
@@ -138,7 +106,6 @@ else:
 crop_w = min(crop_w, W)
 crop_h = min(crop_h, H)
 
-# optional zoom: tighten the crop around the face instead of taking the full frame height
 if args.zoom and found:
     zh = min(H, face_h * args.zoom)
     zw = zh * target
@@ -147,10 +114,8 @@ if args.zoom and found:
         zh = zw / target
     crop_w, crop_h = zw, zh
 
-# center on face, bias slightly so eyes sit in upper third for solo verticals
 x0 = cx - crop_w / 2
 if args.zoom and found:
-    # tight mode: anchor the head near the top (~10% headroom) so there's no dead space above it
     y0 = (cy - face_h / 2) - 0.10 * crop_h
 else:
     y0 = cy - crop_h / 2 - (crop_h * 0.06 if target < 1 else 0)
@@ -166,9 +131,6 @@ out = {
     "W": W, "H": H, "face": found
 }
 if args.track:
-    # per frame: the detection nearest to where the speaker was in the previous frame (start at the cluster
-    # center), so a second face in the room (a seated member) never steals the crop; a jump of more
-    # than a quarter of the frame is treated as a miss and the previous position holds
     by_frame = {}
     for d in dets:
         by_frame.setdefault(d[0], []).append(d)

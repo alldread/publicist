@@ -1,9 +1,3 @@
-"""gate.py <workdir> <their_mic_track> [other_track ...]
-
-For SEPARATE mic tracks (a remote recording studio gives one file per person): keeps only the stretches where the
-person's own mic is clearly the loud one, so other voices bleeding into their mic are dropped before transcription.
-Writes the same outputs as spkgate.py: <workdir>/chunk-NN.wav and map.json. No speaker model needed, only numpy.
-"""
 import json, os, subprocess, sys
 import numpy as np
 
@@ -12,14 +6,12 @@ sys.path.insert(0, HERE)
 from spkgate import decode, runs, write_chunks  # noqa: E402
 
 SR = 16000
-HOP = 800  # 50 ms frames
-
+HOP = 800
 
 def frame_db(x):
     n = len(x) // HOP
     f = x[: n * HOP].reshape(n, HOP)
     return 10 * np.log10(np.mean(f * f, axis=1) + 1e-10)
-
 
 def main():
     work, rpath, others = sys.argv[1], sys.argv[2], sys.argv[3:]
@@ -40,17 +32,17 @@ def main():
         other_active |= oo > max(ofloor + 12, ohi - 28)
     floor, hi = np.percentile(rdb, 10), np.percentile(rdb, 95)
     keep = (rdb > max(floor + 12, hi - 30)) & (rdb >= odb + 6)
-    for a, b in runs(~keep):  # fill holes under 0.5 s inside their speech
+    for a, b in runs(~keep):
         if b - a < 10 and a > 0 and b < n:
             keep[a:b] = True
-    for a, b in runs(keep):  # drop blips under 0.8 s
+    for a, b in runs(keep):
         if b - a < 16:
             keep[a:b] = False
     pieces, turn, prev_end = [], 0, None
     for a, b in runs(keep):
         s, e = max(0, a - 3) * HOP / SR, min(n, b + 3) * HOP / SR
         if prev_end is not None:
-            talked = other_active[int(prev_end * SR / HOP):a].sum() >= 6  # 0.3 s or more of someone else
+            talked = other_active[int(prev_end * SR / HOP):a].sum() >= 6
             if talked or (s - prev_end) > 2.5:
                 turn += 1
         pieces.append({'s': round(s, 2), 'e': round(e, 2), 'turn': turn}); prev_end = e
@@ -59,7 +51,6 @@ def main():
              'pieces': len(pieces), 'turns': turn + 1, 'others': len(others)}
     json.dump({'stats': stats, 'chunks': chunks}, open(os.path.join(work, 'map.json'), 'w'))
     print(json.dumps(stats))
-
 
 if __name__ == '__main__':
     main()

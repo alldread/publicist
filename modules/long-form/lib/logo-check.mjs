@@ -1,9 +1,5 @@
-// logo-check.mjs: is a logo file really a logo? A logo in the brand's logo folder can go on screen with nobody looking
-// at it first, so the file is opened and its pixels are read: a real PNG, big enough to draw, a sane shape, not
-// empty and not one flat block of colour (what an error page or a missing image comes out as).
 import zlib from 'node:zlib';
 
-/** Decode an 8 bit RGB or RGBA PNG that is not interlaced (what Playwright writes). Returns { w, h, ch, data } or null. */
 export function decodePng(buf) {
   if (!Buffer.isBuffer(buf) || buf.length < 60 || buf.readUInt32BE(0) !== 0x89504e47 || buf.readUInt32BE(4) !== 0x0d0a1a0a) return null;
   let pos = 8, w = 0, h = 0, depth = 0, type = 0, lace = 0;
@@ -35,7 +31,6 @@ export function decodePng(buf) {
   return { w, h, ch, data };
 }
 
-/** { ok, why?, w, h, ink }: ink is the share of the picture that is drawn on. */
 export function pngLooksLikeLogo(buf) {
   const img = decodePng(buf);
   if (!img) return { ok: false, why: 'not a PNG picture (an error page, or a format that cannot be read)' };

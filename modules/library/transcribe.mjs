@@ -1,19 +1,4 @@
 #!/usr/bin/env node
-/**
- * transcribe.mjs: a timed transcript of any video or audio file.
- *
- *   node transcribe.mjs <media> [--engine openai|groq|local|sidecar] [--format timed|srt|vtt|json] [--out f]
- *                       [--prompt "names and terms"] [--client <slug>] [--dry-run]
- *
- * Engines:
- *   openai    OpenAI whisper-1 (OPENAI_API_KEY), about $0.006 a minute. The default when the key is set.
- *   groq      Groq whisper-large-v3-turbo (GROQ_API_KEY), about $0.04 an hour. Fast and cheap.
- *   local     whisper.cpp on this computer (WHISPER_CPP_BIN, default whisper-cli; WHISPER_CPP_MODEL = the .bin model
- *             file). Free, slower; runs on a GPU box too if you install it there.
- *   sidecar   a transcript you already have beside the file: same name with .srt, .vtt or .transcript.json. Free.
- * Long files are cut into 10 minute pieces with 5 seconds of overlap on each side and stitched back without doubles.
- * The vocabulary prompt (brand.yaml library.vocabulary) teaches the transcriber the names and terms the person uses.
- */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -37,7 +22,6 @@ export function defaultEngine() {
   return 'local';
 }
 
-// ---------------------------------------------------------------- formats (pure)
 const pad = (n, w = 2) => String(n).padStart(w, '0');
 export function clock(t, sep = '.') {
   const ms = Math.round(t * 1000);
@@ -45,7 +29,6 @@ export function clock(t, sep = '.') {
 }
 const toSecs = (s) => { const m = String(s).trim().match(/^(?:(\d+):)?(\d{1,2}):(\d{2})(?:[.,](\d{1,3}))?$/); return m ? (+(m[1] || 0)) * 3600 + +m[2] * 60 + +m[3] + (m[4] ? +`0.${m[4].padEnd(3, '0')}` : 0) : null; };
 
-/** SRT or WebVTT text -> [{start, end, text}]. */
 export function parseCaptions(text) {
   const out = [];
   for (const block of String(text).replace(/\r/g, '').split(/\n\s*\n/)) {
@@ -62,7 +45,6 @@ export const toSrt = (segs) => segs.map((s, i) => `${i + 1}\n${clock(s.start, ',
 export const toVtt = (segs) => `WEBVTT\n\n${segs.map((s, i) => `${i + 1}\n${clock(s.start)} --> ${clock(s.end)}\n${s.text}\n`).join('\n')}`;
 export const toTimed = (segs) => segs.map((s) => { const t = Math.floor(s.start); return `[${t >= 3600 ? `${Math.floor(t / 3600)}:${pad(Math.floor(t / 60) % 60)}` : Math.floor(t / 60)}:${pad(t % 60)}] ${s.text}`; }).join('\n');
 
-/** The transcript already beside a media file, if any. */
 export function sidecarFor(media) {
   const stem = media.replace(/\.[^./\\]+$/, '');
   for (const ext of ['.transcript.json', '.srt', '.vtt']) if (fs.existsSync(stem + ext)) return stem + ext;
@@ -73,7 +55,6 @@ export function readSidecar(file) {
   return parseCaptions(fs.readFileSync(file, 'utf8'));
 }
 
-/** API pieces: [0, 605) then [i*600-5, i*600+605): every seam has 5 s of context on both sides. */
 export function chunkPlan(duration) {
   const n = Math.max(1, Math.ceil((duration - 2 * OVERLAP_S) / CHUNK_S));
   return Array.from({ length: n }, (_, i) => {
@@ -82,7 +63,6 @@ export function chunkPlan(duration) {
     return { i, start, len: end - start, owns: [i * CHUNK_S, i === n - 1 ? Infinity : (i + 1) * CHUNK_S] };
   });
 }
-/** Each piece owns [B_i, B_i+1); a line belongs to the piece that owns its start, so the overlap never doubles. */
 export function stitchChunks(results) {
   const segs = [];
   for (const r of results) for (const s of r.segments || []) {
@@ -94,7 +74,6 @@ export function stitchChunks(results) {
   return segs.sort((a, b) => a.start - b.start);
 }
 
-// ---------------------------------------------------------------- engines
 function ff(args) { return spawnSync(tool('ffmpeg'), ['-nostdin', '-y', '-v', 'error', ...args], { encoding: 'utf8', maxBuffer: 1e8 }); }
 export function probeDuration(file) {
   const r = spawnSync(tool('ffprobe'), ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file], { encoding: 'utf8' });
@@ -136,10 +115,6 @@ function localOnce(wav, { prompt }) {
   return (j.transcription || []).map((s) => ({ start: s.offsets.from / 1000, end: s.offsets.to / 1000, text: String(s.text).trim() })).filter((s) => s.text);
 }
 
-/**
- * One file of any length -> [{start, end, text}]. Audio is taken out as 16 kHz mono first (wav16 may hand in a ready
- * one). API engines get 10 minute mp3 pieces; local gets the whole wav.
- */
 export async function transcribeFile(media, { engine = defaultEngine(), prompt = '', wav16 = null, duration = null } = {}) {
   if (engine === 'sidecar') {
     const sc = sidecarFor(media);

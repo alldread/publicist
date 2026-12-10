@@ -1,31 +1,4 @@
 #!/usr/bin/env node
-/**
- * clip-lab.mjs: what each short clip taught us, measured, and what to try next.
- *
- * Joins three things: the clip the weekly run made (its edit list, hook and word timings), the
- * brand's own TikTok numbers (tiktok-metrics.mjs: saves and the second by second retention curve)
- * and, when something collects them, the Instagram numbers. Out comes EVIDENCE, never a made up
- * score: every number is shown with its counts, and a clip with too few views or too little age
- * is marked thin instead of judged.
- *
- *   clip-lab.mjs register --gate <gate 2 folder> --client <slug>
- *                                    every APPROVED clip of a submitted review gate -> clip_registry, plus what
- *                                    week-push booked for it (so TikTok videos can be matched to clips)
- *   clip-lab.mjs register <batch> --client <slug> [--no-transcribe]
- *                                    every <id>.meta.json in <cache>/<brand>/clips/<batch>/ -> clip_registry
- *   clip-lab.mjs meta <batch> <id> --client <slug> [--scorecard <file>] [--json '<fields>']
- *                                    the one writer of <id>.meta.json (a loop round registers through it)
- *   clip-lab.mjs recipe <id> --client <slug>    the exact commands that rebuild a stored clip (change ONE thing)
- *   clip-lab.mjs trim --input <mp4> --keep "0-12.4,15-38" --out <mp4>   keep only those seconds of a finished clip
- *   clip-lab.mjs raw <id> --client <slug> --out <mp4> [--pad 2]         the uncut source moment with sound
- *   clip-lab.mjs analyze | lessons | candidates | pairs [--json] --client <slug>
- *   clip-lab.mjs outliers [--x 5] [--json] --client <slug>    the brand's own clips at 5x their median views
- *   clip-lab.mjs buffer-check --since YYYY-MM-DD --client <slug>   do posts sent through Buffer look held back?
- *   clip-lab.mjs report [--out <file>] --client <slug>             the summary as JSON (for a dashboard)
- *
- * --dry-run: reads happen, nothing is written. Exit codes: 0 ok, 1 error, 2 config missing.
- * The method: modules/loops/rules/clip-loop.md. Tables: modules/loops/schema.sql (or JSON files).
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -34,27 +7,22 @@ import { PLUGIN_ROOT, cacheDir, clientSlug, loadProject, projectGet, tool, wants
 import { durationProblem, scorecardProblem } from '../../scripts/clip-rules.mjs';
 import { loopStore } from './loop-store.mjs';
 
-// --- constants (the method; the brand can move the first two under loops.clip_loop) ---------------------------
-
-export const MIN_VIEWS = 150;          // under this a clip is "thin": shown, never judged
-export const MIN_AGE_H = 48;           // the first review point
-const HOLD_AT = 3;                     // seconds; "held at 3 seconds" is the opening test
-const OPENING_END = 6;                 // the opening swipe away is still settling until here
-const DROP_WINDOW = 3;                 // a drop is measured across this many seconds
-const DROP_MIN = 0.04;                 // and must lose at least this much (4 points) to be named
-const GROUP_MIN = 3;                   // clips per group before a lesson may be stated
-const TWIN_MAX_SPAN = 150;             // seconds of source a twin may start from
+export const MIN_VIEWS = 150;
+export const MIN_AGE_H = 48;
+const HOLD_AT = 3;
+const OPENING_END = 6;
+const DROP_WINDOW = 3;
+const DROP_MIN = 0.04;
+const GROUP_MIN = 3;
+const TWIN_MAX_SPAN = 150;
 const BUFFER_BEFORE_DAYS = 90;
 const SLICE_MAX_CLIPS = 30;
 const CURVE_POINTS = 40;
 
-/** The thresholds a brand may move (loops.clip_loop.min_views, min_age_hours). */
 export function labConfig(project) {
   const c = projectGet(project, 'loops.clip_loop', {}) || {};
   return { minViews: Number(c.min_views ?? MIN_VIEWS), minAgeH: Number(c.min_age_hours ?? MIN_AGE_H) };
 }
-
-// --- pure helpers (exported for the tests) ----------------------------------------------------------------------
 
 export const median = (arr) => {
   const a = arr.filter((x) => x !== null && x !== undefined && Number.isFinite(x)).sort((x, y) => x - y);
@@ -65,7 +33,6 @@ export const median = (arr) => {
 export const pct = (x, digits = 0) => (x === null || x === undefined ? '?' : `${(x * 100).toFixed(digits)}%`);
 export const mmss = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
 
-/** The share of viewers still watching at `sec` (linear between the curve's points). */
 export function retainedAt(curve, sec) {
   if (!Array.isArray(curve) || !curve.length) return null;
   const pts = [...curve].sort((a, b) => a.second - b.second);
@@ -82,7 +49,6 @@ export function retainedAt(curve, sec) {
   return null;
 }
 
-/** At most `n` evenly spaced points, as [second, percent] pairs. */
 export function downsample(curve, n = CURVE_POINTS) {
   if (!Array.isArray(curve) || !curve.length) return [];
   const pts = [...curve].sort((a, b) => a.second - b.second);
@@ -93,18 +59,12 @@ export function downsample(curve, n = CURVE_POINTS) {
   return out.map((p) => [p.second, Math.round(p.retained_fraction * 1000) / 10]);
 }
 
-/** The words spoken between two clip times, as one short line. */
 export function wordsBetween(words, from, to, maxWords = 14) {
   if (!Array.isArray(words)) return '';
   const hit = words.filter((w) => w.end > from && w.start < to).map((w) => String(w.word || '').trim()).filter(Boolean);
   return hit.slice(0, maxWords).join(' ');
 }
 
-/**
- * Where viewers left, beyond the normal slow fade. Looks at every 3 second window after the opening has
- * settled (second 6) and before the last 3 seconds, and names the ones that lose at least 4 points AND
- * clearly more than the clip's typical window. Retention locates the drop, never its cause.
- */
 export function findDrops(curve, duration, words, max = 2) {
   if (!Array.isArray(curve) || curve.length < 4 || !duration) return [];
   const last = Math.floor(duration) - DROP_WINDOW;
@@ -119,31 +79,25 @@ export function findDrops(curve, duration, words, max = 2) {
   const big = windows.filter((w) => w.loss >= DROP_MIN && w.loss >= typical * 1.8).sort((x, y) => y.loss - x.loss);
   const picked = [];
   for (const w of big) {
-    if (picked.some((p) => Math.abs(p.at - w.at) < DROP_WINDOW)) continue;   // one name per place
+    if (picked.some((p) => Math.abs(p.at - w.at) < DROP_WINDOW)) continue;
     picked.push({ ...w, loss: Math.round(w.loss * 1000) / 1000, line: wordsBetween(words, w.at - 0.5, w.to) });
     if (picked.length >= max) break;
   }
   return picked;
 }
 
-/** Saves per view, only from counts taken in the SAME list scan. */
 export function saveRate(views, saves) {
   if (views === null || views === undefined || saves === null || saves === undefined) return null;
   if (!(views > 0)) return null;
   return saves / views;
 }
 
-/** How much of the traffic came from the For You feed (null when TikTok's names are not recognisable). */
 export function forYouShare(traffic) {
   if (!Array.isArray(traffic) || !traffic.length) return null;
   const hit = traffic.find((t) => /for.?you|fyp|recommend/i.test(String(t.source)));
   return hit && Number.isFinite(hit.fraction) ? hit.fraction : null;
 }
 
-/**
- * Everything measured about one clip. `clip` = a clip_registry row, `tt` = its tiktok_metrics row (or a
- * snapshot shaped like one), `ig` = its newest post_metrics_daily row, `now` = ms.
- */
 export function evidenceFor({ clip, tt = null, ig = null, now = Date.now(), minViews = MIN_VIEWS, minAgeH = MIN_AGE_H }) {
   const duration = tt?.duration_ms ? tt.duration_ms / 1000 : (clip.duration ? Number(clip.duration) : null);
   const firstWord = clip.first_speaker_word_at;
@@ -189,19 +143,13 @@ export function evidenceFor({ clip, tt = null, ig = null, now = Date.now(), minV
   return ev;
 }
 
-/** The three rates a pair is compared on. Raw views are never compared. */
 const MEASURES = [
   { key: 'hold3', label: 'Held at 3 seconds' },
   { key: 'pctWatched', label: 'Share of the clip watched' },
   { key: 'saveRate', label: 'Saves per view' },
 ];
-const MIN_SAVES = 8;                   // both clips together, before saves per view may decide anything
+const MIN_SAVES = 8;
 
-/**
- * Is the gap between two rates more than small sample noise? Each rate is a share of that clip's views. The
- * gap must be at least 2 points (10% of the larger for saves) AND 1.64 standard errors, so two clips with 250
- * views each need about 7 points between them.
- */
 export function clearGap(x, nx, y, ny, key) {
   if (x === null || y === null || !(nx > 0) || !(ny > 0)) return false;
   const gap = Math.abs(x - y);
@@ -210,7 +158,6 @@ export function clearGap(x, nx, y, ny, key) {
   return gap > 0 && gap >= floor && gap >= 1.64 * se;
 }
 
-/** A against B. Ahead = better on at least two of the three rates and behind on fewer. Either side thin: too early. */
 export function compare(a, b) {
   const rows = MEASURES.map((m) => {
     const x = a.tiktok?.[m.key] ?? null, y = b.tiktok?.[m.key] ?? null;
@@ -237,8 +184,6 @@ const openingKind = (ev) => {
   return null;
 };
 const sourceName = (k) => (k === 'call' ? 'Call' : k === 'podcast' ? 'Podcast' : k === 'file' ? 'Footage' : null);
-// gap = how far apart the best and worst group must be before it is called a difference;
-// min = clips per group before the dimension may speak at all (saves are rare, so they need more).
 const DIMENSIONS = [
   { key: 'opening', by: openingKind, on: 'hold3', gap: 0.05, min: GROUP_MIN, same: 'held about the same share of viewers at 3 seconds', says: (g) => `Clips that ${g.name} held ${pct(g.hold3)} of viewers at 3 seconds`, label: (g) => `clips that ${g.name}` },
   { key: 'length', by: (ev) => lengthBand(ev.duration), on: 'pctWatched', gap: 0.05, min: GROUP_MIN, same: 'were watched about as far through', says: (g) => `Clips of ${g.name} were watched ${pct(g.pctWatched)} of the way through on average`, label: (g) => `clips of ${g.name}` },
@@ -246,23 +191,17 @@ const DIMENSIONS = [
   { key: 'lane', by: (ev) => ev.lane, on: 'saveRate', gap: 0.002, min: 5, same: 'were saved about as often', says: (g) => `${g.name === 'reach' ? 'Reach' : 'Core'} clips were saved by ${pct(g.saveRate, 2)} of viewers`, label: (g) => `${g.name} clips` },
 ];
 
-/** The brand's own outliers: clips whose views on a platform are at least `x` times the brand's median there. */
 export function ownOutliers(evidence, x = 5) {
   const out = [];
   for (const platform of ['tiktok', 'ig']) {
     const rows = evidence.map((e) => ({ e, v: Number(e[platform]?.views) })).filter((r) => Number.isFinite(r.v) && r.v > 0);
-    if (rows.length < 5) continue;                                     // too few posts for a median that means anything
+    if (rows.length < 5) continue;
     const med = median(rows.map((r) => r.v));
     for (const r of rows) if (r.v >= x * med) out.push({ id: r.e.id, platform, views: r.v, median: med, multiple: +(r.v / med).toFixed(1), hook: r.e.hook || null });
   }
   return out.sort((a, b) => b.multiple - a.multiple);
 }
 
-/**
- * Patterns across the measured clips. Only originals by the house cutter count (recuts and twins are compared
- * as pairs). A lesson is stated only when at least two groups each have GROUP_MIN clips; every sentence carries
- * its counts.
- */
 export function lessonsFrom(evidence) {
   const usable = evidence.filter((e) => !e.thin && e.tiktok && e.role === 'original' && e.editor === 'house');
   const groups = {};
@@ -303,7 +242,6 @@ export function lessonsFrom(evidence) {
   return { measured: usable.length, groups, sentences, drops };
 }
 
-/** Originals worth a recut, each with ONE suggested change and the measured reason. */
 export function candidatesFrom(evidence) {
   const originals = evidence.filter((e) => e.role === 'original' && e.editor === 'house' && !e.thin && e.tiktok);
   const hasRecut = new Set(evidence.filter((e) => (e.role === 'recut' || e.role === 'round') && e.parentId).map((e) => e.parentId));
@@ -313,7 +251,6 @@ export function candidatesFrom(evidence) {
     if (hasRecut.has(ev.id)) continue;
     const t = ev.tiktok;
     const slowSetup = ev.firstSpeakerWordAt !== null && ev.firstSpeakerWordAt > 3;
-    // weak = 8 points under the typical clip AND beyond what this clip's own view count could wobble
     const noise = t.hold3 !== null && t.views > 0 ? 1.64 * Math.sqrt((t.hold3 * (1 - t.hold3)) / t.views) : 1;
     const weakOpen = t.hold3 !== null && typicalHold !== null && typicalHold - t.hold3 >= Math.max(0.08, noise);
     const drop = ev.drops.find((d) => d.loss >= 0.06);
@@ -331,11 +268,6 @@ export function candidatesFrom(evidence) {
   return out.sort((x, y) => y.severity - x.severity).slice(0, 6);
 }
 
-/**
- * Do posts sent through Buffer look held back? Compares every video posted since `since` (the day posting moved
- * to Buffer) with the ones from the 90 days just before it. A rough check by design: different clips. It says
- * "cannot tell yet" until both sides have 8 videos.
- */
 export function bufferCheck(videos, since, beforeDays = BUFFER_BEFORE_DAYS) {
   const side = (list) => ({
     n: list.length,
@@ -364,7 +296,6 @@ export function bufferCheck(videos, since, beforeDays = BUFFER_BEFORE_DAYS) {
 
 const ROLES = ['original', 'recut', 'twin', 'variant', 'round'];
 
-/** The meta.json a clip carries, built from a scorecard plus extras. Throws on a round without its lineage fields. */
 export function buildMeta({ batch, id, scorecard = {}, extra = {} }) {
   const sc = scorecard;
   const windows = extra.windows || (Array.isArray(sc.edl) ? sc.edl.map((w) => ({ start: Number(w.start), end: Number(w.end), why: w.why || '' })) : []);
@@ -400,7 +331,6 @@ export function buildMeta({ batch, id, scorecard = {}, extra = {} }) {
   return meta;
 }
 
-/** A clip_registry row from a meta.json. `dir` is the folder the asset sits in. */
 export function registryRow({ batch, meta, words = null, dir = null }) {
   const abs = (f) => (!f ? null : path.isAbsolute(f) || !dir ? f : path.join(dir, f));
   return {
@@ -426,11 +356,6 @@ export function registryRow({ batch, meta, words = null, dir = null }) {
   };
 }
 
-/**
- * Registry rows and booking rows from an approved review gate (Gate 2 of a week): one row per APPROVED clip,
- * plus one post_metrics row per channel week-push booked it on (so the matcher can pin the TikTok video).
- *   data = data.json, sel = selections.json, plan = push-plan.json (or null), results = push-results-real.json (or [])
- */
 export function rowsFromGate({ gateDir, batch, data, sel, plan = null, results = [], readWords = () => null }) {
   const approved = new Set((sel?.approved || []).map((a) => a.id));
   const captionOf = new Map((sel?.approved || []).map((a) => [a.id, typeof a.caption === 'string' && a.caption.trim() ? a.caption : null]));
@@ -466,7 +391,6 @@ export function rowsFromGate({ gateDir, batch, data, sel, plan = null, results =
   return { clips, posts };
 }
 
-/** "0-12.4,15-38" -> [[0,12.4],[15,38]] */
 export function parseKeep(s) {
   const out = String(s || '').split(',').map((p) => p.trim()).filter(Boolean).map((p) => {
     const m = /^(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)$/.exec(p);
@@ -479,11 +403,6 @@ export function parseKeep(s) {
   return out;
 }
 
-/**
- * Map a keep list in CLIP seconds back to source windows: the clip is its windows played one after another, so
- * clip second t sits in the window whose running total covers it. Returns [{start, end}] in source seconds.
- * Used to re render a cut change from the original recording instead of trimming a finished clip.
- */
 export function keepToSource(windows, keep) {
   const segs = (windows || []).map((w) => ({ start: Number(w.start), end: Number(w.end) })).filter((w) => w.end > w.start);
   if (!segs.length) return null;
@@ -499,14 +418,12 @@ export function keepToSource(windows, keep) {
   return out;
 }
 
-/** A clip's display title: stars off, an internal "(... topic: X)" note unwrapped. */
 export function cleanTitle(s) {
   const t = String(s || '').replace(/\*/g, '').trim();
   const m = /^\((?:[^()]*?)topic:\s*(.+)\)$/i.exec(t);
   return (m ? m[1] : t).trim();
 }
 
-/** The summary as JSON: nothing private (no word lists, no source ids). */
 export function buildSlice({ evidence, pairs, lessons, candidates, runStatus }) {
   const short = (s, n = 90) => (s && s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s || '');
   const card = (ev) => {
@@ -530,9 +447,6 @@ export function buildSlice({ evidence, pairs, lessons, candidates, runStatus }) 
   };
 }
 
-// --- loading (shared with clip-loop.mjs) ----------------------------------------------------------------------
-
-/** Everything the lab reads, from the store. */
 export async function loadAll(db) {
   const registry = (await db.all('clip_registry')).sort((a, b) => String(b.batch || '').localeCompare(String(a.batch || '')));
   const videos = await db.all('tiktok_metrics');
@@ -557,7 +471,6 @@ export async function loadSnapshots(db, tiktokIds) {
   return by;
 }
 
-/** The older clip of a pair, as it stood at the younger clip's age (so both are read at similar ages). */
 export function atAge(video, snapshots, ageHours) {
   if (!video || !snapshots?.length || ageHours === null) return video;
   const want = Date.parse(video.create_time) + ageHours * 3600000;
@@ -566,7 +479,7 @@ export function atAge(video, snapshots, ageHours) {
     const gap = Math.abs(Date.parse(s.snapshot_at) - want);
     if (!best || gap < best.gap) best = { s, gap };
   }
-  if (!best || best.gap > 36 * 3600000) return video;     // nothing close enough: use the latest
+  if (!best || best.gap > 36 * 3600000) return video;
   const s = best.s;
   return { ...video, views: s.views ?? video.views, saves: s.saves ?? video.saves, likes: s.likes, comments: s.comments, shares: s.shares, catalog_at: s.catalog_at,
     finish_rate: s.finish_rate, avg_watch_time: s.avg_watch_time, retention_curve: s.retention_curve, traffic_source: s.traffic_source, is_after_7d: s.is_after_7d, as_of: s.snapshot_at };
@@ -592,8 +505,6 @@ export async function compute(db, cfg = {}) {
   });
   return { registry, videos, evidence, pairs, lessons: lessonsFrom(evidence), candidates: candidatesFrom(evidence) };
 }
-
-// --- command line ------------------------------------------------------------------------------------------------
 
 const IS_MAIN = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 const USAGE = `usage: clip-lab.mjs <command> --client <slug> [--dry-run]
@@ -720,7 +631,6 @@ if (IS_MAIN) {
         log(`${row.creative_id}: ${row.role} · ${row.render.tool} · ${row.windows ? `${row.windows.length} windows` : 'no edit list'} · ${row.duration ?? '?'}s · words ${words ? words.length : 0}`);
       }
       if (DRY) { log(`[dry-run] would register ${rows.length} clips for ${batch}`); return; }
-      // never blank word timings a clip already has
       const have = new Map((await db.all('clip_registry', { creative_id: rows.map((r) => r.creative_id) })).map((r) => [r.creative_id, r]));
       for (const r of rows) if (!r.words && have.get(r.creative_id)?.words) r.words = have.get(r.creative_id).words;
       await db.upsert('clip_registry', rows);
@@ -784,7 +694,6 @@ if (IS_MAIN) {
   catch (e) { console.error(`[clip-lab] ${cmd} failed: ${e.message || e}`); process.exit(1); }
 }
 
-/** The commands that rebuild a stored clip, as lines to print. */
 export function recipeLines(clip, { slug, plugin = '$PLUGIN' }) {
   const out = [`# ${clip.creative_id} · ${clip.kind || '?'} · ${clip.duration}s · hook: ${clip.hook || ''}`];
   const srcFlag = clip.timeline === 'vimeo' ? `--video ${clip.source_id}` : clip.timeline === 'riverside' ? `--recording ${clip.source_id}` : clip.source_id ? `--src ${JSON.stringify(clip.source_id)}` : null;

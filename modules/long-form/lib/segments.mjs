@@ -1,31 +1,13 @@
-// segments.mjs: the cut math (pure functions, tested in test/segments.test.mjs).
-// The planner picks what to keep as word ranges; this turns them into the tight cut the house uses
-// (rules/tight-cut.md, and scripts/tight-edl.mjs, whose numbers these are):
-//   - every um and false start the aligner found is cut (pads 0.06 in, 0.10 out are already in its spans)
-//   - "you know", "I mean" and a doubled small word ("the the") are cut as text
-//   - every pause of 0.30 s or more is cut down to 0.08 s lead plus 0.12 s tail (0.18 s after the last word)
-//   - a piece under 0.5 s made by a pause cut merges back into its neighbour; a piece made by a filler cut never does
-// Then every segment is snapped to whole frames (30 fps), so the output clock is exact and words land on time.
-
 export const RULE = { GAPCUT: 0.30, LEAD: 0.08, TAIL: 0.12, TAILEND: 0.18, MINSEG: 0.5, FPS: 30 };
-// the YouTube video's cut (the first long edit came out "all cut up in sections while they're talking mid word"): the clip rule cut 249 breaths in 11 minutes, a piece every 1.8 s, and its 0.08/0.12 s pads clipped words where
-// the aligner was a little off. Long form keeps their breaths: only dead air over 0.75 s goes, trimmed to a natural pause,
-// pieces under 1.2 s join their neighbour, and an um that overlaps a word is left alone (cutting it took the word too).
 export const RULE_LONG = { GAPCUT: 0.75, LEAD: 0.18, TAIL: 0.28, TAILEND: 0.35, MINSEG: 1.2, FPS: 30, SAFE_FILLERS: true,
-  // the second version still had 26 cuts inside running speech that mangled words ("by the the time" cut to "by the
-  // time" with a 0.13 s slice). A short stutter or um kept sounds natural:
-  MINFILLER: 0.4,      // an um under 0.4 s stays
-  KEEP_REPEATS: true,  // "the the", "you know", "I mean" stay
-  JOIN_KEEP: 0.6,      // two keep ranges less than 0.6 s of speech apart are joined (the dropped words stay)
-  JOIN_PAD: 0.15 };    // at a real join the window reaches 0.15 s into the dropped part, never into a dropped word
+  MINFILLER: 0.4,
+  KEEP_REPEATS: true,
+  JOIN_KEEP: 0.6,
+  JOIN_PAD: 0.15 };
 const PAIRS = [['you', 'know'], ['i', 'mean']];
 const FUNC = new Set(['that', 'the', 'a', 'i', 'we', 'if', 'to', 'and', 'you', 'it', 'in', 'of', 'is', 'was', 'so', 'they', 'he', 'she', 'be', 'for', 'on', 'at', 'my', 'your', 'this', 'there', 'then']);
 export const norm = (s) => String(s).toLowerCase().replace(/[^a-z0-9%$']/g, '');
 
-/**
- * One keep window (source seconds s..e of one file) -> tight pieces [{a, b, words, filler}].
- * words: that file's aligned words [{word, start, end}] (source time); fillers: [{start, end}] spans to cut.
- */
 export function tightenWindow(s, e, words, fillers = [], rule = RULE) {
   const ws = words.filter((x) => x.start >= s - 0.03 && x.end <= e + 0.06).map((x) => ({ ...x, keep: true }));
   for (let i = 0; i < ws.length && !rule.KEEP_REPEATS; i++) {
@@ -68,11 +50,6 @@ export function tightenWindow(s, e, words, fillers = [], rule = RULE) {
   return segs.filter((g) => g.b - g.a > 0.02).map((g) => ({ a: +g.a.toFixed(3), b: +g.b.toFixed(3), words: g.words.map(({ keep, ...w }) => w), filler: g.filler }));
 }
 
-/**
- * The long video's keep windows (plan word ranges [{from, to}] over all words) with joins that do not clip words:
- * ranges less than rule.JOIN_KEEP of speech apart (same file, in order) become one; the rest reach rule.JOIN_PAD into
- * the dropped part on each side, stopping short of the next dropped word.
- */
 export function longWindows(keep, words, rule = RULE_LONG) {
   const merged = [];
   for (const r of keep) {
@@ -89,7 +66,6 @@ export function longWindows(keep, words, rule = RULE_LONG) {
   });
 }
 
-/** Snap a segment list to whole frames: each piece keeps its start, its length becomes round(len * fps) frames. */
 export function snapFrames(segments, fps = RULE.FPS) {
   let outF = 0;
   return segments.map((g) => {
@@ -101,11 +77,6 @@ export function snapFrames(segments, fps = RULE.FPS) {
   });
 }
 
-/**
- * Keep windows in playback order [{file, src0, src1}] -> the tight cut.
- * wordsByFile[file] = aligned words (source time), fillersByFile[file] = filler spans to cut.
- * Returns {segments:[{file, src0, src1, frames, out0, out1}], words:[{word, start, end, br?, file, src}], duration}.
- */
 export function cutFromWindows(windows, wordsByFile, fillersByFile = {}, { fps = RULE.FPS, rule = RULE } = {}) {
   const pieces = [];
   for (const w of windows) {
@@ -126,7 +97,6 @@ export function cutFromWindows(windows, wordsByFile, fillersByFile = {}, { fps =
   return { segments: segs.map(({ words, ...g }) => g), words: out, duration: +duration.toFixed(3) };
 }
 
-/** Output time of a source moment (file, t), or the start of the next kept piece of that file; null when none follows. */
 export function sourceToOut(segments, file, t) {
   let best = null;
   for (const g of segments) {
@@ -137,16 +107,11 @@ export function sourceToOut(segments, file, t) {
   return best;
 }
 
-/** A word range (global indexes into the file's word list) -> source seconds {src0, src1}. */
 export function rangeFromWords(words, from, to) {
   if (!(from >= 0 && to >= from && to < words.length)) throw new Error(`word range ${from} to ${to} is outside the transcript (0 to ${words.length - 1})`);
   return { src0: +words[from].start.toFixed(3), src1: +words[to].end.toFixed(3) };
 }
 
-/**
- * Two synced cameras: switch angle at a real cut (a source jump over 1 s) so the jump never shows on one angle,
- * holding each angle at least minShot seconds. cams: ['A', 'B', ...] (A is the reference camera). Pure.
- */
 export function assignCameras(segments, cams, { minShot = 4 } = {}) {
   if (cams.length < 2) return segments.map((g) => ({ ...g, cam: cams[0] }));
   let k = 0, shotStart = 0;
@@ -158,16 +123,13 @@ export function assignCameras(segments, cams, { minShot = 4 } = {}) {
   });
 }
 
-/** Cut a frame count into chunks (for SAM and CorridorKey, which hold a whole chunk in memory). [[f0, f1)] */
 export function chunkFrames(total, size) {
   const out = [];
   for (let f = 0; f < total; f += size) out.push([f, Math.min(total, f + size)]);
-  // a last sliver under a third of a chunk joins the one before (SAM wants enough frames to lock on)
   if (out.length > 1 && out[out.length - 1][1] - out[out.length - 1][0] < size / 3) { const last = out.pop(); out[out.length - 1][1] = last[1]; }
   return out;
 }
 
-/** Fillers left inside a cut (what the after check counts): filler spans whose middle falls inside a kept piece. */
 export function fillersInside(segments, file, fillers) {
   return fillers.filter((f) => segments.some((g) => g.file === file && (f.start + f.end) / 2 > g.src0 && (f.start + f.end) / 2 < g.src1));
 }

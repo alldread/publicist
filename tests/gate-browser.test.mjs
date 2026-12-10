@@ -1,5 +1,3 @@
-// The two review gates, driven in a real headless browser against the real server.
-// Skipped when the headless browser is not installed.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -10,13 +8,11 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const S = name => path.join(ROOT, 'scripts', name);
-// the review server signs each submit; give it a throwaway stamp key (children inherit this), never the real one
 process.env.PUBLICIST_STAMP_KEY_FILE = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'cw-stamp-')), 'review-stamp.key');
 
 let chromium = null, browser = null;
 try { ({ chromium } = await import('playwright')); browser = await chromium.launch(); } catch { browser = null; }
 const skip = browser ? false : 'the headless browser is not installed';
-// a small real PNG for the image cards, made by the browser itself
 let PNG = Buffer.alloc(0);
 if (browser) { const p = await browser.newPage({ viewport: { width: 40, height: 50 } }); PNG = await p.screenshot(); await p.close(); }
 
@@ -57,7 +53,7 @@ test('Gate 1: research page renders, a direction is approved with a note and a m
     for (const gone of ['undefined', 'Target Q']) assert.ok(!body.includes(gone), `page does not show "${gone}"`);
     await page.click('#tab-directions');
     await page.fill('#card-d1 textarea.note', 'Lead with the number.');
-    await page.selectOption('#card-d1 select.magnet', '');          // the reviewer clears the proposed magnet
+    await page.selectOption('#card-d1 select.magnet', '');
     await page.click('#card-d1 .toggle .appr');
     await page.click('#card-d2 .toggle .rej');
     await page.click('#submitBtn');

@@ -1,7 +1,3 @@
-// The no GPU paths of the cutout module, offline:
-//   the matte coverage check (pure), the brand gradient and picture fit (local ffmpeg), the rembg still cutout and the
-//   MediaPipe video matte (the publicist python; each skipped when its package or model file is not there yet).
-// node --test modules/cutout/tests/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -27,7 +23,7 @@ test('coverage: a stretch over half a second with no person is reported, a short
   const r = gapsOf(Buffer.concat(frames), 30);
   assert.equal(r.frames, 95);
   assert.equal(r.empty, 30);
-  assert.deepEqual(r.spans, [[2.33, 3]]);   // 20 empty frames (0.67 s) is a gap; 10 (0.33 s) is not
+  assert.deepEqual(r.spans, [[2.33, 3]]);
 });
 
 test('backgrounds without a GPU: the brand gradient and a picture fitted to size', { skip: hasFF ? false : 'no ffmpeg' }, () => {
@@ -37,7 +33,6 @@ test('backgrounds without a GPU: the brand gradient and a picture fitted to size
     assert.equal(size(g), '640,360');
     const f = fit(g, path.join(dir, 'f.png'), { w: 300, h: 300 });
     assert.equal(size(f), '300,300');
-    // top is the first colour, bottom the second
     const px = execFileSync(tool('ffmpeg'), ['-v', 'error', '-i', g, '-vf', 'scale=1:2', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { maxBuffer: 1 << 20 });
     assert.ok(px[0] < 80 && px[3] > 120, `top ${px[0]} bottom ${px[3]}`);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }

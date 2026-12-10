@@ -1,8 +1,3 @@
-// ThumbWall (2026-11-08): the "everyone says no money down" wall for the YouTube video "What they don't teach you".
-// Hundreds of real thumbnails from real videos land behind the speaker's cutout. Three looks to pick from:
-//   burst      thumbnails fly out from behind his head toward the camera (the meme explosion)
-//   mosaic     a tilted wall slams in tile by tile until the frame is full
-//   avalanche  thumbnails rain down and pile up like spilled cards
 import React from 'react';
 import { AbsoluteFill, Img, interpolate, random, staticFile, useCurrentFrame, Easing } from 'remotion';
 import { LOOKS } from './kit/looks';
@@ -81,10 +76,8 @@ export const ThumbWall: React.FC<ThumbWallProps> = ({ variant, count, cutout, th
       {variant === 'burst' && <Burst n={count} dir={thumbDir} thumbs={thumbs} />}
       {variant === 'mosaic' && <Mosaic n={count} dir={thumbDir} thumbs={thumbs} />}
       {variant === 'avalanche' && <Avalanche n={count} dir={thumbDir} thumbs={thumbs} />}
-      {/* darken the wall right around him so his face reads */}
       <AbsoluteFill style={{ background: 'radial-gradient(ellipse 34% 60% at 50% 62%, rgba(10,10,12,0.72) 0%, rgba(10,10,12,0.25) 60%, transparent 85%)', zIndex: 500 }} />
       <AbsoluteFill style={{ zIndex: 600, transform: `scale(${push})`, transformOrigin: '50% 30%' }}>
-        {/* The animatic supplies its current pencil drawing; standalone previews keep the cutout (2026-11-08). */}
         {children ?? (cutout ? <Img src={staticFile(cutout)} style={{ position: 'absolute', height: H * 1.25, left: '50%', bottom: -H * 0.12, transform: 'translateX(-50%)',
           filter: `drop-shadow(0 0 28px ${L.glow[0]}) drop-shadow(0 0 2px rgba(255,220,170,0.6))` }} /> : null)}
       </AbsoluteFill>

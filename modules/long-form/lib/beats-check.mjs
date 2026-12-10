@@ -1,17 +1,11 @@
-// beats-check.mjs: build a video's beats and prove them with the studio's own validators (plan-core.js): the vertical
-// stage rules (validatePlan) for a short, the Long rules (validateLongPlan) for the YouTube video. A card whose beat
-// breaks a rule is dropped and the beats are rebuilt (a few rounds), so a bad card never stops a job.
-// Without the studio module installed, the beats are built the same way and the studio's checks are skipped.
 import { buildBeats, LOOK_STAGE, LONG_KIND_OF } from './beats.mjs';
 import { planCore } from './studio.mjs';
 
 const core = (await planCore()) || {};
 export const HAS_STUDIO = typeof core.validatePlan === 'function';
-// the long beats are always built in the Long shape (the studio's Long composition); its validator runs when present
 export const HAS_LONG = true;
 const CUT = new Set(['studio', 'loft', 'gallery', 'paper', 'ink', 'split']);
 
-/** A plan of the right shape around some beats, only for checking (media paths are stand ins). */
 export function checkPlanFor({ look, long, duration, words, beats, face }) {
   const ws = words.map(({ word, start, end, br }) => ({ word, start, end, ...(br ? { br: true } : {}) }));
   const bs = beats.map(({ card, ...b }) => b);
@@ -25,7 +19,6 @@ export function checkPlanFor({ look, long, duration, words, beats, face }) {
   return core.validatePlan(core.normalizePlan({ slug: 'check', base: 'base.mp4', matte: 'speaker.webm', duration, fps: 30, look: 'stage', hook: { text: '' }, words: ws, stage: { ...st, plate: 'plate.png' }, beats: bs, sounds: [] }));
 }
 
-/** cards -> beats that pass. Returns {beats, errs, dropped} (errs only when even the plain beats fail). */
 export function settleBeats({ cards, words, duration, look, long = false, face = null, openTitle = false }) {
   const st = LOOK_STAGE[look] || { style: 'paper' };
   let cs = [...(cards || [])];

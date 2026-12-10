@@ -1,21 +1,4 @@
 #!/usr/bin/env node
-/**
- * bundle.mjs: turn a rendered batch into something a person can hand over or post by hand, and into
- * the cards the review gate shows.
- *
- *   node bundle.mjs <batchDir> [--render <batchDir>/render] [--out <batchDir>/bundle] [--zip] [--gate <gateDir>]
- *
- * Writes, from concepts.json and the render folder ig-render.mjs made:
- *   bundle/README.txt                       what is in here and the order to post it
- *   bundle/01-<id>/                         one folder per post: image.png, slide-01.png.., or video.mp4 + cover.png
- *   bundle/01-<id>/caption.txt              the caption, the keyword sentence, the hashtag line
- *   bundle/01-<id>/alt.txt                  alt text: the words on each image, then each picture's alt
- *   bundle/gate-items.json                  creatives[] entries for the gate's data.json (kind ig-image,
- *                                           ig-carousel or reel; assets named as copied by --gate)
- *   bundle.zip                              with --zip (the system zip command)
- * With --gate, the assets are copied into the gate folder too, so `gate.mjs check` finds them.
- * Nothing is posted or uploaded.
- */
 import { readFileSync, writeFileSync, mkdirSync, copyFileSync, existsSync } from 'node:fs';
 import { join, resolve, basename } from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -27,14 +10,12 @@ import { loadBatch } from './build.mjs';
 const arg = (name, def) => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : def; };
 const pad = (n) => String(n).padStart(2, '0');
 
-/** The caption file: the caption, then the keyword sentence, then the hashtags on one line. */
 export function captionText(p) {
   const kw = p.keyword ? (p.keywordLine || `Comment ${String(p.keyword).toUpperCase()} and I will send it to you.`) : '';
   const tags = (p.hashtags || []).map((t) => (String(t).startsWith('#') ? t : `#${t}`)).join(' ');
   return [String(p.caption || '').trim(), kw, tags].filter(Boolean).join('\n\n') + '\n';
 }
 
-/** Alt text per image: the words a viewer reads, then what the picture shows. */
 export function altText(p) {
   return (p.units || []).map((u, i) => {
     const words = parseLines(u.text).map((l) => l.text).join(' ');

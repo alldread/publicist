@@ -1,6 +1,4 @@
 #!/bin/sh
-# run-train.sh: train, then the perplexity check. Started detached by train.mjs start, so it survives the ssh session.
-# Progress: out/status.txt and out/train.log.
 ROOT="${VOICE_ROOT:-$(cd "$(dirname "$0")" && pwd)}"
 if [ -f "$ROOT/settings.env" ]; then set -a; . "$ROOT/settings.env"; set +a; fi
 export VOICE_ROOT="$ROOT" HF_HOME="$ROOT/cache/huggingface" PYTHONUNBUFFERED=1

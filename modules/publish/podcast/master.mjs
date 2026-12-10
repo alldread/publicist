@@ -1,31 +1,4 @@
 #!/usr/bin/env node
-/**
- * master.mjs: a local, free mastering pass for podcast audio: slight neural noise removal, gentle de essing
- * and compression, level matching between two hosts, and broadcast loudness. Use it on old or rough audio
- * (a rerun, a phone recording) before it goes to the podcast host. A good studio export rarely needs it.
- *
- *   master.mjs --audio EP.mp3 [--turns speakers.json] [--out-dir DIR] [--target -16]
- *              [--denoise arnndn|afftdn|off] [--nr-mix 0.6] [--deess 0.15]
- *
- * The chain (order matters):
- *   aresample 48000 (arnndn only takes 48k) -> highpass 75 Hz (rumble out before the noise model)
- *   -> arnndn with the public domain "beguiling drafter" RNNoise model (trained on voice INCLUDING laughter;
- *      about 300 KB, downloaded once into the cache), mix 0.6 = slight
- *   -> deesser i=0.15 (the filter's default does nothing: i defaults to 0)
- *   -> a fixed pre gain (the louder host lands at -18 LUFS before the compressor, so quiet and hot files
- *      hit it the same)
- *   -> extra gain on the QUIETER host's turns only, when the hosts differ by more than 1 dB (capped at 6 dB)
- *   -> compressor 2:1 at -18 dBFS, 15 ms attack, soft knee
- *   -> two pass loudness to the target (-16 LUFS, -1.5 dBTP), strictly last.
- * No speechnorm or dynaudnorm: an automatic gain rider would fight the matching and pump breaths up.
- *
- * --turns takes a speaker report { ok: true, turns: [{ speaker, start, end }] } from any speaker
- * separation tool (two speakers). When it is missing, or its own check says ok: false, matching is skipped.
- *
- * Prints two paths: the 192k stereo MP3 (for the podcast host) and the lossless FLAC master (feed THIS to
- * audiogram.mjs: exact length, no second lossy pass). Fails when the result misses the target by over 1 LU.
- * Needs ffmpeg 7 or newer (filter graphs are passed from a file with -/filter_complex).
- */
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
@@ -38,7 +11,6 @@ const MODEL_URL = 'https://raw.githubusercontent.com/GregorR/rnnoise-models/mast
 const WORK_DIR = path.join(cacheDir(), 'podcast-master');
 const USAGE = 'usage: master.mjs --audio EP.mp3 [--turns speakers.json] [--out-dir DIR] [--target -16] [--denoise arnndn|afftdn|off] [--nr-mix 0.6] [--deess 0.15]';
 
-// ---- CLI ----
 const argv = process.argv.slice(2);
 function flag(name, def) {
   const i = argv.findIndex(x => x === `--${name}` || x.startsWith(`--${name}=`));
@@ -55,7 +27,6 @@ function ff(args) {
   if (r.status !== 0) throw new Error(`ffmpeg failed: ${(r.stderr || '').split('\n').filter(Boolean).slice(-4).join(' | ')}`);
   return r.stderr || '';
 }
-// loudnorm prints its JSON block at the end of stderr
 function parseLoudnormJson(stderr) {
   const m = stderr.match(/\{[^{}]*"input_i"[^{}]*\}/g);
   if (!m) throw new Error('no loudnorm JSON in ffmpeg output');
@@ -64,11 +35,9 @@ function parseLoudnormJson(stderr) {
 function parseNoiseFloor(stderr) {
   const m = stderr.match(/Noise floor dB:\s*(-?(?:inf|[\d.]+))/g);
   if (!m) return null;
-  return m[m.length - 1].split(':')[1].trim(); // informational only; "-inf" = digital silence present
+  return m[m.length - 1].split(':')[1].trim();
 }
 
-// balanced parenthesized sum: flat "+" chains crash ffmpeg's expression
-// parser past ~150 terms (the same as audiogram.mjs)
 function balancedSum(terms) {
   if (terms.length === 1) return terms[0];
   const mid = Math.ceil(terms.length / 2);
@@ -90,8 +59,6 @@ async function ensureModel() {
 
 const LN = (target) => `loudnorm=I=${target}:TP=-1.5:LRA=11`;
 
-// integrated LUFS of one speaker's turns only: aselect drops the other
-// frames, asetpts restores monotonic timestamps, loudnorm gates the rest
 function measureSpeaker(audio, tree, target) {
   const graph = `[0:a]aselect='${tree}',asetpts=N/SR/TB,${LN(target)}:print_format=json[m]`;
   const gfile = path.join(WORK_DIR, `pm-measure-${process.pid}.txt`);
@@ -114,7 +81,6 @@ async function main() {
   const outFlac = path.join(outDir, `${base}-mastered.flac`);
   const pre48 = path.join(WORK_DIR, `${base}-pre48.flac`);
 
-  // ---- analyze: full file + per speaker ----
   const gInput = path.join(WORK_DIR, `pm-input-${process.pid}.txt`);
   fs.writeFileSync(gInput, `[0:a]astats=measure_perchannel=none:measure_overall=Noise_floor,${LN(target)}:print_format=json[m]`);
   const inErr = ff(['-i', audio, '-/filter_complex', gInput, '-map', '[m]', '-f', 'null', '-']);
@@ -156,7 +122,6 @@ async function main() {
   }
   const preGain = Math.max(-12, Math.min(12, -18 - louderI));
 
-  // ---- pass 1: full pre loudnorm chain once -> lossless 48k + meter ----
   const chain = ['aresample=48000', 'highpass=f=75'];
   if (denoise === 'arnndn') { await ensureModel(); chain.push(`arnndn=m=${MODEL_PATH}:mix=${nrMix}`); }
   else if (denoise === 'afftdn') chain.push('afftdn=nr=10:nf=-50:tn=1');
@@ -170,13 +135,8 @@ async function main() {
   const p1Err = ff(['-i', audio, '-/filter_complex', g1, '-map', '[pre]', '-c:a', 'flac', pre48, '-map', '[m]', '-f', 'null', '-']);
   const m1 = parseLoudnormJson(p1Err);
 
-  // ---- pass 2: static gain to target; a lookahead limiter catches the few
-  // peaks that would clip (pure linear beats loudnorm's dynamic mode, which
-  // rides gain continuously). Falls back to dynamic loudnorm only if the
-  // verify pass finds the limiter ate enough level to miss the target.
   const gainDb = target - Number(m1.input_i);
   const needsLimiter = Number(m1.input_tp) + gainDb > -1.5;
-  // -2.0 dBFS sample ceiling keeps true peak under the -1.5 dBTP target
   const gain2 = needsLimiter
     ? `volume=${gainDb.toFixed(2)}dB,alimiter=limit=0.7943:attack=5:release=50:level=false`
     : `volume=${gainDb.toFixed(2)}dB`;
@@ -189,7 +149,6 @@ async function main() {
   process.stderr.write(`pass 2: ${mode} (+${gainDb.toFixed(1)} dB) + encode...\n`);
   encodeOut(gain2);
   {
-    // did the limiter eat too much? re-meter and fall back to dynamic loudnorm
     const gc = path.join(WORK_DIR, `pm-check-${process.pid}.txt`);
     fs.writeFileSync(gc, `[0:a]${LN(target)}:print_format=json[m]`);
     const check = parseLoudnormJson(ff(['-i', outFlac, '-/filter_complex', gc, '-map', '[m]', '-f', 'null', '-']));
@@ -200,7 +159,6 @@ async function main() {
     }
   }
 
-  // ---- verify on the flac master ----
   const gv = path.join(WORK_DIR, `pm-verify-${process.pid}.txt`);
   fs.writeFileSync(gv, `[0:a]astats=measure_perchannel=none:measure_overall=Noise_floor,${LN(target)}:print_format=json[m]`);
   const vErr = ff(['-i', outFlac, '-/filter_complex', gv, '-map', '[m]', '-f', 'null', '-']);

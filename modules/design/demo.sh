@@ -1,12 +1,4 @@
 #!/usr/bin/env bash
-# demo.sh: render the example brand's batch offline (one carousel, one designed text reel, one still)
-# and leave everything in a temp folder, never in the repo.
-#
-#   bash modules/design/demo.sh [outDir]
-#
-# Needs: node, the root `npm install` (Playwright), `npx playwright install chromium` once, ffmpeg.
-# The fonts are fetched from Google Fonts on the first run (the only network use) and cached.
-# The cold read is skipped here (it needs a fresh reader); see docs/design.md.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"

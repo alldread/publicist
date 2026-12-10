@@ -1,4 +1,3 @@
-// The script writer, end to end without a network, a model or a real brand: node --test modules/scripts-writer/tests/
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -10,8 +9,6 @@ import {
 } from '../script-on-demand.mjs';
 import { spokenWords } from '../scripts-upload.mjs';
 import { CFG, INTRO, POINTERS, BAND, BRIEF, IDEA, goodScript, para, tmp, runScript } from './helpers.mjs';
-
-// ---------------------------------------------------------------- the queue
 
 test('parseRequests: oldest first, garbage dropped', () => {
   const list = parseRequests({ version: 1, requests: {
@@ -71,8 +68,6 @@ test('ids follow the shared id rule', () => {
   assert.ok(!ID_RE.test('The Big Account'));
 });
 
-// ---------------------------------------------------------------- the lock
-
 test('the lock: one holder, released, and a dead holder is taken over', () => {
   const dir = path.join(tmp(), 'lock');
   const release = acquireLock(dir);
@@ -100,8 +95,6 @@ test('the lock: three runs racing, exactly one wins', () => {
   assert.equal(got.filter(Boolean).length, 1);
   got.find(Boolean)();
 });
-
-// ---------------------------------------------------------------- the state machine
 
 function fakeDeps(results, { shipFails = false, ship = { file: '/scripts/2026-11-17/x.md', docUrl: '' } } = {}) {
   const calls = [];
@@ -166,8 +159,6 @@ test('state: a request that cannot be removed does not undo a ready script', asy
   assert.equal(r.status, 'ready');
   assert.match(said.join('\n'), /could not be removed/);
 });
-
-// ---------------------------------------------------------------- the script file
 
 test('checkScript: a well formed script passes every machine check', () => {
   assert.deepEqual(checkScript(goodScript(), { band: BAND, spokenWords, cfg: CFG }), []);
@@ -254,8 +245,6 @@ test('strangeFigures: figures the brief never shows, for the reviewer to look at
   assert.ok(!odd.includes('$40,000'), 'a figure the brief shows is not flagged');
 });
 
-// ---------------------------------------------------------------- the fix applier
-
 const CUT = 'So in the end the deal fell apart.';
 const SWAP_FIND = 'The numbers just did not make sense.';
 const THEIRS = "the numbers just didn't make sense.";
@@ -326,8 +315,6 @@ test('parseReview: the three verdicts, and the shapes that are not allowed', () 
   assert.deepEqual(parseModelJson('noise {"a":1} more'), { a: 1 });
 });
 
-// ---------------------------------------------------------------- names, the brief, the prompts
-
 test('file name, slug, target query and length follow the format rules', () => {
   assert.equal(fileName(IDEA, '2026-11-17'), 'YouTube - 2026-11-17 - We Spent Six to Nine Months on the Account Everyone Wants.md');
   assert.ok(!/[:/"'—-]/.test(shortTitle('What\'s a "deal": worth/now — really-truly?')));
@@ -390,8 +377,6 @@ test('ledgerRow: the ledger is made with its header the first time, then one row
   assert.equal((text.match(/^\| 2026-11-1\d \|/gm) || []).length, 2);
   assert.match(text, /\| Second One \| .* \| Numbers \| idea second-one/);
 });
-
-// ---------------------------------------------------------------- the command line (keyless, no model)
 
 function sandbox() {
   const dir = tmp();

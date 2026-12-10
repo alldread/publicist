@@ -10,7 +10,7 @@ const three = (o) => [{ ...ok, ...o }, { ...ok, scene: 'A bank vault door cracke
 
 test('the payoff must be said, word for word, in the intro', () => {
   assert.equal(paidAt('turned down $6 billion from Google', words), 0.4);
-  assert.equal(paidAt('later in the video', words), null);          // said, but after the intro
+  assert.equal(paidAt('later in the video', words), null);
   assert.equal(paidAt('turned down seven billion', words), null);
   assert.deepEqual(problemsOf(three({}), ctx), []);
   assert.match(problemsOf(three({ payoff: 'he never says this at all' }), ctx).join('|'), /not something the speaker says/);

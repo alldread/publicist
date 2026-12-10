@@ -1,34 +1,4 @@
 #!/usr/bin/env node
-/**
- * release.mjs: publish a podcast episode, from the review gate to live, one episode per release day.
- *
- * The path of one episode:
- *   1. gate    put the finished episode (audio, video if there is one, thumbnail, title, show notes) in a
- *              review gate. The owner approves it on the review page. Nothing goes anywhere before that.
- *   2. stage   for an APPROVED episode only: upload the audio to Captivate as a DRAFT and the video to
- *              YouTube as PRIVATE, then queue it for its release day. Nobody outside can see it yet.
- *   3. run     (a timer runs this every 30 minutes) on the release day at the release time, the oldest due
- *              episode goes live: Captivate to Published, YouTube to public (by itself, or a one tap link
- *              for you, see podcast.youtube.go_public), the newest episode pointer is refreshed, and you get
- *              a "live" notification. At most one release a day; later episodes are moved so there is only
- *              ever one per release day, so a long hold never dumps the backlog at once.
- *
- *   release.mjs gate <gateDir> --client <slug> --id <id> --number N --title "..." --notes <txt> --audio <mp3>
- *                    --qc <qc.md> [--video <mp4>] [--thumbnail <png>] [--yt-title "..."]
- *   release.mjs stage --client <slug> --gate <dir> --id <id> [--dry-run]
- *   release.mjs run --client <slug> [--dry-run] [--now ISO]      release the oldest due episode
- *   release.mjs list --client <slug>                              the queue
- *   release.mjs next-date --client <slug> [--now ISO]             the day a newly staged episode goes live
- *   release.mjs release <number> --client <slug> [--dry-run]      put that episode live now (ignores its date and a hold)
- *   release.mjs hold [<number>] --client <slug> | go [<number>] --client <slug>
- *                                                                 pause or resume the whole queue, or one episode
- *
- * The release day and time come from brand.yaml (podcast.release.weekday and .time) in the brand's own time
- * zone (posting.timezone). Every real send checks the review page's stamp (modules/publish/approval.mjs):
- * staging checks that the audio and video are the approved files, and the release checks again that the
- * approval still stands. --dry-run decides and prints, changes nothing, sends nothing and needs no key.
- * State: <cache>/<brand>/state/podcast-release.json. Method: modules/publish/rules/podcast.md
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -43,9 +13,6 @@ const SELF = path.dirname(fileURLToPath(import.meta.url));
 const USAGE = 'usage: release.mjs <gate <dir>|stage|run|list|next-date|release <n>|hold [<n>]|go [<n>]> --client <slug> [--gate <dir> --id <id>] [--dry-run] [--now ISO]';
 const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 
-// ---- settings and dates (pure, exported for the tests) ---------------------------------------------------
-
-/** The brand's podcast settings with their defaults. */
 export function podcastConfig(project) {
   const p = projectGet(project, 'podcast', {}) || {};
   const rel = p.release || {};
@@ -67,19 +34,16 @@ export function podcastConfig(project) {
   };
 }
 
-/** The first release weekday strictly after `ymd`. */
 export function releaseDayAfter(ymd, cfg) {
   let d = ymdShift(ymd, 1);
   for (let i = 0; i < 8 && makeClock(cfg.tz).weekday(d) !== cfg.weekdayN; i++) d = ymdShift(d, 1);
   return d;
 }
-/** The instant (ms) an episode dated `ymd` goes live: the release time on that day, in the brand's zone. */
 export const releaseInstant = (ymd, cfg) => makeClock(cfg.tz).clockMs(ymd, cfg.hour, cfg.minute);
 export const releaseIso = (ymd, cfg) => makeClock(cfg.tz).iso(releaseInstant(ymd, cfg));
 
 const pending = q => q.items.filter(i => i.status === 'queued').sort((a, b) => a.ep - b.ep);
 
-/** The day a newly queued episode goes live: after the last one waiting, else the next release day (today if it is not too late). */
 export function nextDate(q, cfg, now = Date.now()) {
   const today = makeClock(cfg.tz).ymd(new Date(now));
   const p = pending(q);
@@ -88,13 +52,11 @@ export function nextDate(q, cfg, now = Date.now()) {
   if (makeClock(cfg.tz).weekday(today) === cfg.weekdayN && now < releaseInstant(today, cfg)) return today;
   return releaseDayAfter(today, cfg);
 }
-/** One episode per release day: each waiting episode goes no earlier than the release day after the one before it. */
 export function respace(q, cfg) {
   let prev = q.lastReleaseOn || null;
   for (const it of pending(q)) { if (prev && it.releaseOn <= prev) it.releaseOn = releaseDayAfter(prev, cfg); prev = it.releaseOn; }
   return q;
 }
-/** What `run` would do now: { do: 'release'|'wait', item?, why }. */
 export function dueNow(q, cfg, now = Date.now()) {
   const today = makeClock(cfg.tz).ymd(new Date(now));
   const due = pending(q).filter(i => i.releaseOn < today || (i.releaseOn === today && now >= releaseInstant(today, cfg)));
@@ -105,8 +67,6 @@ export function dueNow(q, cfg, now = Date.now()) {
   if (q.lastReleaseOn === today && !it.captivateDone) return { do: 'wait', why: 'one episode already went live today' };
   return { do: 'release', item: it, why: `episode ${it.ep} was due ${it.releaseOn} ${cfg.time}` };
 }
-
-// ---- small helpers ----------------------------------------------------------------------------------------
 
 const argv = process.argv.slice(2);
 const VALUE_FLAGS = new Set(['client', 'gate', 'id', 'number', 'title', 'notes', 'audio', 'video', 'thumbnail', 'yt-title', 'qc', 'now']);
@@ -126,7 +86,6 @@ function queueStore(slug) { return jsonStore('podcast-release', { slug }); }
 function load(slug) { return queueStore(slug).read({ paused: false, items: [] }); }
 function save(slug, q) { if (!DRY) queueStore(slug).write(q); }
 
-/** Append a row to the brand's podcast ledger (markdown table), so nothing is ever published twice. */
 function ledgerRow(project, row) {
   if (DRY) return;
   const file = project.path('podcast_ledger', 'podcast/ledger.md');
@@ -143,7 +102,6 @@ function ledgerMarkLive(project, it, day) {
   if (i >= 0) { lines[i] = lines[i].replace(/\s*\|\s*$/, ` LIVE ${day} |`); fs.writeFileSync(file, lines.join('\n')); }
 }
 
-/** The episode item in a gate, plus the reviewer's own edits (an edited show notes field wins). */
 function gateItem(gateDir, id) {
   const data = readJson(path.join(gateDir, 'data.json'));
   if (!data) throw new Error(`no data.json in ${gateDir}`);
@@ -156,9 +114,6 @@ function gateItem(gateDir, id) {
   return { item, notes };
 }
 
-// ---- commands ---------------------------------------------------------------------------------------------
-
-/** Build the review gate for one episode. */
 async function cmdGate(project, cfg) {
   const gateDir = pos[1] ? path.resolve(pos[1]) : null;
   const need = ['id', 'number', 'title', 'notes', 'audio', 'qc'];
@@ -169,7 +124,6 @@ async function cmdGate(project, cfg) {
   for (const n of ['notes', 'audio', 'qc', 'video', 'thumbnail']) if (flag(n) && !fs.existsSync(flag(n))) throw new Error(`--${n}: file not found: ${flag(n)}`);
   const r = node(path.join(PLUGIN_ROOT, 'scripts', 'gate.mjs'), ['init', gateDir]);
   if (r.status !== 0) throw new Error(`gate.mjs init failed: ${r.stderr.trim()}`);
-  // the media is linked into the gate folder (a podcast video can be gigabytes), so the page can play it
   const link = (src, name) => {
     const dst = path.join(gateDir, name);
     fs.rmSync(dst, { force: true });
@@ -205,7 +159,6 @@ async function cmdGate(project, cfg) {
   console.log(gateDir);
 }
 
-/** Stage an approved episode: Captivate draft, YouTube private, then the queue. Resumable. */
 async function cmdStage(project, cfg) {
   const gateDir = flag('gate') ? path.resolve(flag('gate')) : null, id = flag('id');
   if (!gateDir || !id) throw new Error('stage needs --gate <dir> --id <id>');
@@ -213,7 +166,6 @@ async function cmdStage(project, cfg) {
   const audio = path.join(gateDir, item.audio || item.assets.at(-1));
   const video = item.video ? path.join(gateDir, item.video) : null;
   const thumb = item.thumbnail ? path.join(gateDir, item.thumbnail) : null;
-  // the approval, before anything else: the episode was approved on the page, and these are the approved files
   if (!DRY) {
     requireApproval({ gateDir, id, file: audio });
     if (video) requireApproval({ gateDir, id, file: video });
@@ -229,7 +181,6 @@ async function cmdStage(project, cfg) {
   fs.writeFileSync(descFile, notes + '\n');
   const common = ['--client', project.slug, '--gate', gateDir, '--id', id, ...(DRY ? ['--dry-run'] : [])];
 
-  // 1. the podcast host
   if (cfg.host === 'captivate' && !it.captivateId) {
     const r = node(CAPTIVATE, ['publish', '--file', audio, '--title', item.title, '--number', String(item.number), '--description-file', descFile, '--status', 'Draft', ...common]);
     if (r.status !== 0) throw new Error(`Captivate: ${(r.stderr || r.stdout).trim().split('\n').pop()}`);
@@ -239,12 +190,11 @@ async function cmdStage(project, cfg) {
       if (!it.captivateId) throw new Error('Captivate made no episode id');
       log(`Captivate: draft ${it.captivateId}`);
       if (!q.items.includes(it)) q.items.push(it);
-      save(project.slug, q);                                          // a later failure resumes from here, never a second draft
+      save(project.slug, q);
     }
   } else if (cfg.host === 'manual') {
     log(`podcast host: manual. Upload ${audio} to your podcast host as a draft, with the show notes in ${descFile}.`);
   }
-  // 2. YouTube, private until release day
   if (cfg.youtube.enabled && video && !it.youtubeId) {
     const a = ['upload', '--file', video, '--title', item.ytTitle || item.title, '--description', notes, '--privacy', 'private', ...(thumb ? ['--thumbnail', thumb] : []), ...(cfg.youtube.playlistEnv ? ['--playlist-env', cfg.youtube.playlistEnv] : []), ...common];
     if (!fs.existsSync(YOUTUBE)) throw new Error('modules/publish/youtube.mjs is missing, so the video cannot be uploaded');
@@ -263,20 +213,17 @@ async function cmdStage(project, cfg) {
   console.log(it.releaseOn);
 }
 
-/** Put one episode live on both platforms. Resumes a half done release without redoing what worked. */
 async function release(project, cfg, q, it) {
   const day = makeClock(cfg.tz).ymd(new Date(NOW));
   log(`releasing episode ${it.ep}: ${it.title}`);
   if (DRY) { log(`dry run: would publish on ${cfg.host === 'captivate' ? 'Captivate' : 'your podcast host'}${it.youtubeId ? ' and make the YouTube video public' : ''}`); return true; }
-  requireApproval({ gateDir: it.gateDir, id: it.id });                // the approval still stands (nothing was changed since)
+  requireApproval({ gateDir: it.gateDir, id: it.id });
   const common = ['--client', project.slug, '--gate', it.gateDir, '--id', it.id];
   if (!it.captivateDone) {
     if (cfg.host === 'manual' || !it.captivateId) {
       await notify({ title: `Publish episode ${it.ep} now`, body: `${it.title}: your podcast host is set to manual. Publish the draft there today.`, kind: 'action' });
       it.captivateDone = 'manual';
     } else {
-      // Captivate answers a Draft to Published save with "Scheduled" and flips it a few minutes later,
-      // so: skip the save when it already says Published, save once, then read it again for up to 5 minutes.
       const isPub = out => /status:\s+Published/i.test(out);
       const get = () => node(CAPTIVATE, ['get', it.captivateId, '--client', project.slug]).stdout || '';
       let out = get();
@@ -322,7 +269,7 @@ async function cmdRun(project, cfg) {
     log(`FAILED: ${msg}`);
     it.lastError = msg; it.failedAt = new Date().toISOString();
     const today = makeClock(cfg.tz).ymd(new Date(NOW));
-    if (it.notifiedFailOn !== today) {                                // once a day per episode, not every 30 minutes
+    if (it.notifiedFailOn !== today) {
       it.notifiedFailOn = today;
       if (!DRY) await notify({ title: `Episode ${it.ep} did not go live`, body: `${it.captivateDone ? 'The podcast apps have it. ' : ''}${msg} Retrying every run.`, kind: 'failed' });
     }
@@ -356,8 +303,6 @@ function cmdHold(project, held) {
   } else { q.paused = held; log(held ? 'the whole queue is on hold' : 'the queue is running again'); }
   save(project.slug, q);
 }
-
-// ---- main -------------------------------------------------------------------------------------------------
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (wantsHelp(argv) || !pos[0]) { console.log(USAGE); process.exit(0); }

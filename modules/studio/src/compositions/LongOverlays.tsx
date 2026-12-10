@@ -1,20 +1,8 @@
-// LongOverlays: the long video's second layer of graphics, on top of the slides, the jump cuts and the punch ins. Each
-// kind is a move that strong videos in a lane use often, drawn in the slide look (theme based, see SLIDE below):
-//   define  a jargon word and its meaning, on the room beside the speaker
-//   line    one key line under the speaker, one phrase underlined by hand
-//   phone   the example acted out: notifications piling up, full screen
-//   map     the sections, the one starting now lit, full screen
-//   circle  a hand drawn ring on a number on one of the slides
-//   hook    the spoken hook typed out big behind the speaker's head (HookType.tsx)
-// Times come from the project's overlays.json (word numbers turned into seconds by the long form render step).
 import React from 'react';
 import { AbsoluteFill, Easing, Sequence, interpolate, staticFile, useVideoConfig } from 'remotion';
 import { Audio } from '@remotion/media';
 import { mix, onBrand } from '../theme';
 
-// The slide palette: the long video's own graphics (definitions, key lines, the phone, the section map, the typed hook).
-// Built from the brand (ink for the dark ground, light for the paper, accent and accent_soft for the marks); the face is
-// brand.fonts.slides when set, else Bricolage Grotesque. Refreshed whenever a render applies its brand.
 export const SLIDE = { navy: '#13213C', cream: '#F5F1E6', rust: '#B34915', peach: '#EC8D55', rule: '#33415E', ink: '#15203E', muted: '#4A5470', face: "'Bricolage Grotesque', 'Inter', sans-serif", faceName: 'Bricolage Grotesque' };
 onBrand((c, f) => {
   SLIDE.navy = c.INK; SLIDE.cream = c.CREAM; SLIDE.rust = c.GOLD; SLIDE.peach = c.GOLD2;
@@ -32,14 +20,13 @@ export type Overlay = {
   items?: { t: number; app: string; text: string; icon?: string }[];
   rows?: { label: string; title: string }[]; lit?: number;
   box?: [number, number, number, number];
-  words?: { w: string; s: number; e: number }[];   // hook: the spoken words, typed out (HookType.tsx)
+  words?: { w: string; s: number; e: number }[];
 };
 
 const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
 const inOut = (lt: number, dur: number, enter = 0.35, exit = 0.25) =>
   Math.min(interpolate(lt, [0, enter], [0, 1], { ...clamp, easing: EASE }), interpolate(lt, [dur - exit, dur], [1, 0], clamp));
 
-/** A rust hand drawn stroke under a phrase, drawn on from left to right. */
 const Underline: React.FC<{ p: number }> = ({ p }) => (
   <svg viewBox="0 0 400 24" preserveAspectRatio="none" style={{ position: 'absolute', left: -6, right: -6, bottom: -14, width: 'calc(100% + 12px)', height: 22, overflow: 'visible' }}>
     <path d="M4 15 C 90 6, 200 20, 300 10 S 380 9, 396 12" fill="none" stroke={SLIDE.rust} strokeWidth={7} strokeLinecap="round" pathLength={1} strokeDasharray={1} strokeDashoffset={1 - p} />
@@ -74,7 +61,6 @@ const Line: React.FC<{ o: Overlay; lt: number }> = ({ o, lt }) => {
   );
 };
 
-// small line icons for the notification apps, drawn in cream on the navy tile
 const ICONS: Record<string, React.ReactNode> = {
   chat: <path d="M8 10h32v20H20l-8 7v-7H8z" />,
   phone: <path d="M14 8l7 6-4 5c2 5 6 9 11 11l5-4 6 7-5 5C19 37 11 29 10 14z" />,
@@ -99,7 +85,6 @@ const Phone: React.FC<{ o: Overlay; t: number; lt: number }> = ({ o, t, lt }) =>
         <div style={{ fontSize: 300, lineHeight: 0.8, fontWeight: 800, color: SLIDE.peach, fontVariantNumeric: 'tabular-nums', scale: String(pulse), transformOrigin: '20% 80%' }}>{n}</div>
         <div style={{ fontSize: 44, fontWeight: 700, color: SLIDE.cream, maxWidth: 360, lineHeight: 1.1 }}>{o.count}</div>
       </div>
-      {/* newest on top, the rest pushed down */}
       <div style={{ position: 'absolute', left: 940, top: 120, width: 860 }}>
         {[...items].reverse().map((it, k) => {
           const age = t - it.t;
@@ -144,13 +129,11 @@ const SectionMap: React.FC<{ o: Overlay; lt: number }> = ({ o, lt }) => {
   );
 };
 
-/** A ring drawn on by hand around a box [x, y, w, h] of the slide under it. */
 const Circle: React.FC<{ o: Overlay; lt: number }> = ({ o, lt }) => {
   const [x, y, w, h] = o.box || [0, 0, 0, 0];
   const p = interpolate(lt, [0, 0.5], [0, 1], { ...clamp, easing: Easing.inOut(Easing.quad) });
   const a = interpolate(lt, [o.t1 - o.t0 - 0.2, o.t1 - o.t0], [1, 0], clamp);
   const cx = x + w / 2, cy = y + h / 2, rx = w / 2 + 52, ry = h / 2 + 46;
-  // a pen ring: a full loop with a slight wobble, starting top right and overshooting its start a little wider
   const pts: string[] = [];
   const a0 = -1.9, sweep = Math.PI * 2 + 0.45;
   for (let i = 0; i <= 64; i++) {
@@ -166,7 +149,6 @@ const Circle: React.FC<{ o: Overlay; lt: number }> = ({ o, lt }) => {
   );
 };
 
-/** Full screen overlays (phone, map) cover him: true while one is up, so the caller can drop the cards under it. */
 export const fullOverlayAt = (list: Overlay[] | undefined, t: number) => (list || []).some((o) => (o.kind === 'phone' || o.kind === 'map') && t >= o.t0 && t < o.t1);
 
 export const LongOverlays: React.FC<{ list?: Overlay[]; t: number; slideUp?: boolean }> = ({ list, t, slideUp = false }) => {
@@ -176,7 +158,6 @@ export const LongOverlays: React.FC<{ list?: Overlay[]; t: number; slideUp?: boo
       {list.map((o, i) => {
         if (t < o.t0 || t >= o.t1) return null;
         const lt = t - o.t0;
-        // a card or a line never sits on one of the slides' full screen slides
         if (slideUp && (o.kind === 'define' || o.kind === 'line')) return null;
         if (o.kind === 'define') return <Define key={i} o={o} lt={lt} />;
         if (o.kind === 'line') return <Line key={i} o={o} lt={lt} />;
@@ -189,7 +170,6 @@ export const LongOverlays: React.FC<{ list?: Overlay[]; t: number; slideUp?: boo
   );
 };
 
-/** The overlays' sounds: a soft pop for a card or line, a ding per notification, a pen stroke for a ring, a whoosh for a full screen. */
 export const LongOverlaySfx: React.FC<{ list?: Overlay[] }> = ({ list }) => {
   const { fps } = useVideoConfig();
   if (!list || !list.length) return null;

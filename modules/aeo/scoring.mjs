@@ -1,19 +1,3 @@
-/**
- * scoring.mjs: the pure parts of the AEO race check. No network, no files, no clock of its own.
- *
- *   queriesFrom(data)          the brand's target questions from brand.yaml (aeo.queries), checked
- *   weeklySample(queries, ms)  a third of them, the same third all week, all of them every three weeks
- *   detector(brand)            a quick "does the brand appear at all" test for a raw answer
- *   judgePrompt(brand, items)  the grading prompt for the judge model
- *   parseVerdicts(raw, known)  the judge's reply, parsed and checked (the AEO scoring parser)
- *   countVerdicts, movement, buildReport, logSection
- *
- * The four verdicts, best first:
- *   Recommended  the brand is THE answer or the top pick
- *   Considered   named as one of several contenders
- *   Mentioned    appears in passing, not positioned
- *   Absent       not in the answer at all
- */
 import { nameMatcher, domainMatcher } from './ai-share.mjs';
 
 export const VERDICTS = Object.freeze(['Recommended', 'Considered', 'Mentioned', 'Absent']);
@@ -26,12 +10,6 @@ export const ENGINES = Object.freeze({
   'gemini-live': { label: 'Gemini with Google Search', key: 'GEMINI_API_KEY' },
 });
 
-/**
- * The target questions. Each entry in aeo.queries is
- *   { id, category, text, keywords?, showcase? }
- * id is a STABLE number: never renumber a question you keep, or the trend breaks. A new question
- * gets a new id; a retired one is removed. category is a key of aeo.categories (or any word).
- */
 export function queriesFrom(data = {}) {
   const raw = (data.aeo && data.aeo.queries) || [];
   const cats = (data.aeo && data.aeo.categories) || {};
@@ -53,14 +31,12 @@ export function queriesFrom(data = {}) {
   return { queries: out, problems };
 }
 
-/** A third of the questions, picked by week number, so every question is asked once every three weeks. */
 export function weeklySample(queries, nowMs = Date.now()) {
   const week = Math.floor(Math.floor(nowMs / 86_400_000) / 7);
   const offset = week % 3;
   return queries.filter((_, i) => i % 3 === offset);
 }
 
-/** A fast pre-check for a raw answer: does any name, alias or own domain appear? The judge decides the verdict. */
 export function detector(brand) {
   const byName = nameMatcher([...(brand.names || []), ...(brand.aliases || [])]);
   const domains = (brand.domains || []).map((d) => String(d).toLowerCase());
@@ -75,7 +51,6 @@ export function detector(brand) {
   };
 }
 
-/** The grading instructions. The judge sees only the answers and these words, never the brand's own notes. */
 export function judgePrompt(brand, items) {
   const who = [...(brand.names || [])].join(', ') || brand.display;
   const also = [...(brand.aliases || []), ...(brand.domains || [])];
@@ -91,12 +66,6 @@ Answers to grade:
   return p;
 }
 
-/**
- * Parse the judge's reply. Finds the JSON array even with prose or code fences around it,
- * normalizes the verdict's case, and keeps only rows that are (a) one of the four verdicts and
- * (b) a question and engine pair that was actually asked (`known`, a Set of "q|engine").
- * Returns { rows, dropped } where dropped says why each bad row was left out.
- */
 export function parseVerdicts(raw, known = null) {
   const arr = firstJsonArray(String(raw || ''));
   if (!arr) return { rows: [], dropped: [{ why: 'no JSON array in the reply' }] };
@@ -117,10 +86,6 @@ export function parseVerdicts(raw, known = null) {
   return { rows, dropped };
 }
 
-/**
- * The first JSON array in a text, even with prose, code fences or a stray bracket around it:
- * tries each "[" from the left against each "]" from the right until one parses.
- */
 export function firstJsonArray(text) {
   const opens = [], closes = [];
   for (let i = 0; i < text.length; i++) { if (text[i] === '[') opens.push(i); else if (text[i] === ']') closes.push(i); }
@@ -128,7 +93,7 @@ export function firstJsonArray(text) {
     for (let k = closes.length - 1, tries = 0; k >= 0 && tries < 40; k--, tries++) {
       const e = closes[k];
       if (e <= s) break;
-      try { const v = JSON.parse(text.slice(s, e + 1)); if (Array.isArray(v)) return v; } catch { /* next */ }
+      try { const v = JSON.parse(text.slice(s, e + 1)); if (Array.isArray(v)) return v; } catch { }
     }
   }
   return null;
@@ -140,14 +105,12 @@ export function countVerdicts(rows) {
   return c;
 }
 
-/** A single number for a set of answers: 0 (absent everywhere) to 100 (recommended everywhere). */
 export function visibilityScore(rows) {
   const rs = (rows || []).filter((r) => RANK[r.verdict] != null);
   if (!rs.length) return null;
   return Math.round((rs.reduce((n, r) => n + RANK[r.verdict], 0) / (rs.length * 3)) * 100);
 }
 
-/** Which answers moved up or down between two runs, on question and engine pairs present in both. */
 export function movement(prevRows = [], curRows = []) {
   const prevBy = new Map(prevRows.map((r) => [`${r.q}:${r.engine}`, r.verdict]));
   const gained = [], lost = [];
@@ -159,10 +122,6 @@ export function movement(prevRows = [], curRows = []) {
   return { gained, lost };
 }
 
-/**
- * The report for one run. `runs` is [{ date, label, rows }] oldest first; the last one is the run
- * reported on. Showcase questions get their newest verdicts even when this week's sample skipped them.
- */
 export function buildReport({ runs, queries, engines = [] }) {
   if (!runs || !runs.length) return null;
   const cur = runs[runs.length - 1];
@@ -195,7 +154,6 @@ export function buildReport({ runs, queries, engines = [] }) {
   };
 }
 
-/** Who the engines picked instead, most often first (from the judge's "winner" notes on answers the brand did not win). */
 export function tallyWinners(rows) {
   const m = new Map();
   for (const r of rows || []) {
@@ -209,7 +167,6 @@ export function tallyWinners(rows) {
 
 const cell = (s) => String(s ?? '').replace(/\|/g, '\\|').replace(/\n/g, ' ');
 
-/** One dated section of the race log (Markdown table plus a summary line). */
 export function logSection({ date, label = '', rows, queries }) {
   const byId = new Map(queries.map((q) => [q.id, q]));
   let md = `\n## ${date}${label ? ` (${label})` : ''}\n\n| # | Category | Question | Engine | Verdict | Who won instead | Evidence |\n|---|---|---|---|---|---|---|\n`;

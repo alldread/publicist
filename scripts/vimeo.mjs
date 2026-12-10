@@ -1,34 +1,4 @@
 #!/usr/bin/env node
-/**
- * vimeo.mjs: pull a client's call recordings, transcripts and media from the Vimeo
- * API (v3.4). Reads VIMEO_ACCESS_TOKEN from the publicist env file. Mirrors riverside.mjs.
- *
- * The recordings live in one Vimeo folder (a "project" in API terms). With --client <slug>
- * the folder id comes from the env variable the project names in sources.coaching.folder_id_env;
- * without it, from VIMEO_FOLDER_ID (or --folder=ID). Downloads must be enabled on the videos.
- * Progressive `files` links support HTTP range, so ffmpeg can seek a clip window without
- * downloading the whole video.
- *
- * Commands:
- *   list [--folder=ID] [--limit=N] [--json]
- *       Videos in the folder (newest first). Shows id, date, duration,
- *       and whether a transcript (text track) exists.
- *
- *   get <id> [--json]
- *       Full video detail.
- *
- *   transcript <id> [--type=vtt|txt] [--out=PATH]
- *       Download the active auto-caption track (VTT). --type=txt strips the cue
- *       numbers/timestamps to plain text. Saved under the cache dir; prints path.
- *
- *   signed-url <id> [--quality=hd|sd]
- *       Resolve a short-lived progressive (mp4) file URL for ffmpeg seek + clip.
- *
- *   download <id> [--quality=hd|sd|smallest] [--out=PATH]
- *       Stream a progressive file to disk (default smallest, e.g. for Whisper).
- *
- * Auth = `Authorization: bearer <token>`; version pinned to 3.4.
- */
 import { requireKey, getKey, cacheDir, clientSlug, loadProject, projectKey, wantsHelp } from '../lib/env.mjs';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
@@ -45,7 +15,6 @@ const HEADERS = {
   Accept: 'application/vnd.vimeo.*+json;version=3.4',
 };
 
-// ---- CLI parsing ----
 const argv = process.argv.slice(2);
 const cmd = argv[0];
 const positionals = argv.slice(1).filter((a, i, arr) => !a.startsWith('--') && arr[i - 1] !== '--client');
@@ -73,7 +42,6 @@ function ensureDir(p) { fs.mkdirSync(p, { recursive: true }); }
 function idOf(v) { return (v.uri || '').split('/').pop(); }
 function coachingDir() { const d = path.join(cacheDir(), 'coaching'); ensureDir(d); return d; }
 
-// ---- enumerate a folder (paginated) ----
 const LIST_FIELDS = 'uri,name,created_time,duration,metadata.connections.texttracks.total,privacy.download';
 async function listFolder(folder, limit) {
   let url = `/me/projects/${folder}/videos?per_page=100&sort=date&direction=desc&fields=${LIST_FIELDS}`;
@@ -86,7 +54,6 @@ async function listFolder(folder, limit) {
   return limit ? out.slice(0, limit) : out;
 }
 
-// ---- commands ----
 async function cmdList() {
   let folder = flag('folder');
   if (!folder && clientSlug()) folder = projectKey(await loadProject(), 'sources.coaching.folder_id_env');
@@ -114,7 +81,6 @@ async function cmdGet() {
   console.log(`files: ${(v.files || []).map(f => f.quality).join(', ') || 'none (need video_files scope)'}`);
 }
 
-// VTT -> plain text (drop WEBVTT header, numeric cue ids, timestamp lines)
 function vttToText(vtt) {
   const lines = vtt.split(/\r?\n/);
   const out = [];
@@ -139,7 +105,7 @@ async function cmdTranscript() {
   const type = (flag('type', 'vtt') || 'vtt').toLowerCase();
   const track = await fetchActiveTrack(id);
   if (!track) throw new Error(`no text track for ${id} (needs Whisper backfill)`);
-  const res = await fetch(track.link); // caption link is pre-signed, no auth
+  const res = await fetch(track.link);
   if (!res.ok) throw new Error(`transcript download HTTP ${res.status}`);
   let text = await res.text();
   if (type === 'txt') text = vttToText(text);
@@ -149,7 +115,6 @@ async function cmdTranscript() {
   console.log(out);
 }
 
-// pick a progressive (mp4) file; quality 'hd'|'sd'|'smallest'
 function pickFile(v, quality) {
   const prog = (v.files || []).filter(f => f.quality !== 'hls' && f.link);
   if (!prog.length) throw new Error(`no progressive files (have: ${(v.files || []).map(f => f.quality).join(', ') || 'none'}) — needs video_files scope/plan`);

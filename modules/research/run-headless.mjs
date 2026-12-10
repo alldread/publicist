@@ -1,25 +1,4 @@
 #!/usr/bin/env node
-/**
- * run-headless.mjs: run one of the plugin's commands with nobody at the keyboard, for a
- * scheduler you set up yourself (cron, launchd, Task Scheduler). Nothing installs a schedule
- * for you.
- *
- *   node run-headless.mjs <command> --client <slug> [--every-hours N] [--force] [--tools "<list>"] [--dry-run]
- *
- * What it does, in order:
- *   1. Due check: skips quietly when the last success was less than --every-hours ago
- *      (each command has a default below; --force runs anyway).
- *   2. A lock, so two runs of the same command for the same brand never overlap.
- *   3. Pipes commands/<command>.md to Claude Code in print mode, with the model named
- *      (PUBLICIST_MODEL, default opus) and only the tools that command needs. The tool
- *      list is also the spending fence: a paid tool that is not on it cannot be called.
- *   4. A watchdog stops a run that hangs past its time limit and counts it as a failure.
- *   5. On failure it marks the board as failed (the page shows it) and sends a notification
- *      through lib/notify.mjs. On success it records the time for the next due check.
- *
- * --dry-run prints exactly what it would run and changes nothing.
- * Logs: <cache>/<slug>/logs/<command>.log (appended).
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
@@ -27,6 +6,28 @@ import { fileURLToPath } from 'node:url';
 import { PLUGIN_ROOT, cacheDir, getKey, wantsHelp, projectDir } from '../../lib/env.mjs';
 import { notify } from '../../lib/notify.mjs';
 import { arg, has, positionals, acquireLock, readJson, writeJsonAtomic } from './lib/state.mjs';
+
+const HELP = `
+run-headless.mjs: run one of the plugin's commands with nobody at the keyboard, for a
+scheduler you set up yourself (cron, launchd, Task Scheduler). Nothing installs a schedule
+for you.
+
+  node run-headless.mjs <command> --client <slug> [--every-hours N] [--force] [--tools "<list>"] [--dry-run]
+
+What it does, in order:
+  1. Due check: skips quietly when the last success was less than --every-hours ago
+     (each command has a default below; --force runs anyway).
+  2. A lock, so two runs of the same command for the same brand never overlap.
+  3. Pipes commands/<command>.md to Claude Code in print mode, with the model named
+     (PUBLICIST_MODEL, default opus) and only the tools that command needs. The tool
+     list is also the spending fence: a paid tool that is not on it cannot be called.
+  4. A watchdog stops a run that hangs past its time limit and counts it as a failure.
+  5. On failure it marks the board as failed (the page shows it) and sends a notification
+     through lib/notify.mjs. On success it records the time for the next due check.
+
+--dry-run prints exactly what it would run and changes nothing.
+Logs: <cache>/<slug>/logs/<command>.log (appended).
+ `;
 
 const BASE_TOOLS = ['Bash', 'Read', 'Write', 'Edit', 'Glob', 'Grep'];
 const WEB = ['WebFetch', 'WebSearch'];
@@ -40,7 +41,6 @@ export const PRESETS = {
   scripts: { everyHours: 0, limitHours: 3, tools: BASE_TOOLS, failed: null },
 };
 
-/** the command text with its placeholders filled for an unattended run */
 export function promptFor(command, slug, text) {
   return `Arguments: ${slug} unattended\n(This run has nobody at the keyboard. Never stop to ask; where the command would ask, take the safe default and say so in the report.)\n\n${
     text.replaceAll('$ARGUMENTS', `${slug} unattended`).replaceAll('${CLAUDE_PLUGIN_ROOT}', PLUGIN_ROOT)}`;
@@ -54,7 +54,7 @@ export function isDue(lastSuccessSec, everyHours, nowSec = Math.floor(Date.now()
 export async function main(argv = process.argv.slice(2)) {
   const [command] = positionals(argv, ['client', 'every-hours', 'tools', 'model']);
   if (!command || wantsHelp(argv)) {
-    console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('*/')[0].replace(/^#!.*\n\/\*\*?/, '').replace(/^ \* ?/gm, ''));
+    console.log(HELP);
     console.log(`Commands with presets: ${Object.keys(PRESETS).join(', ')}`);
     return command ? 0 : 1;
   }

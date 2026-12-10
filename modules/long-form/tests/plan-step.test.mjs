@@ -1,6 +1,3 @@
-// The plan step end to end, offline: a transcript fixture and a saved planner answer go through plan.mjs exactly as a
-// real run does (brand.yaml of the example project, the checks, the tight cut, the beats), with no model call.
-//   node --test modules/long-form/tests/plan-step.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -15,7 +12,6 @@ const fixture = JSON.parse(fs.readFileSync(path.join(HERE, 'fixtures', 'garden-t
 let yamlOk = true;
 try { await import('yaml'); } catch { yamlOk = false; }
 
-// the words with times: one word every 0.4 s, a 0.7 s breath after each sentence
 function timed(text) {
   const out = [];
   let t = 0.5;
@@ -51,12 +47,10 @@ test('plan.mjs turns a transcript and a saved answer into the edit, the shorts a
     assert.equal(shorts.length, 1);
     assert.ok(shorts[0].duration >= 18 && shorts[0].duration <= 32, `short ${shorts[0].duration}`);
     for (const f of ['beats.long.json', 'beats.short.1.json', 'words.long.json', 'words.short.1.json', 'plan.state.json']) assert.ok(fs.existsSync(path.join(dir, f)), f);
-    // the prompt was built from the example brand: the speaker, the audience, the house rules
     const prompt = fs.readFileSync(path.join(dir, 'plan.prompt.txt'), 'utf8');
     assert.match(prompt, /Alex Sample/);
     assert.match(prompt, /garden centers/);
     assert.match(prompt, /no hyphens/i);
-    // a second run with nothing changed does no work
     const again = spawnSync(process.execPath, [path.join(MODULE, 'plan.mjs'), 'garden-test', '--client', 'example'], { encoding: 'utf8', env: { ...process.env, PUBLICIST_CACHE_DIR: cache, LONG_FORM_PLANNER_REPLAY: '/nonexistent', PUBLICIST_CLIENT: 'example' } });
     assert.equal(again.status, 0, again.stderr);
     assert.match(again.stdout, /The edit is planned/);

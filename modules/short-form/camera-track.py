@@ -1,21 +1,4 @@
 #!/usr/bin/env python3
-"""
-camera-track.py: how the camera moved, every frame, so a proof card can be pinned to the ROOM behind the speaker
-(a card behind the speaker sticks to the wall and moves with the phone; the speaker walks in front of it).
-
-Background features (the speaker masked out by the matte, or by the face box grown to head and shoulders) are tracked frame
-to frame with Lucas Kanade optical flow, a similarity is fitted with RANSAC, rotation is dropped (a phone held upright),
-and the per frame steps are composed into the cumulative move since frame 0. Sampled at the FOOTAGE's own rate (30 fps),
-never the 15 fps face tracker: that coarseness is what reads as a slideshow.
-
-Usage:
-  camera-track.py --video <base.mp4> --track <track.json> [--alpha <alpha.mp4>] [--fps 30] [--width 540] [--debug <cam.mp4>]
-
-Writes into the track json:
-  camera: { fps, frames: [[dx, dy, scale, ok], ...], reliable, okFrac, medianInliers, badSpans: [[t0, t1], ...], method }
-  a point P on frame 0 is at scale*P + [dx, dy] on frame i (canvas px, 1080x1920). `ok` 0 marks a frame whose step
-  was held or frozen. `reliable` false (under 80% good frames) zeroes every entry so nothing is pinned to a bad track.
-"""
 import argparse
 import json
 import math
@@ -26,7 +9,7 @@ import sys
 try:
     import cv2
     import numpy as np
-except ImportError:   # --help still works before the Python packages are installed (pip install -r requirements.txt)
+except ImportError:
     if not ({'-h', '--help'} & set(sys.argv)):
         raise
     cv2 = np = None
@@ -34,10 +17,8 @@ except ImportError:   # --help still works before the Python packages are instal
 FFMPEG = os.environ.get('FFMPEG_PATH') or 'ffmpeg'
 FFPROBE = os.environ.get('FFPROBE_PATH') or 'ffprobe'
 
-
 def log(m):
     sys.stderr.write(f'[camera] {m}\n')
-
 
 def probe(path):
     out = subprocess.check_output([FFPROBE, '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height,r_frame_rate',
@@ -46,11 +27,9 @@ def probe(path):
     num, den = s['r_frame_rate'].split('/')
     return int(s['width']), int(s['height']), float(num) / float(den or 1)
 
-
 def pipe(path, fps, w, h):
     cmd = [FFMPEG, '-v', 'error', '-i', path, '-vf', f'fps={fps},scale={w}:{h}:flags=area', '-f', 'rawvideo', '-pix_fmt', 'gray', '-']
     return subprocess.Popen(cmd, stdout=subprocess.PIPE, bufsize=10 ** 7)
-
 
 def read_frame(p, w, h):
     b = p.stdout.read(w * h)
@@ -58,9 +37,7 @@ def read_frame(p, w, h):
         return None
     return np.frombuffer(b, np.uint8).reshape(h, w)
 
-
 def face_mask(track, t, w, h, sx):
-    """No matte: the face box grown to head and shoulders (the growth context-cues.mjs uses) is kept out of the tracking."""
     m = np.full((h, w), 255, np.uint8)
     if not track or not track.get('frames'):
         return m
@@ -83,9 +60,7 @@ def face_mask(track, t, w, h, sx):
     m[max(0, y0):min(h, y1), max(0, x0):min(w, x1)] = 0
     return m
 
-
 def fit_no_rotation(p0, p1):
-    """Scale and translation only (least squares): s from the spread ratio, t from the means. Returns (s, dx, dy, median residual)."""
     c0, c1 = p0.mean(axis=0), p1.mean(axis=0)
     d0, d1 = p0 - c0, p1 - c1
     denom = float((d0 * d0).sum())
@@ -93,7 +68,6 @@ def fit_no_rotation(p0, p1):
     t = c1 - s * c0
     res = np.linalg.norm((s * p0 + t) - p1, axis=1)
     return s, float(t[0]), float(t[1]), float(np.median(res)) if len(res) else 0.0
-
 
 def main():
     ap = argparse.ArgumentParser()
@@ -122,7 +96,7 @@ def main():
 
     prev = prev_mask = None
     cum_s, cum_dx, cum_dy = 1.0, 0.0, 0.0
-    rows = []          # [dx, dy, s, ok] in canvas px
+    rows = []
     inliers_log = []
     last_step = None
     held = 0
@@ -154,7 +128,6 @@ def main():
                                                        criteria=(cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT, 30, 0.01))
                 fb = np.linalg.norm(p0.reshape(-1, 2) - p0b.reshape(-1, 2), axis=1)
                 good = (st.ravel() == 1) & (stb.ravel() == 1) & (fb < 1.0)
-                # a point that lands on the speaker in the new frame is not background
                 q = p1.reshape(-1, 2)
                 xi = np.clip(q[:, 0].astype(int), 0, w - 1)
                 yi = np.clip(q[:, 1].astype(int), 0, h - 1)
@@ -183,7 +156,6 @@ def main():
                 held = 0
                 last_step = step
             s, dx, dy = step
-            # compose: P_i = s * (cum_s * P0 + cum_t) + d
             cum_s *= s
             cum_dx = s * cum_dx + dx
             cum_dy = s * cum_dy + dy
@@ -212,7 +184,6 @@ def main():
         log('no frames read')
         sys.exit(1)
     arr = np.array(rows, dtype=float)
-    # a centered [1,2,1]/4 on the cumulative values kills single frame jitter without the lag of an EMA
     for k in range(3):
         v = arr[:, k].copy()
         if n >= 3:
@@ -250,7 +221,6 @@ def main():
     log(f'{n} frames at {fps:g} fps, {ok_frac * 100:.0f}% good, median inliers {cam["medianInliers"]}, '
         f'max move {cam["maxMove"]} px, bad spans {bad_spans or "none"}, {"reliable" if reliable else "NOT reliable (zeroed)"}')
     print(a.track)
-
 
 if __name__ == '__main__':
     main()

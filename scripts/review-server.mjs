@@ -1,17 +1,4 @@
 #!/usr/bin/env node
-/**
- * review-server.mjs: serve a review gate on this machine and catch the reviewer's
- * approve / edit / submit choices, so the /publicist command can carry on by itself.
- *
- * Serves a build directory (index.html + data.json + asset PNGs/MP4s) over http, with
- * HTTP range support so clips scrub/play in the browser. A POST /submit writes
- * `selections.json` into the build dir and shows a confirmation page. The command
- * waits for that file to appear, reads it, and proceeds. It listens on 127.0.0.1 only, unless
- * --host says otherwise (the run that starts by itself uses --host so the owner can review from a
- * phone on a private network; never point it at the open internet, the page has no sign in).
- *
- * Usage: review-server.mjs <build-dir> [--port 7842]
- */
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -33,10 +20,6 @@ const DONE_PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Submitted</title>
 <style>
-/* The page a plain form POST to /submit gets back; the gate itself shows its own overlay with the same words.
-   Same look as the gates: system font, flat, light and dark by the device setting. The token block below
-   is the same one review-dashboard.html carries; change both together. */
-/* TOKENS:START */
 :root{
   color-scheme: light;
   --bg:#F2F2F0; --surface:#FFFFFF; --surface-2:#F7F7F5; --surface-3:#EBEBE8;
@@ -51,7 +34,6 @@ const DONE_PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8">
   --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display",system-ui,"Segoe UI",Roboto,sans-serif;
   --font-round:ui-rounded,"SF Pro Rounded",-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
 
-  /* text size switch: Regular 1, Large 1.15, TV 1.35 (set on <html> as --ts) */
   --ts:1;
   --t-cap:.85rem; --t-sub:.94rem; --t-body:1rem; --t-lead:1.18rem;
   --t-h3:1.35rem; --t-h2:1.7rem; --t-h1:2.1rem; --t-large:2.6rem; --t-num:3.1rem;
@@ -60,7 +42,6 @@ const DONE_PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8">
   --s-8:2rem; --s-10:2.5rem; --s-12:3rem; --s-16:4rem;
   --gutter:clamp(16px,2.2vw,40px); --gap:clamp(12px,1.4vw,24px); --pad:clamp(16px,1.25rem,32px);
 
-  /* concentric corners: a nested radius = the outer radius minus the gap between them, with a floor */
   --r-chrome:28px; --r-card:22px; --r-floor:8px; --r-pill:999px;
 
   --tap:44px;
@@ -93,7 +74,6 @@ const DONE_PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 html{font-size:calc(clamp(17px, 15.73px + 0.327vw, 22px) * var(--ts,1))}
 html[data-ts="large"]{--ts:1.15}
 html[data-ts="tv"]{--ts:1.35; --tap:56px}
-/* TOKENS:END */
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--ink)}
 body{min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:var(--gutter);font:400 var(--t-body)/1.45 var(--font);-webkit-font-smoothing:antialiased;text-align:center}
@@ -118,10 +98,7 @@ const server = http.createServer((req, res) => {
     req.on('data', c => { body += c; if (body.length > 50e6) req.destroy(); });
     req.on('end', () => {
       try {
-        const picks = JSON.parse(body); // validate
-        // stamp it: only a submit from this page counts as the reviewer's approval. The stamp is signed with this
-        // computer's stamp key and fingerprints data.json and every approved file (modules/publish/approval.mjs), so
-        // every poster refuses a selections.json typed in chat, edited by hand, or about files that changed since.
+        const picks = JSON.parse(body);
         if (!picks || typeof picks !== 'object' || Array.isArray(picks)) throw new Error('the page sent something that is not a list of choices');
         fs.writeFileSync(path.join(ROOT, 'selections.json'), JSON.stringify(makeStamp(ROOT, picks)));
         send(res, 200, DONE_PAGE, 'text/html; charset=utf-8');
@@ -133,7 +110,6 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // static file serving with range support
   let rel = decodeURIComponent(req.url.split('?')[0]);
   if (rel === '/') rel = '/index.html';
   const fp = path.join(ROOT, path.normalize(rel));

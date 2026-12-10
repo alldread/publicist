@@ -1,22 +1,4 @@
 #!/usr/bin/env node
-// thumbs.mjs <job> --client <slug> [--force] [--keep-ideas] [--backgrounds <dir>]
-//   or  thumbs.mjs --video <file> --title "<title>" --words <words.json> [--about "<one line>"] [--name <name>] --client <slug>
-// Six YouTube thumbnails from the speaker's REAL cutout, never a generated person:
-//   1 faces     a small scan of the video (local ffmpeg); tools/thumb_faces.py scores every frame (sharp, eyes open,
-//               not mid word) and keeps the best faces per emotion (Google's MediaPipe face landmarker, fetched once)
-//   2 ideas     one headless Claude call writes three ideas: words, face, background scene, and the line in the first
-//               45 seconds that pays the thumbnail off; code checks every part (lib/thumb-rules.mjs)
-//   3 scenes    each background: your own picture (--backgrounds or brand paths.thumb_backgrounds), else painted by
-//               ComfyUI on the GPU box (no people), else the brand gradient
-//   4 compose   the frame is cut out on its own (SAM 3 through ComfyUI, else rembg on this computer; the video matte of
-//               a long form job is the last fallback); tools/thumb_click.py sets the speaker large with the words
-//   5 research  three more in the research looks (the lesson on a board, one sum on a card, a list with one line
-//               readable) with tools/thumb_board.py, plus two titles: the launch pair for the first hour and the pair it
-//               keeps (packs.json). The look it keeps rotates (state/thumb-rotation.json), never the last video's.
-// Out (long form job): <job>/thumbs/thumb-1..6.jpg, concepts.json (lines, payoff, pays_at, style), packs.json, state.json.
-// Standalone: the same files under <cache>/<client>/thumbnails/<name>/. Nothing is posted or uploaded.
-// Env: FACE_LANDMARKER_MODEL / MEDIAPIPE_MODEL_DIR (model file), THUMB_FONT_DIR (font cache), THUMBS_IDEAS_REPLAY and
-// THUMBS_LESSON_REPLAY (a saved planner answer, for tests).
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -42,8 +24,8 @@ const id = standalone ? checkId(arg('--name') || path.basename(arg('--video')).r
 const force = argv.includes('--force');
 const TOOLS = path.join(path.dirname(new URL(import.meta.url).pathname), 'tools');
 const SCAN_FPS = 2;
-const TOTAL = 6;          // three scene looks and the three research looks (board, proof, list)
-const RAW_MATCH = 0.12;   // face difference under which a raw frame is the SAME frame as the edit's
+const TOTAL = 6;
+const RAW_MATCH = 0.12;
 const TAIL = ' Photorealistic, cinematic lighting, high contrast, vivid saturated colour, the right half of the frame darker and emptier, no people, no text, no letters, no words, no logos.';
 const ff = (args, timeout = 30 * 60000) => execFileSync(tool('ffmpeg'), ['-y', '-v', 'error', ...args], { stdio: ['ignore', 'ignore', 'pipe'], timeout });
 const lastJSON = (s) => JSON.parse(String(s).trim().split('\n').pop());
@@ -51,7 +33,6 @@ const lastJSON = (s) => JSON.parse(String(s).trim().split('\n').pop());
 await main(async () => {
   const project = await loadProject();
   const st = thumbSettings(project.data || {});
-  // ---- the inputs: a long form job, or one video with its words ----
   let dir, long, words, base, matte = null, bases = {};
   if (standalone) {
     base = path.resolve(arg('--video'));
@@ -77,16 +58,14 @@ await main(async () => {
   const state = readJSON(path.join(tdir, 'state.json'), {});
   if (!force && state.key === key && state.count === TOTAL && Array.from({ length: TOTAL }, (_, k) => k + 1).every((k) => fs.existsSync(path.join(tdir, `thumb-${k}.jpg`)))) { progress(1, 'The thumbnails are already made'); return; }
 
-  // the python tools read their model, fonts and colours from the environment
   progress(0.01, 'Getting the face model and the fonts');
   process.env.FACE_LANDMARKER_MODEL = process.env.FACE_LANDMARKER_MODEL || await ensureModel('face_landmarker.task');
   process.env.THUMB_FONTS = JSON.stringify(await thumbFonts(st.fonts));
   process.env.THUMB_COLORS = JSON.stringify(st.colors);
 
-  // ---- 1. the best faces ----
   progress(0.02, 'Looking through the video for the best faces');
   const facesFile = path.join(tdir, 'faces.json');
-  if (!fs.existsSync(facesFile) || readJSON(facesFile, {}).base !== base) {   // the faces only change when the video does
+  if (!fs.existsSync(facesFile) || readJSON(facesFile, {}).base !== base) {
     const scan = path.join(tdir, 'scan.mp4');
     ff(['-i', base, '-vf', `fps=${SCAN_FPS},scale=960:540`, '-an', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '16', '-g', '1', scan]);
     py([path.join(TOOLS, 'thumb_faces.py'), scan, String(SCAN_FPS), facesFile, '--sheet', path.join(tdir, 'faces-sheet.jpg')], { what: 'the face finder' });
@@ -97,13 +76,11 @@ await main(async () => {
   const emotions = emotionsOnOffer(picks);
   if (!emotions.length) throw new Error('no usable face of the speaker was found in this video');
 
-  // ---- 2. three ideas, each paid off in the first seconds ----
   progress(0.2, 'Thinking up three thumbnails that the intro pays off');
   const LOGOS = await logosDir();
   const logos = fs.existsSync(LOGOS) ? fs.readdirSync(LOGOS).filter((f) => f.endsWith('.png')).map((f) => f.replace(/\.png$/, '')) : [];
   const ctx = { title: long.title, description: long.description, chapters: long.chapters, words, emotions, logos, noDashes: st.noDashes, introSeconds: st.introSeconds };
   const ask = buildPrompt(ctx, st);
-  // --keep-ideas: the three scene ideas already made are kept, only the pictures are made again
   const kept = argv.includes('--keep-ideas') ? readJSON(path.join(tdir, 'concepts.json'), []).filter((c) => c.scene).slice(0, 3) : [];
   let concepts = kept.length === 3 ? kept : null, problems = [];
   for (let attempt = 0; attempt < 3 && !concepts; attempt++) {
@@ -118,8 +95,6 @@ await main(async () => {
   if (concepts.some((c) => c.face_t === null)) throw new Error('not enough different faces for three thumbnails');
   writeJSON(path.join(tdir, 'concepts.json'), concepts);
 
-  // The frame at one moment, cut out on its own. In a long form job the same moment is looked up in the RAW recording
-  // (sharper than the edit's base) and used when it is provably the same picture.
   const rawOf = (t) => {
     let b = null; for (const w of words) { if (w.start <= t) b = w; else break; }
     if (standalone || !b?.file || !Number.isFinite(b.src)) return null;
@@ -138,14 +113,13 @@ await main(async () => {
     const raw = rawOf(t), crop = bases?.long?.crop;
     if (raw && crop?.mode === 'crop' && crop.cw > bases.long.w && !crop.cx && !crop.cy) {
       try {
-        const s = Math.max(0, raw.t - 1.5).toFixed(3), clip = path.join(tdir, `raw-${n}.mp4`);   // the word map can be half a second off
+        const s = Math.max(0, raw.t - 1.5).toFixed(3), clip = path.join(tdir, `raw-${n}.mp4`);
         ff(['-ss', s, '-t', '3', '-i', raw.file, '-an', '-vf', 'scale=960:540', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '8', '-g', '1', '-fps_mode', 'passthrough', clip], 5 * 60000);
         const m = lastJSON(py([path.join(TOOLS, 'thumb_match.py'), rgb, clip, ...best.box.map(String)], { what: 'the frame matcher' })); fs.rmSync(clip, { force: true });
         if (!m.edge && m.err <= RAW_MATCH) { ff(['-ss', s, '-t', '3', '-i', raw.file, '-vf', `select=eq(n\\,${m.best})`, '-frames:v', '1', rgb], 5 * 60000); sharp = true; }
         else note(`thumbnail ${n}: the raw recording does not show the same frame (difference ${m.err}), keeping the edit's frame`);
       } catch (e) { note(`thumbnail ${n}: the sharper raw frame was not used (${e.message.slice(0, 80)})`); }
     }
-    // the still's own cutout (tight around the hair); the video matte of the job is the fallback
     try {
       const cut = path.join(tdir, `face-${n}.cut.png`);
       const r = await withGpu('cutting the speaker out of a still', () => cutoutStill(rgb, cut, { subject: st.subject, log: note }));
@@ -159,7 +133,6 @@ await main(async () => {
     }
     return { rgb, alpha, t, best, sharp };
   }
-  // one thumbnail: try the picked face, then the next best ones; the layout rules refuse a bad cutout
   async function compose(n, order, emotion, toolName, specOf, { calm = false } = {}) {
     for (const tPick of order.slice(0, 6)) {
       const f = await grabFace(tPick, emotion, n);
@@ -174,7 +147,6 @@ await main(async () => {
     throw new Error(`thumbnail ${n}: no clean cutout of the speaker was found`);
   }
 
-  // ---- 3 + 4. the scene looks: a background, then compose ----
   const bgDir = arg('--backgrounds') || (project.data?.paths?.thumb_backgrounds ? project.path('thumb_backgrounds') : null);
   const userBgs = bgDir && fs.existsSync(bgDir) ? fs.readdirSync(bgDir).filter((f) => /\.(png|jpe?g|webp)$/i.test(f)).sort().map((f) => path.join(bgDir, f)) : [];
   const ink = project.data?.brand?.colors?.ink || '#14201A';
@@ -194,7 +166,6 @@ await main(async () => {
     c.style = 'scene';
   }
 
-  // ---- 5. the research looks (board, proof, list) and the two titles ----
   progress(0.62, 'Writing the board, the sum and the list from the lesson');
   const lctx = { title: long.title, description: long.description, chapters: long.chapters, words, transcript: words.map((w) => w.word).join(' '), noDashes: st.noDashes, introSeconds: st.introSeconds };
   const lask = buildLessonPrompt(lctx, st);
@@ -208,7 +179,6 @@ await main(async () => {
   }
   if (!lesson) throw new Error(`the board thumbnails did not pass: ${problems[0]}`);
   writeJSON(path.join(tdir, 'lesson.json'), lesson);
-  // the research looks want a calm face looking at the viewer, not a shocked one
   const calm = [...(picks.doubt || []), ...(picks.serious || []), ...(picks.grin || [])].filter((f) => f.jaw < 0.12);
   const calmPool = (calm.length >= 3 ? calm : Object.values(picks).flat()).map((f) => ({ t: f.t, emotion: f.emotion }));
   const usedT = [];
@@ -224,7 +194,6 @@ await main(async () => {
     concepts.push({ style, lines: [[[said, 'white']]], emotion, face_t: t, why: { board: 'the lesson on a whiteboard', proof: 'one surprising sum on a card', list: 'a list with only the first line readable' }[style], ...lesson[style] });
   }
 
-  // ---- the two packs: launch for the first hour, then the pair it keeps (its look rotates) ----
   const titles = { ...lesson.titles, launch_pays_at: Math.round((paidAt(lesson.titles.launch_payoff, words, st.introSeconds) ?? 0) * 10) / 10 };
   const rotation = jsonStore('thumb-rotation');
   const ledger = rotation.read([]).filter((r) => r.job !== id);

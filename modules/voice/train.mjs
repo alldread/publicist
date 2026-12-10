@@ -1,19 +1,4 @@
 #!/usr/bin/env node
-/**
- * train.mjs: train and serve the writing model on the GPU box (lib/gpu.mjs), or on this computer when it has the card.
- *
- *   plan     what will happen, where, and roughly how long (no network)
- *   setup    copy the training scripts to the box and build their Python environment (once, about 15 minutes)
- *   push     copy the dataset (corpus.mjs dataset) and settings.env to the box
- *   start    start training as a process of its own (survives the ssh session). Refuses when the card is busy.
- *   status   where training is: status.txt and the last lines of the log
- *   fetch    copy the training log and the perplexity check back (the adapter stays on the box)
- *   serve    start the model server on the box and a tunnel to it here; prints the VOICE_MODEL_URL to use
- *   stop     stop the tunnel and the server (frees the card)
- *
- * Box folder: GPU_WORKDIR/voice/<client>. Settings from brand.yaml voice.writing_model (base_model, epochs, rank,
- * lr, gguf_arch, port) and the env file (VOICE_LLAMA_SERVER, VOICE_BASE_GGUF: llama.cpp, optional).
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -27,7 +12,6 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const GPU_FILES = ['train.py', 'ppl.py', 'serve-hf.py', 'lora2gguf.py', 'setup.ps1', 'setup.sh', 'run-train.ps1', 'run-train.sh', 'serve.ps1', 'serve.sh', 'requirements-gpu.txt'];
 export const NEED_MIB = { train: 20000, serve: 13000 };
 
-/** The settings file the box scripts read (model names and numbers only, never a key). */
 export function settingsEnv(project) {
   const wm = projectGet(project, 'voice.writing_model', {}) || {};
   const cfg = settings(project);
@@ -45,7 +29,6 @@ export function settingsEnv(project) {
   return Object.entries(lines).filter(([, v]) => v !== '' && v != null).map(([k, v]) => `${k}=${v}`).join('\n') + '\n';
 }
 
-/** Where the files live: on the box (remote) or in the local cache (no box). */
 export function layout(project, { box = hasGpuHost(), os = gpuOs(), workdir = gpuWorkdir() } = {}) {
   if (!box) {
     const root = path.join(dirs(project).root, 'gpu');
@@ -56,7 +39,6 @@ export function layout(project, { box = hasGpuHost(), os = gpuOs(), workdir = gp
   return { box: true, os, root, join: (...p) => [root, ...p].join('/') };
 }
 
-/** The command that starts a script as its own process (it outlives ssh). */
 export function detachedCommand(L, script) {
   if (L.os === 'windows') {
     const file = L.join(script).replace(/\//g, '\\');
@@ -109,7 +91,7 @@ async function main() {
     console.log(`Training runs on ${where}.`);
     console.log(`Base model: ${settings(project).baseModel}. Needs about ${NEED_MIB.train / 1000} GB of free video memory to train, ${NEED_MIB.serve / 1000} GB to serve.`);
     if (stats) {
-      const hours = (stats.approx_tokens / 1e6) * 2 * 0.4; // ~0.4 h per million tokens per epoch on a 24 GB card for a 14B model
+      const hours = (stats.approx_tokens / 1e6) * 2 * 0.4;
       console.log(`Dataset: ${stats.train_examples} examples, about ${(stats.approx_tokens / 1e6).toFixed(1)} million tokens. Two epochs take roughly ${Math.max(0.3, hours).toFixed(1)} hours.`);
     } else console.log('No dataset yet: corpus.mjs collect, pairs, dataset first.');
     console.log('Steps: setup (once), push, start, status until "all done", fetch, then serve.');
@@ -164,7 +146,7 @@ async function main() {
     try {
       const p = JSON.parse(fs.readFileSync(path.join(out, 'ppl.json'), 'utf8'));
       console.log(`perplexity on their held out words: base ${p.base.perplexity}, trained ${p.tuned.perplexity} (lower is closer to them)`);
-    } catch { /* not run */ }
+    } catch { }
     return;
   }
   if (cmd === 'serve') {
@@ -182,7 +164,7 @@ async function main() {
       url = `http://127.0.0.1:${localPort}`;
     }
     for (let i = 0; i < 120; i++) {
-      try { const h = await fetch(`${url}/health`, { signal: AbortSignal.timeout(3000) }); if (h.ok) { console.log(`up. Put this in the env file: VOICE_MODEL_URL=${url}`); return; } } catch { /* loading */ }
+      try { const h = await fetch(`${url}/health`, { signal: AbortSignal.timeout(3000) }); if (h.ok) { console.log(`up. Put this in the env file: VOICE_MODEL_URL=${url}`); return; } } catch { }
       await new Promise((res) => setTimeout(res, 3000));
     }
     console.log(`not answering after 6 minutes; check ${L.join('out', 'serve.log')} or run train.mjs stop`);
@@ -191,7 +173,7 @@ async function main() {
   if (cmd === 'stop') {
     if (fs.existsSync(pidFile)) {
       const pid = Number(fs.readFileSync(pidFile, 'utf8'));
-      try { process.kill(-pid); } catch { try { process.kill(pid); } catch { /* gone */ } }
+      try { process.kill(-pid); } catch { try { process.kill(pid); } catch { } }
       fs.rmSync(pidFile, { force: true });
       log('tunnel stopped');
     }

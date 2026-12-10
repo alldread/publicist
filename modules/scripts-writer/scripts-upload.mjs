@@ -1,26 +1,4 @@
 #!/usr/bin/env node
-/**
- * scripts-upload.mjs: the checks every batch of long form scripts passes, and the optional Google
- * Doc upload (a teleprompter formatted Doc per script, its link written back into the .md).
- *
- * Checks (local, free, run them as often as you like):
- *   scripts-upload.mjs length  --date <YYYY-MM-DD> --client <slug> [--wpm 175]
- *        spoken words and minutes per script, THIN or LONG flags for a 10 to 15 minute video
- *   scripts-upload.mjs overlap --date <YYYY-MM-DD> --client <slug> [--against <YYYY-MM-DD>]
- *        copied passages between scripts of a batch: FAIL on a shared run of 12+ words,
- *        WARN above 8% shared 8 word runs. The canonical intro is the one passage allowed to repeat.
- *
- * Upload (outbound, so it is OFF by default):
- *   scripts-upload.mjs upload --date <YYYY-MM-DD> --client <slug> [--file "<name>.md"] [--upload]
- *   scripts-upload.mjs update --date <YYYY-MM-DD> --client <slug> [--only "<words>"] [--upload]
- *        A real upload needs BOTH scripts.docs.enabled: true in brand.yaml AND --upload. Without both
- *        it prints what it would do and changes nothing. It uses the `gws` command line tool
- *        (Google Workspace, signed in as the owner). The Docs stay private to the owner unless
- *        scripts.docs.share is "reader" or "writer" (anyone with the link).
- *
- * Scripts live in <paths.scripts>/<date>/ named "YouTube - <date> - <Short Title>.md" (with --shorts:
- * <paths.scripts>/shorts/<date>/ named "Short - <date> - <Title>.md").
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
@@ -38,7 +16,6 @@ const DOC_MIME = 'application/vnd.google-apps.document';
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const stripStars = (s) => s.replace(/\*\*/g, '');
 
-/** Teleprompter HTML: the full read large and dark at the top, the skeleton small and grey at the bottom. */
 export function mdToHtml(md, title, { accent = '#b0431e' } = {}) {
   const FONT = "'Source Sans 3','Source Sans Pro',Calibri,sans-serif";
   const S = {
@@ -105,10 +82,7 @@ export function metaOf(md) {
   return { title, targetQuery: tq };
 }
 
-// ------------------------------------------------------------------ overlap
-
 export function normWords(s) { return (String(s).toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9\s]/g, ' ').match(/\S+/g)) || []; }
-/** Drop every word for word copy of the canonical intro (the one passage allowed to repeat). */
 export function stripIntro(words, intro = '') {
   const iw = normWords(intro);
   if (!iw.length) return words;
@@ -120,7 +94,6 @@ export function stripIntro(words, intro = '') {
   }
   return out;
 }
-/** Two scripts' spoken words: the share of K word runs they have in common, and their longest shared run. */
 export function comparePair(a, b, K = 8, RUN = 12) {
   const shingles = (w) => { const s = new Set(); for (let i = 0; i + K <= w.length; i++) s.add(w.slice(i, i + K).join(' ')); return s; };
   const sa = shingles(a.words), sb = shingles(b.words);
@@ -139,7 +112,6 @@ export function comparePair(a, b, K = 8, RUN = 12) {
   }
   return { pct, run: best };
 }
-/** Every pair in a batch (and against an older batch): FAIL, WARN or ok. */
 export function overlapReport(batch, against = [], { K = 8, RUN = 12, WARN_PCT = 8 } = {}) {
   const pairs = [];
   for (let i = 0; i < batch.length; i++) {
@@ -151,7 +123,6 @@ export function overlapReport(batch, against = [], { K = 8, RUN = 12, WARN_PCT =
     return { a: a.name, b: b.name, pct, run, status: run.len >= RUN ? 'FAIL' : pct > WARN_PCT ? 'WARN' : 'ok' };
   });
 }
-/** One row per script: spoken words, minutes at the brand's pace, THIN / LONG / ok. */
 export function lengthRows(files, wpm = 175) {
   const { thin, long } = lengthBand(wpm);
   return files.map(({ name, md }) => {
@@ -160,15 +131,12 @@ export function lengthRows(files, wpm = 175) {
   }).sort((a, b) => a.words - b.words);
 }
 
-/** May this run talk to Google? Only with scripts.docs.enabled AND --upload, and never with --dry-run. */
 export function uploadAllowed(cfg, argv) {
   if (argv.includes('--dry-run')) return { ok: false, why: '--dry-run was given' };
   if (!cfg.docs.enabled) return { ok: false, why: 'scripts.docs.enabled is not true in brand.yaml' };
   if (!argv.includes('--upload')) return { ok: false, why: '--upload was not given' };
   return { ok: true, why: '' };
 }
-
-// ------------------------------------------------------------------ the command line
 
 function gwsBin() { return getKey('GWS_BIN', 'gws'); }
 function parseGws(stdout) {
@@ -230,7 +198,6 @@ async function main() {
   }
   if (sub !== 'upload' && sub !== 'update') { console.error(`unknown command "${sub}"`); process.exit(1); }
 
-  // ---- upload / update: outbound, so gated
   let files = list(DATE);
   const ONLY_FILE = arg(argv, 'file');
   if (ONLY_FILE) {
@@ -255,7 +222,6 @@ async function main() {
     try { await gws(['drive', 'permissions', 'create', '--params', JSON.stringify({ fileId: id, supportsAllDrives: true }), '--json', JSON.stringify({ role: cfg.docs.share, type: 'anyone' }), '--format', 'json']); }
     catch (e) { console.warn(`  share failed for ${id}: ${e.stderr || e.message}`); }
   };
-  // Google's HTML import forces its own fonts and heading styles; set the font and color the section headings
   const format = async (docId) => {
     try {
       const doc = await gws(['docs', 'documents', 'get', '--params', JSON.stringify({ documentId: docId, fields: 'body(content(endIndex,paragraph(paragraphStyle(namedStyleType),elements(startIndex,endIndex))))' }), '--format', 'json']);
@@ -273,7 +239,6 @@ async function main() {
       await gws(['docs', 'documents', 'batchUpdate', '--params', JSON.stringify({ documentId: docId }), '--json', JSON.stringify({ requests }), '--format', 'json']);
     } catch (e) { console.warn(`  format failed for ${docId}: ${e.stderr || e.message}`); }
   };
-  // gws only uploads files under its working folder, so the temp HTML lives under the current folder
   const tmp = fs.mkdtempSync(path.join(process.cwd(), '.scripts-html-'));
   const results = [];
   try {
@@ -306,10 +271,9 @@ async function main() {
       const htmlPath = path.join(tmp, file.replace(/\.md$/, '.html'));
       fs.writeFileSync(htmlPath, mdToHtml(md, title, { accent: cfg.accent }));
       try {
-        // upload the HTML as a file, copy it into a Doc (Drive converts it), then delete the HTML
         const up = await gws(['drive', 'files', 'create', '--json', JSON.stringify({ name: `_tmp ${title}.html`, parents: [folder.id] }), '--params', JSON.stringify({ fields: 'id', supportsAllDrives: true }), '--upload', htmlPath, '--format', 'json']);
         const d = await gws(['drive', 'files', 'copy', '--params', JSON.stringify({ fileId: up.id, supportsAllDrives: true, fields: 'id,name,webViewLink' }), '--json', JSON.stringify({ name: title, mimeType: DOC_MIME, parents: [folder.id] }), '--format', 'json']);
-        try { await execFileP(gwsBin(), ['drive', 'files', 'delete', '--params', JSON.stringify({ fileId: up.id, supportsAllDrives: true })], { maxBuffer: 1 << 20 }); } catch { /* the temp file stays */ }
+        try { await execFileP(gwsBin(), ['drive', 'files', 'delete', '--params', JSON.stringify({ fileId: up.id, supportsAllDrives: true })], { maxBuffer: 1 << 20 }); } catch { }
         await share(d.id);
         await format(d.id);
         const url = d.webViewLink || `https://docs.google.com/document/d/${d.id}/edit`;
@@ -323,7 +287,7 @@ async function main() {
     fs.writeFileSync(mapFile, JSON.stringify({ date: DATE, folder: { id: folder.id, url: folder.webViewLink, name: folderName }, scripts: results }, null, 2));
     console.log(`\n${results.length}/${files.length} uploaded. Map: ${mapFile}`);
     if (ONLY_FILE && !results.length) process.exitCode = 1;
-  } finally { try { fs.rmSync(tmp, { recursive: true, force: true }); } catch { /* best effort */ } }
+  } finally { try { fs.rmSync(tmp, { recursive: true, force: true }); } catch { } }
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === fs.realpathSync(process.argv[1])) {

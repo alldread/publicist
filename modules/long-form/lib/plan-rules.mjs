@@ -1,15 +1,9 @@
-// plan-rules.mjs: what the planner is told, and everything that checks its answer (pure; tests/plan-rules.test.mjs).
-// The planner (one headless claude -p call in plan.mjs) picks WHAT to keep and which kit cards to show, by word
-// index. Code does every number: the tight cut (segments.mjs), the clip clock, the beats, the gates.
-// Brand settings (lib/settings.mjs) decide the topics never kept, the dash rule and the short length.
 import fs from 'node:fs';
 import path from 'node:path';
 import { MODULES } from './job.mjs';
 import { cutFromWindows, sourceToOut, RULE_LONG, longWindows } from './segments.mjs';
 import { longFormSettings, houseRules } from './settings.mjs';
 
-// ---- the kit: icon names straight from the studio's kit (never a drawn or generated picture) ----
-// The studio module draws them; when it is not there (a test, a partial install) the list it shipped with is used.
 export const KIT_ICONS = ['store', 'cart', 'receipt', 'bank', 'tag', 'box', 'people', 'doc', 'clock', 'coins', 'truck', 'chart', 'handshake', 'key', 'check', 'mic', 'message', 'messages', 'mail', 'wrench', 'monitor', 'nodes', 'search', 'megaphone', 'scissors', 'browser', 'bars', 'funnel', 'pen', 'refresh', 'bot', 'layers', 'idcard'];
 export function kitIcons(file = path.join(MODULES, 'studio', 'src', 'youtube', 'kit', 'icons.ts')) {
   if (!fs.existsSync(file)) return KIT_ICONS;
@@ -23,7 +17,6 @@ export const SHORT_MIN = 18, SHORT_MAX = 32, SHORT_CEILING = 40;
 export const GATE = { c: 4, u: 4, e: 4, conf: 75 };
 const settingsOf = (project) => project?.settings || longFormSettings({});
 
-/** Hook stars balanced, words are the speaker's own (most of them appear in the clip), the letterbox hook 6 words at most. */
 export function hookProblems(hook, clipText, look, settings = longFormSettings({})) {
   const errs = [];
   const h = String(hook || '').trim();
@@ -39,7 +32,6 @@ export function hookProblems(hook, clipText, look, settings = longFormSettings({
   return errs;
 }
 
-/** The transcript the planner reads: one line per thought, a [index] marker every 6 words, times in seconds. */
 export function formatTranscript(words, { marks = {} } = {}) {
   const lines = [];
   let cur = null;
@@ -121,7 +113,6 @@ ${redo}${project.note && !(notes && Object.keys(notes).length) ? `\n# The owner'
 The "shorts" array has exactly ${n} entr${n === 1 ? 'y' : 'ies'}.`;
 }
 
-/** Pull the first JSON object out of a model answer. */
 export function parseAnswer(text) {
   const s = String(text);
   const a = s.indexOf('{'), b = s.lastIndexOf('}');
@@ -149,7 +140,6 @@ function cardCheck(c, where, icons, inClip, errs, dashRe) {
     if (c.label && (String(c.label).split(/\s+/).length > 3 || dashRe.test(c.label))) errs.push(`${where}: label "${c.label}" must be 1 to 3 words${dashRe.source === '(?!)' ? '' : ', no dashes'}`);
   }
   if (c.kind === 'type' && !String(c.text || '').trim()) errs.push(`${where}: type card needs text`);
-  // the long video's side card is 700 px wide at 50 px type (plan-core typeSize16): 18 characters, or the render drops it
   if (c.kind === 'type' && String(c.text || '').trim().length > 18) errs.push(`${where}: type text "${c.text}" is over 18 characters`);
   if (c.kind === 'grid') {
     const bad = (c.icons || []).filter((x) => !icons.includes(x));
@@ -158,10 +148,6 @@ function cardCheck(c, where, icons, inClip, errs, dashRe) {
   }
 }
 
-/**
- * Check the planner's answer and do the cut math. Returns {errors, soft, long, shorts}:
- * errors = must fix (the call is retried once with them), soft = would like fixed (accepted after the retry).
- */
 export function checkPlan(ans, { words, marks = {}, project, icons }) {
   const errors = [], soft = [];
   const st = settingsOf(project);
@@ -176,7 +162,6 @@ export function checkPlan(ans, { words, marks = {}, project, icons }) {
   const text = (keep) => keep.map((r) => words.slice(r.from, r.to + 1).map((w) => w.word).join(' ')).join(' ');
   if (!ans || typeof ans !== 'object') return { errors: ['the answer is not a JSON object'], soft, long: null, shorts: [] };
 
-  // ---- long ----
   let long = null;
   const L = ans.long || {};
   if (!Array.isArray(L.keep) || !L.keep.length) errors.push('long: keep is empty');
@@ -209,7 +194,6 @@ export function checkPlan(ans, { words, marks = {}, project, icons }) {
     long = { keep: L.keep, windows: windowsOf(L.keep, words), cut: c, chapters, title, description: desc, cards: L.cards || [] };
   }
 
-  // ---- shorts ----
   const shorts = [];
   const S = Array.isArray(ans.shorts) ? ans.shorts : [];
   if (S.length !== project.shorts) errors.push(`shorts: asked for ${project.shorts}, got ${S.length}`);
@@ -231,7 +215,6 @@ export function checkPlan(ans, { words, marks = {}, project, icons }) {
     if ((s.cards || []).length < 2) soft.push(`${where}: give it 3 to 6 cards`);
     shorts.push({ hook: String(s.hook || '').trim(), beat: s.beat || '', landing: s.landing || '', keep: s.keep, windows: windowsOf(s.keep, words), cut: c, score: { c: +sc.c, u: +sc.u, e: +sc.e, conf: +sc.conf }, cards: s.cards || [] });
   });
-  // two shorts must not be the same cut
   for (let a = 0; a < shorts.length; a++) for (let b = a + 1; b < shorts.length; b++) {
     if (JSON.stringify(shorts[a].keep) === JSON.stringify(shorts[b].keep)) errors.push(`short ${b + 1} is the same cut as short ${a + 1}`);
   }
@@ -243,7 +226,6 @@ export function checkPlan(ans, { words, marks = {}, project, icons }) {
   return { errors, soft, long, shorts, spell };
 }
 
-/** Caption spelling fixes: transcript words from..to show as one word with the given text (pure). */
 export function applySpell(clipWords, spell = []) {
   const out = [];
   for (let k = 0; k < clipWords.length; k++) {

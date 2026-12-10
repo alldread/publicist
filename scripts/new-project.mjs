@@ -1,15 +1,4 @@
 #!/usr/bin/env node
-/**
- * new-project.mjs: start a new client's project folder from the sample.
- *
- *   new-project.mjs <slug> [--name "Client Name"] [--force]
- *
- * Copies projects/example into <projects home>/<slug>/ (default ~/Publicist/projects/<slug>/),
- * sets the slug, renames the env variable NAMES from ..._EXAMPLE to ..._<SLUG>, empties the
- * sample ledger, and prints the variable names to add to the env file. Every other value is
- * still the sample's: /social-setup then rewrites them from the interview.
- * Refuses to touch a folder that already has a brand.yaml unless --force is given.
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { PLUGIN_ROOT, ENV_PATH, projectsHome, wantsHelp } from '../lib/env.mjs';

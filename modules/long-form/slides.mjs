@@ -1,12 +1,4 @@
 #!/usr/bin/env node
-// slides.mjs <job> --client <slug> [--force]: place the speaker's own slides on their words (one planner call, so every
-// video with a deck gets it without hand timing).
-// In the job folder: slides/g-NN.jpg (the deck exported page by page, for example as a PDF then pdftoppm -r 144) and
-// slides/texts.json [{slide, text}] (the words on each slide).
-// Needs words.long.json (after the plan step). Writes slides.json [{gi, need, src, slide, kind}]: gi = the word the
-// slide lands on, need = seconds the speaker talks over it, kind = number|list|card|line|math|compare|cta (lib/pace.mjs
-// holds each kind its own time). One headless call (lib/claude.mjs), checked, one retry with the problems.
-// Offline: LONG_FORM_SLIDES_REPLAY=<file> uses a saved answer.
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -60,7 +52,6 @@ export function checkSlides(ans, words, nSlides) {
   return { slides: out, errors };
 }
 
-// run as a step only (the tests import the two functions above)
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) await main(async () => {
   const id = await projectId();
   const dir = jobDir(id);

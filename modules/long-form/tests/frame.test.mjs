@@ -1,4 +1,3 @@
-// Framing math: node --test modules/long-form/tests/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { baseSize, cropFor, faceInFrame } from '../lib/frame.mjs';

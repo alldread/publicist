@@ -1,5 +1,3 @@
-// The doors to the outside: articles onto the site and text changes on YouTube or a podcast host go
-// out only when approved on the review page (signed stamp), unchanged since shown, and never twice.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

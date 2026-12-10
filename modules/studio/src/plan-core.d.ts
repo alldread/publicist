@@ -68,7 +68,6 @@ export function minWidthFor(cue: Cue): number;
 export function coverOf(occ: Occupancy | null, rect: Rect, t0: number, t1: number, opts?: { textRect?: Rect; track?: Track | null; anchorT?: number; bounds?: Rect }): Cover;
 export function candidateSpots(size: { w: number; h: number }, face: [number, number, number, number] | null, look: string, widths?: number[], bounds?: Rect): (Rect & { tag: string })[];
 export function placeCard(size: { w: number; h: number }, ctx: { face: [number, number, number, number] | null; occ: Occupancy | null; t0: number; t1: number; look?: string; bounds?: Rect; textRect?: Rect; minW?: number; track?: Track | null; anchorT?: number; hasMatte?: boolean; limits?: Partial<{ head: number; body: number; text: number; block: number; off: number; textOff: number }>; boxes?: [number, number, number, number][]; explain?: boolean }): NonNullable<Cue['place']> & { tried?: unknown[]; roomOk?: boolean };
-// long form
 export const LW: number;
 export const LH: number;
 export const LONG_LOOKS: string[];

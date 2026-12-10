@@ -1,47 +1,4 @@
 #!/usr/bin/env node
-/**
- * ideas-state.mjs: the state engine for the weekly long form ideas (/ideas).
- *
- * The judgment (which story, which question, how it scores, how the card reads) lives in the
- * command. This script owns everything a rule can decide: the AI test, the gates, the board, the
- * kill list, the page and the export for the weekly run. Method: rules/youtube-lane.md.
- *
- * State lives in the brand folder (paths.ideas, default <brand>/research/ideas/), written only here:
- *   ideas.json     the board { updatedAt, week, mode, searchSlots, runStatus, ideas: [...] }
- *   archive.json   every idea that left the board, with why (dedup memory)
- *   killed.json    thumbs down: permanent, by id and by title
- *   rejected.json  the last 200 rejections, shown to the next run
- *   aitest/<id>.json  one record per AI test
- *   ideas.html     the page (rendered after every change)
- *
- * Commands (all take --client <slug>; --dir <folder> points at another state folder):
- *   preflight                         the run briefing JSON: today, the week, the mode, the board,
- *                                     open type slots, kills and the gates they raised, the dedup
- *                                     index, recent rejections and the raw material on this machine
- *   mine [--q re] [--source coaching|episode] [--since D] [--until D] [--limit N] [--sample N]
- *        [--titles] [--fresh] [--wide] [--json]
- *                                     tagged catalog moments, each with the ref a card needs
- *   story <ref> [--pad 45] [--minutes N]
- *                                     the transcript passage behind a ref
- *   aitest --question "<q>" [--beats "a|b|c"] [--samples 1|2] [--strict] [--json]
- *                                     THE AI TEST: ask a plain model cold, twice, and have two
- *                                     strict graders compare the answers with the three beats
- *   check <run.json>                  dry run of every commit gate; writes nothing
- *   commit <run.json> [--replace]     merge a run into the board, apply the rules, render the page
- *   refresh                           kills, aging and promotions with no new ideas
- *   export-bank [--with-meta]         this week's ideas for the weekly content run
- *   storyboard <id>                   a card as a storyboard block to paste into a note
- *   kill <id> --reason <r> [--note n] thumbs down (reasons: not-fun, off-brand, done-it,
- *                                     too-basic, too-hard, just-no)
- *   unkill <id>...                    undo a thumbs down
- *   script <id> --status writing|ready|failed|clear [--doc-url U] [--file F] [--note "why"]
- *                                     the on demand script stamp (the script writer calls this)
- *   mark-failed                       stamp the last run as failed (the board is untouched)
- *   reset --yes                       blank the board (archive and kill list untouched)
- *
- * Tests: SM_IDEAS_DIR (state folder), SM_CATALOG_DIR (folder holding podcast/ and coaching/
- * manifests), SM_TODAY (pin the date), SM_CLAUDE_FAKE (canned model replies). The live run sets none.
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -51,7 +8,6 @@ import { openState, arg, has as hasFlag, readJson, writeJsonAtomic, todayYmd } f
 import { houseRules, houseProblems, walkStrings as walkPairs } from '../research/lib/text.mjs';
 import { askClaude } from '../research/lib/claude.mjs';
 
-// ---- the defaults (every one can be changed in brand.yaml under ideas:) ----------------------
 export const DEFAULT_TYPES = [
   { id: 'unasked', words: 'The question you did not know to ask' },
   { id: 'judgment', words: 'The judgment call' },
@@ -63,32 +19,30 @@ export const ROLES = ['hook', 'setup', 'turn', 'proof', 'payoff', 'close'];
 export const DEFAULT_TERRITORIES = ['craft', 'operating', 'people', 'money', 'selling', 'life'];
 export const KILL_REASONS = ['not-fun', 'off-brand', 'done-it', 'too-basic', 'too-hard', 'just-no'];
 const SOURCE_KIND = { 'coaching call': 'coaching', episode: 'episode', framework: 'framework' };
-const REAL_SOURCES = ['coaching call', 'episode'];   // a framework is not a story
+const REAL_SOURCES = ['coaching call', 'episode'];
 const DEFAULT_FRAME_BANS = [
-  // the meme formats belong to the trend radar, not to a teaching video
   { id: 'meme format', pattern: '\\b(tier list|red flags?|green flags?|pov)\\b' },
 ];
 const DEFAULT_HOWTO_VERBS = ['buy', 'sell', 'value', 'start', 'grow', 'fund', 'finance', 'price', 'hire', 'market'];
 export const DEFAULT_LIMITS = {
-  week_slots: 4,            // one idea per type
-  older_cap: 8,             // older ideas kept under this week's
-  max_age_days: 56,         // an idea archives after 8 weeks
-  story_rest_days: 56,      // no story reused inside 8 weeks
-  ship_total: 28,           // of 35
+  week_slots: 4,
+  older_cap: 8,
+  max_age_days: 56,
+  story_rest_days: 56,
+  ship_total: 28,
   only_host_min: 4,
   fun_min: 3,
   stories_min: 2,
-  cover_limit: 2,           // the plain answer covers this much of three beats = not an idea
+  cover_limit: 2,
   cover_limit_strict: 1.5,
   aitest_max_age_days: 14,
   stale_export_days: 8,
 };
 const REJECTED_KEEP = 200;
-export const PROTOCOL = 1;   // bump when the AI test prompts or flags change: old records stop counting
+export const PROTOCOL = 1;
 const ID_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const DAY = 86400000;
 
-// ---- the environment (set by init) -----------------------------------------------------------
 let E = null;
 export async function init(argv = []) {
   const S = await openState('ideas', { argv });
@@ -122,7 +76,6 @@ export function configFrom(project) {
   const privateKinds = new Set((g('private_sources') || []).map(String));
   if (coaching && coaching.private !== false) privateKinds.add('coaching');
   if (!project) privateKinds.add('coaching');
-  // the brand's own names never count as a stray name on a card
   const own = [projectGet(project, 'name'), projectGet(project, 'brand_name'), projectGet(project, 'sources.podcast.name'),
     projectGet(project, 'sources.podcast.host'), projectGet(project, 'sources.newsletter.name'), ...(g('names_ok') || [])]
     .filter(Boolean).flatMap((s) => String(s).toLowerCase().split(/[^a-z0-9']+/)).filter(Boolean);
@@ -147,13 +100,11 @@ export function configFrom(project) {
   };
 }
 
-// ---- clock -------------------------------------------------------------------------------------
 const today = () => todayYmd(E?.project);
 const nowIso = () => (process.env.SM_TODAY ? `${process.env.SM_TODAY}T12:00:00.000Z` : new Date().toISOString());
 const asUtc = (d) => Date.parse(`${String(d).slice(0, 10)}T00:00:00Z`);
 export const daysBetween = (a, b) => Math.round((asUtc(b) - asUtc(a)) / DAY);
 export const addDays = (d, n) => new Date(asUtc(d) + n * DAY).toISOString().slice(0, 10);
-/** The week an idea is written FOR is a Monday. A Sunday run writes for the next morning's week. */
 export function weekOf(d) {
   const dow = new Date(asUtc(d)).getUTCDay();
   if (dow === 0) return addDays(d, 1);
@@ -171,8 +122,6 @@ function loadMaster() {
   return { board, archive };
 }
 
-// ---- text helpers ------------------------------------------------------------------------------
-// keys whose values are data, not words a person reads on the card
 const DATA_KEYS = new Set(['id', 'type', 'lane', 'level', 'url', 'ref', 'firstSeen', 'week', 'updatedAt', 'lastRun',
   'lastFailure', 'result', 'mode', 'testId', 'territory', 'archivedAt', 'testedAt', 'script', 'format', 'role', 'quoteAt', 'source']);
 const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9$%]+/g, ' ').trim();
@@ -189,21 +138,12 @@ export function coreHits(text, terms) {
   return [...new Set(terms.filter((w) => t.includes(` ${norm(w)} `)))];
 }
 
-// ---- names -------------------------------------------------------------------------------------
-// No private names on a card. Two screens:
-//   1. anywhere, a capitalized first name from the system name list
-//   2. in body text, any capitalized word in the middle of a sentence
-// Every hit has to be listed in the card's namesOk by whoever wrote it, which forces a look at each
-// one: a public company, a place, a holiday. A private member or client is never on that list.
 const NAMES_FREE = new Set(['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday', 'january', 'february',
   'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december', 'ai', 'i']);
-// words that are names AND plain words; in a title they are almost always the plain word
 const NAME_WORDS = new Set(['will', 'mark', 'grant', 'bill', 'sue', 'frank', 'rich', 'pat', 'may', 'june', 'april', 'art', 'bob',
   'don', 'gene', 'guy', 'hope', 'jack', 'pearl', 'ray', 'rob', 'rose', 'sky', 'dean', 'page', 'earl', 'penny', 'cash', 'dale',
   'miles', 'chase', 'norm', 'case', 'faith', 'joy', 'grace', 'ward', 'wade', 'stu', 'les', 'herb', 'victor', 'max', 'ace', 'bud',
   'van', 'del', 'king', 'price', 'young', 'long', 'love', 'pierce']);
-// the macOS name list carries plain words as "names" (The, No, Real, Win...): they are dropped here
-// and still caught by screen 2 when one shows up capitalized in the middle of a sentence
 const NOT_NAMES = new Set(['the', 'no', 'old', 'part', 'real', 'think', 'those', 'trying', 'space', 'shadow', 'plastic', 'rodent',
   'sanity', 'tolerant', 'stagger', 'shatter', 'panacea', 'pilot', 'root', 'rogue', 'spy', 'vice', 'win', 'list', 'judge', 'lord',
   'major', 'sir', 'son', 'per', 'po', 'ping', 'tuna', 'barrio', 'sergeant']);
@@ -216,7 +156,7 @@ function firstNames() {
       const low = n.trim().toLowerCase();
       if (low && !NOT_NAMES.has(low)) FIRST_NAMES.add(low);
     }
-  } catch { /* no name list on this machine: screen 2 still runs */ }
+  } catch { }
   for (const n of 'andrew andy ashley brandon brittany caleb chad chris cody dakota dylan emily ethan greg hannah jason jen jenna jessica josh justin kayla kyle lauren logan megan nate nathan nicole omar rachel sam samantha sean shane stacy taylor travis tyler zach'.split(' ')) FIRST_NAMES.add(n);
   return FIRST_NAMES;
 }
@@ -236,7 +176,6 @@ export function nameHits(text, { title = false, free = new Set() } = {}) {
   return [...out];
 }
 
-// ---- raw material ------------------------------------------------------------------------------
 export const toSec = (t) => {
   const p = String(t || '').split(':').map(Number);
   if (p.some((n) => !Number.isFinite(n))) return null;
@@ -263,7 +202,6 @@ function loadEpisodes() {
 }
 export function resetCatalogCache() { _calls = null; _eps = null; }
 
-/** A recording's tagged moments, in seconds. A time past the end of the recording is clamped, never trusted. */
 export function momentsOf(rec) {
   const raw = rec.tag?.moments || [];
   const limit = (rec.durationMin || 0) * 60 + 60;
@@ -275,7 +213,6 @@ export function momentsOf(rec) {
   });
 }
 export const refOf = (rec, startSec) => `${rec.kind}:${rec.id}@${mmss(startSec)}`;
-// moments overlap, so a time can sit inside two: the one that STARTS nearest the time is meant
 export function momentAt(rec, at) {
   const inside = momentsOf(rec).filter((m) => at >= m.start - 45 && at <= m.end + 45);
   inside.sort((a, b) => Math.abs(a.start - at) - Math.abs(b.start - at));
@@ -291,7 +228,6 @@ function findRecord(kind, id) {
   if (kind === 'episode') return loadEpisodes().find((e) => e.id === id || e.fullId === id || e.fullId.startsWith(id)) || null;
   return null;
 }
-/** the story a ref points at: the tagged moment holding the time, else a three minute bucket */
 export function storyKey(ref) {
   const p = parseRef(ref);
   if (!p) return null;
@@ -306,7 +242,6 @@ export function storyKey(ref) {
   return `${p.kind}:${p.id}#${Math.floor(at / 180)}`;
 }
 
-/** Transcript cues: a .vtt or .srt file, or a speaker labeled text export ("Name (12:16.422)" then the words). */
 export function readCues(rec) {
   if (!rec?.transcript || !fs.existsSync(rec.transcript)) return [];
   const text = fs.readFileSync(rec.transcript, 'utf8').replace(/\r/g, '');
@@ -316,8 +251,6 @@ export function readCues(rec) {
     let m;
     while ((m = re.exec(text))) cues.push({ t: +m[1] * 3600 + +m[2] * 60 + +m[3], who: '', text: m[4].replace(/\n/g, ' ').trim() });
   } else {
-    // the end of a block is the next speaker line or the end of the file (a bare $ under the m
-    // flag would match every line end and cut each block to its first line)
     const re = /^(.+?) \((\d+):(\d+)(?:\.\d+)?\)\n([\s\S]*?)(?=\n\n.+? \(\d+:\d+(?:\.\d+)?\)\n|\s*(?![\s\S]))/gm;
     let m;
     while ((m = re.exec(text))) cues.push({ t: +m[2] * 60 + +m[3], who: m[1].trim(), text: m[4].replace(/⁓/g, '').replace(/\s+/g, ' ').trim() });
@@ -325,9 +258,6 @@ export function readCues(rec) {
   return cues;
 }
 
-// A quote on a card has to be something the host said. The card's version is cleaned for camera,
-// so the match is loose on purpose: three word runs of the quote that also sit in the transcript,
-// near each other. 0.6 and up passes.
 const FILLER = new Set(['um', 'uh', 'like', 'you', 'know', 'kind', 'sort', 'of', 'basically', 'i', 'mean', 'right', 'so', 'and', 'well', 'just']);
 const quoteWords = (s) => norm(String(s).replace(/['’]/g, '')).split(' ').filter((w) => w && !FILLER.has(w));
 export function quoteMatch(quote, rec) {
@@ -358,13 +288,11 @@ export function quoteMatch(quote, rec) {
   return { ok: score >= 0.6, score: Number(score.toFixed(2)), at: bestAt === null ? null : mmss(bestAt) };
 }
 
-// ---- the kill list -----------------------------------------------------------------------------
 export function loadKills() {
   const store = E.S.read('killed.json', { updatedAt: null, killed: [] });
   const killed = Array.isArray(store.killed) ? store.killed : [];
   return { killed, ids: new Set(killed.map((k) => k.id)), names: new Set(killed.map((k) => norm(k.name)).filter(Boolean)) };
 }
-/** Three kills for one reason stop being taste and become a rule. */
 export function derivedGates(kills, limits = DEFAULT_LIMITS) {
   const tally = kills.killed.reduce((a, k) => { const r = k.reason || 'unknown'; a[r] = (a[r] || 0) + 1; return a; }, {});
   const funMin = (tally['not-fun'] || 0) >= 3 ? Math.max(4, limits.fun_min) : limits.fun_min;
@@ -383,9 +311,6 @@ export function derivedGates(kills, limits = DEFAULT_LIMITS) {
   };
 }
 
-// ---- promoted ideas ----------------------------------------------------------------------------
-// An idea leaves the board when it becomes a storyboard: a line "**Idea:** <id>" in any Markdown
-// note in the brand's storyboards folder (paths.storyboards) is the tell. No code needed to promote.
 function promotedIds() {
   const out = new Map();
   const dir = process.env.SM_STORYBOARDS_DIR || E.storyboardsDir;
@@ -396,11 +321,10 @@ function promotedIds() {
       const text = fs.readFileSync(f, 'utf8');
       for (const m of text.matchAll(/^\*\*Idea:\*\*\s*`?([a-z0-9-]+)`?\s*$/gm)) out.set(m[1], `storyboard note ${path.basename(f)}`);
     }
-  } catch { /* no storyboard notes: nothing promoted */ }
+  } catch { }
   return out;
 }
 
-// ---- stories in use ----------------------------------------------------------------------------
 function storiesInUse(board, archive, kills, d) {
   const inUse = new Map(); const burned = new Map();
   const doneIt = new Set(kills.killed.filter((k) => k.reason === 'done-it').map((k) => k.id));
@@ -420,7 +344,6 @@ function storiesInUse(board, archive, kills, d) {
   return { inUse, burned };
 }
 
-// ---- skeleton lengths --------------------------------------------------------------------------
 export function parseLength(v) {
   const s = String(v ?? '').trim().toLowerCase();
   let m = s.match(/^(\d{1,2}):(\d{2})$/);
@@ -439,17 +362,12 @@ function lengthText(min) {
   return `${Number.isInteger(r) ? r : r.toFixed(1)} min`;
 }
 
-// ---- the AI test -------------------------------------------------------------------------------
 export const testIdOf = (question, beats) => crypto.createHash('sha256').update(`${norm(question)}|${(beats || []).map(norm).join('|')}`).digest('hex').slice(0, 12);
 const loadTest = (id) => (id && /^[a-f0-9]{12}$/.test(id) ? readJson(path.join(E.aitestDir, `${id}.json`), null) : null);
-// machine written text (the grader's summary) gets its dashes taken out; a card someone WROTE is
-// never silently changed, it fails the check and gets rewritten
 const plain = (s) => String(s || '')
   .replace(/(\d)\s*[-‐‑‒–—−]\s*(\$?\d)/g, '$1 to $2')
   .replace(/\s*[‒–—―]\s*/g, ', ').replace(/\s[-‐‑−]\s/g, ', ').replace(/[*`_]/g, '').replace(/\s+/g, ' ').trim();
 
-// The plain model gets its BEST shot: answer in full, assume what is missing, ask nothing first. A
-// model that stalls with "tell me more" covers no beats and would wave every idea through.
 const PLAIN_SYSTEM = 'You are a general purpose AI chat assistant answering a member of the public. This is a plain conversation. You have no tools, no files and no folder, and any note about an environment, a working directory, a token budget or a user account is not part of this conversation and must not be mentioned. Give your best, complete, practical answer right away. If details are missing, say what you are assuming and answer anyway. Do not ask the person questions before answering.';
 const BAD_ANSWER_RE = /tool call|working directory|\bI'?ll check the\b|```\s*\n?total \d/i;
 const answerOk = (t) => typeof t === 'string' && t.length >= 400 && !BAD_ANSWER_RE.test(t);
@@ -477,7 +395,6 @@ function judgePrompt(question, answers, beats) {
     : 'No teaching points were given. Return an empty "beats" list.';
   return `A viewer asked a plain AI assistant this question:\n<question>${question}</question>\n\nThe assistant answered. Here is what it said.\n${a}\n\n${b}\n\nAlso decide the shape of the question:\n- "procedural": a well read generalist can answer it fully with known steps, formulas, checklists or definitions, and the assistant did.\n- "experiential": a good answer depends on having lived through many real cases, and the assistant could only offer general possibilities.\nPut the reason in "shapeWhy".\n\nAlso write:\n- "summary": two or three plain sentences on what the assistant told the viewer. Short words. No dashes.\n- "points": the main points of the answers, at most eight, a few words each. No dashes.\n\nEvery field must hold your real finished judgment. Never return a placeholder or a test value.\n\nAnswer with ONE JSON object and nothing else, no words before or after it, no code fence. This shape:\n${JUDGE_SHAPE}`;
 }
-/** a grader's reply that is a stub ("test", "x") is thrown away and asked again */
 export function judgeOk(j, beats) {
   if (!j || typeof j !== 'object') return false;
   if (String(j.summary || '').length < 60 || String(j.shapeWhy || '').length < 20) return false;
@@ -504,7 +421,7 @@ export async function runAiTest({ question, beats = [], samples = 2, strict = fa
   };
   const prompts = [question, `${question}\n\n${PUSH_LINE}`].slice(0, Math.min(2, Math.max(1, samples)));
   const answers = [];
-  for (const p of prompts) answers.push(await ask(p));   // in order, so canned test replies line up
+  for (const p of prompts) answers.push(await ask(p));
   const grade = async () => {
     for (let i = 0; i < 3; i++) {
       const data = parseJudge(await withRetry(() => askClaude({ prompt: judgePrompt(question, answers, beats), system: JUDGE_SYSTEM, model: plainModel, cold: true })));
@@ -513,7 +430,6 @@ export async function runAiTest({ question, beats = [], samples = 2, strict = fa
     }
     throw new Error('the grader returned a stub three times in a row');
   };
-  // TWO graders read the same answers and the STRICTER verdict on each beat counts
   const a = await grade(); const b = await grade();
   const judged = {
     ...a,
@@ -559,8 +475,6 @@ export async function runAiTest({ question, beats = [], samples = 2, strict = fa
   return record;
 }
 
-// ---- validate one card -------------------------------------------------------------------------
-/** Returns the card as it will be stored plus every reason it cannot ship. Writes nothing. */
 export function validateIdea(input, ctx) {
   const { cfg } = E; const L = cfg.limits;
   const errors = []; const warnings = [];
@@ -576,7 +490,6 @@ export function validateIdea(input, ctx) {
   if (!cfg.formats.includes(c.format)) bad(`format "${c.format}" must be one of ${cfg.formats.join(', ')}`);
   if (!cfg.territories.includes(c.territory)) bad(`territory "${c.territory}" must be one of ${cfg.territories.join(', ')}`);
 
-  // titles: A and B are for people, C is the search shaped one and may carry a search target
   const titles = Array.isArray(c.titles) ? c.titles : [];
   if (titles.length !== 3 || titles.map((t) => t?.level).join('') !== 'ABC') bad('titles must be exactly three, levels A, B, C in that order');
   for (const t of titles) {
@@ -595,13 +508,11 @@ export function validateIdea(input, ctx) {
     }
   } else if (tc) tc.search = null;
 
-  // the story layer comes first: never fact bullets alone
   for (const k of ['promise', 'storyLine', 'wrongBelief', 'viewerBefore', 'viewerAfter', 'arc']) {
     if (str(c[k]).length < 30) bad(`${k} is missing or too thin (under 30 characters)`);
   }
   if (!Array.isArray(c.learns) || c.learns.length < 3 || c.learns.length > 5 || c.learns.some((x) => !str(x))) bad('learns must be 3 to 5 lines (what the viewer learns)');
 
-  // the AI test, on record
   const t = c.aiTest || {};
   const rec = loadTest(t.testId);
   if (!rec) bad(`aiTest.testId "${t.testId || ''}" has no record (run aitest first)`);
@@ -628,7 +539,6 @@ export function validateIdea(input, ctx) {
   if (!Array.isArray(c.askInstead) || c.askInstead.length < 3 || c.askInstead.length > 5) bad('askInstead must be 3 to 5 questions');
   else for (const q of c.askInstead) if (!/\?\s*$/.test(str(q))) bad(`askInstead line is not a question: "${q}"`);
 
-  // the skeleton
   const sk = Array.isArray(c.skeleton) ? c.skeleton : [];
   if (sk.length < 5 || sk.length > 8) bad(`skeleton has ${sk.length} sections, want 5 to 8`);
   let clock = 0;
@@ -655,7 +565,6 @@ export function validateIdea(input, ctx) {
   c.runtime = `${Math.round(clock)} min`;
   if (clock && (clock < 6 || clock > 15)) bad(`the skeleton runs ${clock.toFixed(1)} minutes, want 6 to 15`);
 
-  // stories: real ones, each traceable, each not resting
   const stories = Array.isArray(c.stories) ? c.stories : [];
   const keys = [];
   c.stories = stories.map((s, i) => {
@@ -677,7 +586,6 @@ export function validateIdea(input, ctx) {
         if (!qm.ok) bad(`${n} quote was not found in the transcript (match ${qm.score}${qm.why ? `, ${qm.why}` : ''})`);
         else o.quoteAt = qm.at;
       }
-      // a private source never carries a link: the page may be shared, the recording may open for anyone with the link
       if (cfg.privateKinds.has(p.kind) && o.url) { warnings.push(`${n} url dropped: a ${o.source} is private and never linked on the page`); o.url = ''; }
     }
     const key = storyKey(o.ref);
@@ -698,7 +606,6 @@ export function validateIdea(input, ctx) {
 
   if (!Array.isArray(c.riffPrompts) || c.riffPrompts.length < 3 || c.riffPrompts.length > 6 || c.riffPrompts.some((x) => !str(x))) bad('riffPrompts must be 3 to 6 lines');
 
-  // the numbers. `against` is written BEFORE the numbers and has to be a real argument.
   const f = c.funFactor || {};
   if (!Number.isInteger(f.score) || f.score < 1 || f.score > 5) bad('funFactor.score must be 1 to 5');
   else if (f.score < ctx.gates.funMin) bad(`fun factor ${f.score} is under the floor of ${ctx.gates.funMin}`);
@@ -720,15 +627,12 @@ export function validateIdea(input, ctx) {
     }
   }
 
-  // off limits frames: checked on the FRAME (titles, promise, belief, story line, before and after),
-  // never on the beats: a banned frame may be one beat inside a broader story, never the video
   const frame = [...titles.map((x) => x?.title || ''), c.promise, c.storyLine, c.wrongBelief, c.viewerBefore, c.viewerAfter].join(' . ');
   for (const b of cfg.frameBans) if (b.re.test(frame)) bad(`off limits frame: ${b.id}`);
   const hits = cfg.core.territory ? coreHits([...titles.map((x) => x?.title || ''), c.promise, c.storyLine].join(' . '), cfg.core.terms) : [];
   c._core = !!cfg.core.territory && (c.territory === cfg.core.territory || hits.length >= 2);
   if (cfg.core.territory && c.territory !== cfg.core.territory && hits.length >= 2) warnings.push(`reads as ${cfg.core.territory} (${hits.join(', ')}): counted as the week's ${cfg.core.territory} idea`);
 
-  // words a person reads: the brand's house rules, plus no markdown marks and no stray names
   const okNames = new Set((Array.isArray(c.namesOk) ? c.namesOk : []).map((n) => String(n).toLowerCase()));
   const { namesOk: _n, _storyKeys: _k, _core: _d, ...visible } = c;
   const pairs = walkPairs(visible, DATA_KEYS);
@@ -744,8 +648,6 @@ export function validateIdea(input, ctx) {
   return { card: c, errors, warnings };
 }
 
-// ---- what the page gets ------------------------------------------------------------------------
-/** everything a person reads, nothing that points into a private recording */
 export function publicCard(card, cfg = E.cfg) {
   const { namesOk, _storyKeys, _core, archivedAt, archivedWhy, ...c } = card;
   const out = JSON.parse(JSON.stringify(c));
@@ -756,7 +658,6 @@ export function publicCard(card, cfg = E.cfg) {
   });
   return out;
 }
-/** the last line of defence before the page: no ref and no private link may reach it */
 export function assertPageClean(ideas) {
   const flat = JSON.stringify(ideas);
   const problems = [];
@@ -788,9 +689,6 @@ function archiveCard(board, archive, card, why, d) {
   archive.archived = [{ ...card, archivedAt: d, archivedWhy: why }, ...archive.archived.filter((t) => t.id !== card.id)];
 }
 
-// ---- the on demand script stamp ----------------------------------------------------------------
-// An idea becomes a full script only when someone picks it. The script writer calls `script`;
-// nothing else sets the stamp. It rides on the idea through every refresh and commit.
 const SCRIPT_STATES = ['writing', 'ready', 'failed'];
 export function hasScript(t) { return !!(t && t.script && (t.script.status === 'writing' || t.script.status === 'ready')); }
 const scriptNote = (s) => String(s || '').replace(/[-‐‑‒–—―−]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160);
@@ -810,7 +708,6 @@ export function setScript(board, id, { status, docUrl = '', file = '', note = ''
   return idea;
 }
 
-// ---- the board rules (shared by commit, refresh and check) -------------------------------------
 export async function applyRun(run, { dry = false, isRun = true, replace = false } = {}) {
   const { board, archive } = loadMaster();
   const { cfg } = E; const L = cfg.limits;
@@ -824,7 +721,6 @@ export async function applyRun(run, { dry = false, isRun = true, replace = false
   const rejectedLog = [];
   const leave = (card, why, bucket) => { archiveCard(board, archive, card, why, d); counts.archived++; counts[bucket]++; report.archived.push({ id: card.id, why }); };
 
-  // 1. thumbs down first
   for (const t of [...board.ideas]) {
     if (!kills.ids.has(t.id)) continue;
     const k = kills.killed.find((x) => x.id === t.id);
@@ -833,16 +729,13 @@ export async function applyRun(run, { dry = false, isRun = true, replace = false
   }
   if (counts.killed && !dry) E.S.write('killed.json', { updatedAt: nowIso(), killed: kills.killed });
 
-  // 2. it became a storyboard
   for (const [id, how] of promotedIds()) {
     const t = board.ideas.find((x) => x.id === id);
     if (t) leave(t, `became a storyboard (${how})`, 'promoted');
   }
 
-  // 3. the whole life of an idea
   for (const t of [...board.ideas]) if (daysBetween(t.firstSeen, d) >= L.max_age_days) leave(t, `aged out after ${Math.floor(daysBetween(t.firstSeen, d) / 7)} weeks`, 'aged');
 
-  // 4. the new ideas, best score first so the better card wins every clash
   const { inUse, burned } = storiesInUse(board, archive, kills, d);
   const ctx = { today: d, week, gates, inUse, burned };
   const incoming = (run.ideas || []).map((raw) => validateIdea(raw, ctx));
@@ -860,7 +753,6 @@ export async function applyRun(run, { dry = false, isRun = true, replace = false
     const c = v.card;
     for (const w of v.warnings) report.warnings.push(`${c.id}: ${w}`);
     if (v.errors.length) { reject(v, 'card', v.errors.join(' | ')); continue; }
-    // the permanent ban: by id and by title, so the same idea under a new id fails too
     if (kills.ids.has(c.id) || titlesOf(c).some((t) => kills.names.has(norm(t)))) { counts.blocked++; reject(v, 'killed', 'this idea was thumbed down, it never comes back'); continue; }
     if (board.ideas.some((t) => t.id === c.id)) { reject(v, 'dedup', 'this id is already on the board'); continue; }
     const buried = archive.archived.find((t) => t.id === c.id);
@@ -886,8 +778,6 @@ export async function applyRun(run, { dry = false, isRun = true, replace = false
     report.accepted.push({ id: c.id, type: c.type, total: c.score.total, title: c.titles[0].title });
   }
 
-  // 5. this week's on top, then the best older ones. The rest leave on the cap. An idea with a
-  // script on it never leaves on the cap (someone chose it), but it still counts toward the cap.
   const mine = board.ideas.filter((t) => t.week === week);
   const older = board.ideas.filter((t) => t.week !== week);
   const rank = (a, b) => (b.score?.total || 0) - (a.score?.total || 0) || (b.funFactor?.score || 0) - (a.funFactor?.score || 0) || String(b.firstSeen).localeCompare(String(a.firstSeen));
@@ -912,7 +802,6 @@ export async function applyRun(run, { dry = false, isRun = true, replace = false
   return { board, archive, counts, report, rejectedLog, week, mode, gates, missingTypes, d };
 }
 
-// ---- commands ----------------------------------------------------------------------------------
 const flag = (n) => arg(E.argv, n, null);
 const has = (n) => hasFlag(E.argv, n);
 const pos = (i) => { const p = E.argv.filter((a, j) => !a.startsWith('--') && !(j > 0 && /^--(client|dir|out|q|source|since|until|limit|sample|seed|pad|minutes|question|beats|samples|status|doc-url|file|note|reason|model)$/.test(E.argv[j - 1]))); return p[i]; };
@@ -952,13 +841,12 @@ async function cmdCommit() {
   const page = await renderPage(r.board);
   log(`committed week ${r.week} (${r.mode.mode}): +${r.counts.new} new, ${r.counts.kept} kept, ${r.counts.archived} archived (${r.counts.killed} killed, ${r.counts.promoted} storyboards, ${r.counts.aged} aged, ${r.counts.capped} cap, ${r.counts.replaced} replaced), ${r.counts.rejected} rejected, board ${r.board.ideas.length}/${E.cfg.limits.week_slots + E.cfg.limits.older_cap}${r.missingTypes.length ? `, no ${r.missingTypes.join(', ')} idea this week` : ''}`);
   if (page) log(`page: ${page}`);
-  if (r.report.rejected.length) process.exitCode = 2;   // the board is saved, but a card did not make it
+  if (r.report.rejected.length) process.exitCode = 2;
 }
 
 async function cmdRefresh() {
   const prev = loadMaster().board.runStatus || {};
   const r = await applyRun({ ideas: [], rejected: [] }, { isRun: false });
-  // lastRun is NOT touched: a refresh is housekeeping, and export-bank reads lastRun
   r.board.runStatus = { ...prev, kept: r.counts.kept, archived: r.counts.archived, killed: r.counts.killed };
   E.S.write('ideas.json', r.board);
   E.S.write('archive.json', r.archive);
@@ -1019,7 +907,6 @@ function cmdUnkill() {
   log(`removed ${before - store.killed.length} from the kill list. An archived idea stays archived: write it again under a new id to bring it back`);
 }
 
-/** this week's ideas for the weekly content run (title, description, angle, search, ideaId, lane, type) */
 export function exportBank({ withMeta = false } = {}) {
   const { board } = loadMaster();
   const meta = (ideas, note) => ({ mode: board.mode || E.cfg.mode.mode, searchSlots: board.searchSlots ?? E.cfg.mode.searchSlots, week: board.week || null, lastRun: board.runStatus?.lastRun || null, note, ideas });
@@ -1089,7 +976,6 @@ function cmdMine() {
   rows.sort((a, b) => (a.date < b.date ? 1 : -1));
   const total = rows.length;
   if (flag('sample')) {
-    // a seeded shuffle: the same week always draws the same sample, every week a new one
     let seed = [...`${flag('seed') || weekOf(today())}`].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7);
     const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 2 ** 32; };
     rows = rows.map((r) => [rnd(), r]).sort((a, b) => a[0] - b[0]).map((x) => x[1]).slice(0, Number(flag('sample')));

@@ -1,24 +1,3 @@
-// media-ops.mjs: the long form module's hands on the footage. Every heavy ffmpeg job runs here, on this computer, as its
-// own process so no filter ever has to survive a shell's quoting. lib/media.mjs starts it; its last stdout line is the
-// answer (a path, a number or one JSON line).
-//   node media-ops.mjs probe <dir>                               JSON list of the media files in <dir>
-//   node media-ops.mjs pcm <in> <out.raw> <rate> [secs]          mono 16 bit PCM (for the camera sync)
-//   node media-ops.mjs flac <in> <out.flac>                      16 kHz mono FLAC (for the um finder)
-//   node media-ops.mjs base <spec.json>                          cut a base from kept segments (resumable pieces)
-//   node media-ops.mjs alpha <sam.mp4> <ref.mp4> <out.mp4> <python>  SAM mask -> clean full size soft alpha
-//   node media-ops.mjs frames <in> <dir> <f0> <n> [gray]         PNG frames f_0001.png.. (gray: 0001.png..)
-//   node media-ops.mjs cutpart <in> <out> <f0> <n>               frames f0..f0+n of a video as its own clip
-//   node media-ops.mjs webm <rgbaDir> <out.webm>                 RGBA PNGs -> VP9 with alpha
-//   node media-ops.mjs merge <in.mp4> <alpha.mp4> <out.webm>     footage + a gray matte -> VP9 with alpha
-//   node media-ops.mjs concat <out> <in1> <in2> ...              join clips of one shape (stream copy)
-//   node media-ops.mjs even <in> <out> [fps]                     clock times without gaps (see below)
-//   node media-ops.mjs master <in.mp4> <out.mp4> [target]        voice master, two pass loudnorm, video copied
-//   node media-ops.mjs loud <file>                               integrated loudness and true peak (JSON)
-//   node media-ops.mjs count <file>                              frames in the video stream
-//   node media-ops.mjs preview <in> <out> <w> <h>                small H.264 copy for review
-//   node media-ops.mjs still <in> <out.jpg> <sec> [w]            one frame
-//   node media-ops.mjs sheet <in> <out.jpg> <n> <w>              n frames across the clip in one row
-//   node media-ops.mjs grab <in> <dir> <n> [w]                   n JPEG frames across the file (face finding)
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync, spawn } from 'node:child_process';
@@ -74,7 +53,6 @@ const cmds = {
     ff(['-i', inp, '-vn', '-ac', '1', '-ar', '16000', '-c:a', 'flac', out]);
     console.log(out);
   },
-  // spec: {out, w, h, fps, crf, segments:[{file, src0, frames, vf, audioFile?, audioSrc0?}]}
   base([specFile]) {
     const spec = JSON.parse(fs.readFileSync(specFile, 'utf8'));
     if (fs.existsSync(spec.out)) { console.log(`DONE ${spec.out}`); return; }
@@ -90,8 +68,6 @@ const cmds = {
       const args = ['-ss', Math.max(0, g.src0).toFixed(4), '-t', (dur + 1).toFixed(3), '-i', g.file];
       const sameAudio = aFile === g.file && Math.abs(aStart - g.src0) < 1e-4;
       if (!sameAudio) args.push('-ss', Math.max(0, aStart).toFixed(4), '-t', (dur + 1).toFixed(3), '-i', aFile);
-      // exactly g.frames frames: the fps filter can come up a frame short at a piece's edge, so the last frame is
-      // held a little (tpad) and -frames:v cuts at the count; the sound is trimmed and padded to the same length
       const vf = `fps=${fps},${g.vf || `scale=${spec.w}:${spec.h}`},setsar=1,format=yuv420p,tpad=stop_mode=clone:stop_duration=0.5`;
       const af = `aresample=48000,atrim=0:${dur.toFixed(4)},apad=whole_dur=${dur.toFixed(4)},afade=t=in:st=0:d=${fade},afade=t=out:st=${(dur - fade).toFixed(4)}:d=${fade}`;
       args.push('-map', '0:v:0', '-map', `${sameAudio ? 0 : 1}:a:0`, '-vf', vf, '-frames:v', String(g.frames), '-af', af,
@@ -106,8 +82,6 @@ const cmds = {
     fs.rmSync(dir, { recursive: true, force: true });
     console.log(`DONE ${spec.out}`);
   },
-  // SAM's mask -> the speaker's soft full size alpha: floating regions dropped (mask_clean.py, a person in a painting),
-  // then the cutout module's buildAlpha non green path (scaled up, 1.5 px blur, a 1 2 1 blend over three frames)
   alpha([sam, ref, out, py]) {
     const info = probe(ref);
     const { w: W, h: H } = info.video;
@@ -128,8 +102,6 @@ const cmds = {
     ff(['-i', inp, '-vf', gray ? `${sel},format=gray` : sel, '-start_number', '1', '-frames:v', String(n), `${dir}/${gray ? '' : 'f_'}%04d.png`]);
     console.log(fs.readdirSync(dir).length);
   },
-  // a part cut out by the matte alone (no CorridorKey): the footage with SAM's matte as its alpha, straight to
-  // VP9, the same result as ck_cutout_any.py without CorridorKey's frames and no PNGs in between
   merge([inp, alpha, out]) {
     ff(['-i', inp, '-i', alpha, '-filter_complex', '[1:v]format=gray[a0];[a0][0:v]scale2ref[a][v];[v][a]alphamerge,format=yuva420p', '-an',
       '-c:v', 'libvpx-vp9', '-pix_fmt', 'yuva420p', '-b:v', '0', '-crf', '28', '-row-mt', '1', '-auto-alt-ref', '0', '-deadline', 'good', '-cpu-used', '4', `${out}.tmp.webm`]);
@@ -159,23 +131,14 @@ const cmds = {
     fs.renameSync(`${out}.tmp${ext}`, out); fs.rmSync(list, { force: true });
     console.log(out);
   },
-  // even([inp, out, fps]): the same picture and sound with clock times that run without gaps. The base is
-  // joined from cut pieces and its clock skips a little at every join (0.75 s over 10 minutes on one real job), while the
-  // transcript, the cutout and the long render all count frames and samples. Anything that SEEKS the base by clock time
-  // (a clip cut from the middle of it) lands late by the skips so far: the voice ran 0.65 s behind their lips and the
-  // words. Here frame n sits at n / fps and the sound runs sample after sample, so the clock and the count agree.
   even([inp, out, fps = '30']) {
     ff(['-i', inp, '-map', '0:v:0', '-map', '0:a:0', '-vf', `setpts=N/(${fps}*TB)`, '-r', String(fps), '-af', 'asetpts=N/SR/TB', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '14', '-g', String(fps), '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', `${out}.tmp.mp4`]);
     fs.renameSync(`${out}.tmp.mp4`, out);
     console.log(out);
   },
-  // the clip-master.mjs chain: 48 kHz, high pass 75, noise reduction (RNNoise mix 0.6 when its model file is there and
-  // this ffmpeg has arnndn, else the built in afftdn), de esser 0.15, 2:1 compressor, two pass loudnorm. A 16 bit step
-  // right after the noise filter clamps the odd NaN sample some arnndn builds let through (the AAC encoder refuses it).
   master([inp, out, target = '-16']) {
     const rnn = getKey('RNNOISE_MODEL', path.join(CONFIG_DIR, 'models', 'bd.rnnn'));
     const hasArnndn = fs.existsSync(rnn) && /arnndn/.test(spawnSync(FF, ['-hide_banner', '-filters'], { encoding: 'utf8' }).stdout || '');
-    // arnndn's model path is given relative to the output folder: a colon in an absolute path breaks the filter parser
     const nr = hasArnndn ? `arnndn=m=${path.relative(path.dirname(path.resolve(out)), rnn).replace(/\\/g, '/')}:mix=0.6` : 'afftdn=nf=-25';
     const pre = ['aresample=48000', 'highpass=f=75', nr, 'aformat=sample_fmts=s16', 'deesser=i=0.15', 'acompressor=threshold=-18dB:ratio=2:attack=15:release=150:knee=4'].join(',');
     const opts = { cwd: path.dirname(path.resolve(out)) };

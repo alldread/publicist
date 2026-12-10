@@ -1,5 +1,3 @@
-// Every funnel action that reaches a real person refuses to run without a signed approval from the
-// review page, sends each approved item once, and works in --dry-run with no keys. Offline.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -15,7 +13,7 @@ process.env.PUBLICIST_STAMP_KEY_FILE = path.join(root, 'stamp.key');
 process.env.PUBLICIST_ENV = path.join(root, 'no-env-file');
 const { proposeRound, sendApproved } = await import('../common.mjs');
 const { makeStamp, stampKey } = await import('../../publish/approval.mjs');
-stampKey({ create: true });   // the key the review page makes on its first submit
+stampKey({ create: true });
 
 const items = [
   { id: 'm1', title: 'Add tag kw_pricing', format: 'ManyChat', payload: { action: 'tag', subscriber: '1', tag: 'kw_pricing' } },
@@ -35,7 +33,6 @@ test('nothing goes out before the page is submitted, or when the submit was type
   await assert.rejects(sendApproved(dir, r.fn, { say: quiet }), /carries no stamp/);
   fs.writeFileSync(path.join(dir, 'selections.json'), JSON.stringify({ approved: [{ id: 'm1' }], _submitted: { via: 'review-server', at: 'now', sig: 'f'.repeat(64) } }));
   await assert.rejects(sendApproved(dir, r.fn, { say: quiet }), /does not match/);
-  // a genuine stamp, then someone adds an item to the approved list by hand
   stamp(dir, { approved: [{ id: 'm1' }] });
   const sel = JSON.parse(fs.readFileSync(path.join(dir, 'selections.json'), 'utf8'));
   sel.approved.push({ id: 'm2' });
@@ -64,7 +61,6 @@ test('only approved, unchanged items go, each once; a failed one can be tried ag
   assert.deepEqual(again.calls, ['m3'], 'm1 already went out; m3 failed so it may be tried again');
   assert.match(out2.refused[0].why, /already went out/);
 
-  // the payload on disk changed after the approval: refused
   const payloads = JSON.parse(fs.readFileSync(path.join(dir, 'payloads.json'), 'utf8'));
   payloads.m3.value = 2;
   fs.writeFileSync(path.join(dir, 'payloads.json'), JSON.stringify(payloads));
@@ -73,8 +69,6 @@ test('only approved, unchanged items go, each once; a failed one can be tried ag
   assert.deepEqual(changed.calls, []);
   assert.ok(out3.refused.some((x) => x.id === 'm3' && /changed after it was shown/.test(x.why)));
 });
-
-// --- the command line scripts, keyless -------------------------------------------------------------------
 
 const env = {
   PATH: process.env.PATH, HOME: process.env.HOME,

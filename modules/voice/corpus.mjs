@@ -1,28 +1,4 @@
 #!/usr/bin/env node
-/**
- * corpus.mjs: the training data for the writing model, built from the person's OWN words only.
- *
- * Steps (all take --client <slug>; data lives in ~/.cache/publicist/<slug>/voice/):
- *   collect                 gather every long stretch where the person holds the floor and cut it into passages
- *                           of 120 to 400 words. Sources, all optional:
- *                             1. files you drop in the brand folder's voice corpus folder (paths.voice_corpus,
- *                                default voice-corpus/): .txt or .md of their talks, posts, emails, transcripts
- *                             2. the podcast catalog's speaker labelled transcripts: only the blocks whose speaker
- *                                is voice.speaker_label (default: the brand's name)
- *                             3. the footage library: transcript segments the voice print says are theirs
- *                             4. audio you ran through `audio` or `tracks` below
- *                           Writes passages.jsonl (train and holdout split by whole recording) and stats.json.
- *   audio <file...>         mixed audio (everyone on one track): keep only the person's voice with their voice print
- *                           (speaker.py enroll first), then transcribe what is left. Writes whisper/<id>.json.
- *   tracks --mine <f> [--others a,b]   separate mic tracks: keep the stretches where their mic is clearly the loud one.
- *   pairs [--limit N] [--provider openai|claude] [--cap 15] [--dry-run]
- *                           back translation: for every passage, a plain outline ("skeleton") and a tidy scriptwriter
- *                           draft of the SAME content. The model learns draft -> their real words. OpenAI gpt-4.1-mini
- *                           costs about $1.50 per 2,000 passages; without OPENAI_API_KEY Claude does it (slower).
- *   dataset [--weights footage=1,podcast=0.5,stage=3] [--template chatml-nothink]
- *                           the fine tuning set: train.jsonl, eval.jsonl, ppl-input.jsonl (held out, for perplexity).
- *   stats                   how many words and hours of their speech you have, and whether it is enough.
- */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -39,11 +15,9 @@ export const MIN_TURN_WORDS = 120;
 const md5 = (t) => crypto.createHash('md5').update(String(t)).digest('hex');
 export const wc = (t) => String(t).split(/\s+/).filter(Boolean).length;
 
-// ---------------------------------------------------------------- cleaning (pure)
 const AD = /grab your seat|brought to you by|today'?s sponsor|this episode is sponsored|leave us a review|rate and review|subscribe to the (?:show|podcast|channel)|thanks for listening|see you next (?:week|time)|for another episode of|link in the description/i;
 const HALLUC = /thank(?:s| you) for watching|subtitles by|please subscribe/i;
 
-/** Spoken restarts ("we we", "the the") and ums read badly on a teleprompter; comma repeats ("no, no, no") are emphasis and stay. */
 export function destutter(t) {
   t = t.replace(/\b((?:[A-Za-z']+\s+){0,2}[A-Za-z']+)(?:\s+\1\b)+/gi, (m, g) => (g.toLowerCase() === 'had' ? m : g));
   t = t.replace(/(^|[.!?]\s+)(?:um+|uh+|erm)[,.]?\s+(\w)/gi, (_, a, b) => a + b.toUpperCase());
@@ -51,7 +25,6 @@ export function destutter(t) {
   return t;
 }
 
-/** fixes: [[pattern, replacement]] from voice.corpus.fixes (names a transcriber keeps misspelling). */
 export function cleanText(t, fixes = []) {
   t = String(t).replace(/⁓/g, ' ').replace(/\s*[—–]\s*/g, ', ');
   t = destutter(t);
@@ -63,11 +36,6 @@ export function cleanText(t, fixes = []) {
 export const sentences = (t) => String(t).split(/(?<=[.!?])\s+(?=[A-Z0-9"'$])/).map((s) => s.trim()).filter(Boolean);
 const trigrams = (t) => { const w = String(t).toLowerCase().match(/[a-z']+/g) || []; const s = new Set(); for (let i = 0; i + 2 < w.length; i++) s.add(`${w[i]} ${w[i + 1]} ${w[i + 2]}`); return s; };
 
-/**
- * A speaker labelled transcript ("Name (m:ss.ms)" lines, then that speaker's text) -> the person's turns.
- * A block that repeats a neighbouring speaker's words is mic bleed and dropped; a short backchannel ("Yeah") from
- * someone else does not end the person's turn.
- */
 export function labelledTurns(raw, isPerson, fixes = []) {
   const head = /^(.{2,60}?) \((\d+):(\d+)(?:\.(\d+))?\)\s*$/;
   const blocks = [];
@@ -98,10 +66,6 @@ export function labelledTurns(raw, isPerson, fixes = []) {
   return turns.map((x) => ({ text: x.parts.join(' '), dur: x.end - x.start }));
 }
 
-/**
- * Transcript segments + voice print windows (speaker.py score) -> the person's turns. A segment is theirs when the
- * windows over it average 0.45 or more and few of them say "other"; someone else holding the floor 3 s ends a turn.
- */
 export function voiceCheckedTurns(segments, windows, fixes = [], minSim = 0.45) {
   const turns = [];
   let cur = null, lastEnd = null, otherRun = 0;
@@ -119,7 +83,6 @@ export function voiceCheckedTurns(segments, windows, fixes = [], minSim = 0.45) 
   return turns.map((x) => ({ text: x.text.join(' '), dur: x.dur }));
 }
 
-/** A gated transcript (audio / tracks below): pieces under 3.5 s apart in the original audio are one turn. */
 export function gatedTurns(d, fixes = []) {
   const byChunk = new Map(), all = [];
   for (const ch of d.map || []) for (const p of ch.pieces) { if (!byChunk.has(ch.file)) byChunk.set(ch.file, []); byChunk.get(ch.file).push(p); all.push(p); }
@@ -140,7 +103,6 @@ export function gatedTurns(d, fixes = []) {
   return [...text.entries()].sort((a, b) => a[0] - b[0]).map(([k, v]) => ({ text: v.join(' '), dur: span.get(k)[1] - span.get(k)[0] }));
 }
 
-/** A long turn -> passages of `lo` to `hi` words, cut at sentence ends near `target`. */
 export function cutPassages(text, lo = 120, hi = 400, target = 260) {
   const out = [];
   let cur = [];
@@ -156,11 +118,6 @@ export function cutPassages(text, lo = 120, hi = 400, target = 260) {
   return out.filter((o) => wc(o) >= lo && wc(o) <= hi + 60);
 }
 
-/**
- * docs: [{source, doc, date, title, turns:[{text, dur}]}] -> { rows, stats }. Only turns of 45 s and 120 words or more
- * (the person holding the floor) count. Near duplicates (the same talk filmed twice) are dropped. A few whole
- * recordings are held out (never trained on): they are the blind test and the perplexity check.
- */
 export function buildPassages(docs, { holdout = null, holdoutShare = 0.05, minTurnS = MIN_TURN_S, minTurnWords = MIN_TURN_WORDS } = {}) {
   const long = (t) => t.dur >= minTurnS && wc(t.text) >= minTurnWords;
   let hold = new Set(holdout || []);
@@ -198,12 +155,10 @@ export function buildPassages(docs, { holdout = null, holdoutShare = 0.05, minTu
   return { rows, stats: summary };
 }
 
-// ---------------------------------------------------------------- the dataset (pure)
 function rngFrom(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
 const STOP = new Set('the a an and or but so to of in on at for with is was it that this i you we they he she be are were as by'.split(' '));
 const normW = (s) => String(s).split(/\s+/).map((w) => w.toLowerCase().replace(/[^a-z0-9$%']/g, ''));
 
-/** 1 to 4 short phrases found in both the draft and the real words: teaches the model to keep the words a graphic lands on. */
 export function keepPhrases(draft, target, rng = Math.random) {
   const dw = String(draft).split(/\s+/);
   const tn = ` ${normW(target).join(' ')} `;
@@ -224,12 +179,6 @@ export function keepPhrases(draft, target, rng = Math.random) {
   return out;
 }
 
-/**
- * rows (passages) + pairs ({pid -> {skeleton, draft, text_md5}}) -> { train, eval, ppl, stats }.
- * Every training passage becomes a DRAFT example (draft -> real words; half of them with "Keep these exact phrases"),
- * solo material and 40% of the rest also a SKELETON example (outline -> real words). weights: {source: n} repeats a
- * source (n may be fractional: 0.5 keeps about half). The text format is exactly the serving format (lib.mjs).
- */
 export function buildDataset(rows, pairs, { persona, templateName = 'chatml-nothink', weights = {}, solo = ['footage', 'stage', 'corpus'], house = {}, seed = 11 } = {}) {
   const rng = rngFrom(seed);
   const train = [], evalSet = [], ppl = [];
@@ -264,7 +213,6 @@ export function buildDataset(rows, pairs, { persona, templateName = 'chatml-noth
   return { train, eval: evalSet, ppl, stats };
 }
 
-// ---------------------------------------------------------------- back translation prompt
 const DRAFT_STYLE = `Here's the thing. A discount looks like a small thing when the lot is full. It is not a small thing.
 When we cut the price of our hanging baskets in May, we sold out by Friday. But we trained every customer to wait for the sale.
 
@@ -313,7 +261,6 @@ async function pairClaude(system, passage, model) {
   return { out: JSON.parse(m[0]), usage: null };
 }
 
-// ---------------------------------------------------------------- IO
 export function dirs(project) {
   const root = path.join(cacheDir(project.slug), 'voice');
   return { root, passages: path.join(root, 'passages.jsonl'), stats: path.join(root, 'stats.json'), whisper: path.join(root, 'whisper'), pairs: path.join(root, 'pairs'), raw: path.join(root, 'pairs', 'raw'), data: path.join(root, 'data'), print: path.join(root, 'voiceprint.json') };
@@ -322,7 +269,6 @@ const readJSON = (f, d = null) => { try { return JSON.parse(fs.readFileSync(f, '
 const readJSONL = (f) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8').split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l)) : []);
 const writeJSONL = (f, rows) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, rows.map((r) => JSON.stringify(r)).join('\n') + (rows.length ? '\n' : '')); };
 
-/** Every source the brand has, as docs of turns. */
 export function collectDocs(project, { log = () => {} } = {}) {
   const D = dirs(project);
   const fixes = (projectGet(project, 'voice.corpus.fixes', []) || []).map((x) => (Array.isArray(x) ? x : [x.from, x.to]));
@@ -330,11 +276,9 @@ export function collectDocs(project, { log = () => {} } = {}) {
   const labelWords = label.split(/\s+/).filter((w) => w.length > 2);
   const isPerson = (spk) => labelWords.length > 0 && labelWords.every((w) => String(spk).toLowerCase().includes(w));
   const docs = [];
-  // 1. dropped in files
   const drop = project.path('voice_corpus', 'voice-corpus');
   if (fs.existsSync(drop)) for (const f of fs.readdirSync(drop).filter((x) => /\.(txt|md)$/i.test(x)).sort()) {
     const body = fs.readFileSync(path.join(drop, f), 'utf8').replace(/^---[\s\S]*?\n---\n/, '');
-    // a dropped in file is their words throughout: each run of paragraphs up to ~600 words is one long turn
     const turns = [];
     let cur = [];
     for (const p of body.split(/\n\s*\n/).map((x) => cleanText(x.replace(/^#+\s.*$/gm, ''), fixes)).filter(Boolean)) {
@@ -344,14 +288,12 @@ export function collectDocs(project, { log = () => {} } = {}) {
     if (cur.length) turns.push(cur.join(' '));
     docs.push({ source: 'corpus', doc: `file:${f}`, date: '', title: f, turns: turns.map((t) => ({ text: t, dur: wc(t) / 2.9 })) });
   }
-  // 2. the podcast catalog (speaker labelled transcripts)
   const pod = readJSON(path.join(cacheDir(project.slug), 'podcast', 'manifest.json'));
   if (pod && labelWords.length) for (const e of pod.episodes || []) {
     if (!e.txt || !fs.existsSync(e.txt)) continue;
     const turns = labelledTurns(fs.readFileSync(e.txt, 'utf8'), isPerson, fixes);
     if (turns.length) docs.push({ source: 'podcast', doc: e.recording_id, date: e.date, title: e.title, turns });
   }
-  // 3. the footage library (voice checked segments)
   const fdir = path.join(cacheDir(project.slug), 'footage', 'transcripts');
   if (fs.existsSync(fdir)) for (const f of fs.readdirSync(fdir).filter((x) => x.endsWith('.speaker.json'))) {
     const id = f.replace(/\.speaker\.json$/, '');
@@ -360,7 +302,6 @@ export function collectDocs(project, { log = () => {} } = {}) {
     const turns = voiceCheckedTurns(segs.segments, sp.windows, fixes);
     if (turns.length) docs.push({ source: 'footage', doc: id, date: '', title: id, turns });
   }
-  // 4. gated audio
   if (fs.existsSync(D.whisper)) for (const f of fs.readdirSync(D.whisper).filter((x) => x.endsWith('.json'))) {
     const d = readJSON(path.join(D.whisper, f));
     if (d) docs.push({ source: d.source || 'audio', doc: d.id || f, date: d.date || '', title: d.name || f, turns: gatedTurns(d, fixes) });
@@ -369,7 +310,6 @@ export function collectDocs(project, { log = () => {} } = {}) {
   return docs;
 }
 
-/** Plain English: is this enough to train on? (The original model trained well on about 38 hours, ~575,000 words.) */
 export function enoughVerdict(trainWords) {
   if (trainWords >= 300000) return `${trainWords.toLocaleString()} words of their speech: plenty. Train.`;
   if (trainWords >= 100000) return `${trainWords.toLocaleString()} words: enough for a good model. More (300,000+) makes it sound more like them.`;
@@ -377,7 +317,6 @@ export function enoughVerdict(trainWords) {
   return `${trainWords.toLocaleString()} words: too little to train well. Use the Claude writer with voice.md and the checker until you have 40,000+ (about 4 hours of them talking).`;
 }
 
-// ---------------------------------------------------------------- CLI
 async function main() {
   const argv = process.argv.slice(2);
   const val = (n, d) => { const a = argv.find((x) => x.startsWith(`--${n}=`)); if (a) return a.slice(n.length + 3); const i = argv.indexOf(`--${n}`); return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : d; };

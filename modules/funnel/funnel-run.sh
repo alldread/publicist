@@ -1,16 +1,4 @@
 #!/bin/bash
-# funnel-run.sh: the nightly funnel job for one brand.
-#   1. ig-metrics.mjs all      Instagram numbers, comments, post matching, attribution
-#   2. funnel-state.mjs run    the report, link check, gap alarm, 7 day ledger rows
-#
-# Usage: bash modules/funnel/funnel-run.sh <client slug> [--dry-run]
-#
-# Run it by hand, or from whatever scheduler you use (cron, launchd, a CI job) once a day.
-# This script installs nothing. It skips a run when the last good one was under 20 hours ago
-# (so two timers firing does no harm), holds a lock so two runs never overlap, and sends one
-# alert through lib/notify.mjs after the second failure in a row.
-# FUNNEL_FORCE=1 runs even when not due. Exit codes: 0 ok, 1 failed, 3 partial (Instagram
-# missing or short, the rest done).
 
 set -u
 SLUG="${1:-}"

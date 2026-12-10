@@ -1,4 +1,3 @@
-// The cut math: node --test modules/long-form/tests/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { tightenWindow, snapFrames, cutFromWindows, sourceToOut, rangeFromWords, assignCameras, chunkFrames, fillersInside, RULE } from '../lib/segments.mjs';

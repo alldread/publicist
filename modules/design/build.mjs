@@ -1,22 +1,4 @@
 #!/usr/bin/env node
-/**
- * build.mjs: turn a batch of designed posts (concepts.json) into the one page that gets checked and rendered.
- *
- *   build.mjs <batchDir> --client <slug> [--out index.html] [--no-embed-fonts] [--keep-mp4]
- *
- * Reads   <batchDir>/concepts.json   the pieces (see modules/design/rules/designed-posts.md and the example
- *                                     in modules/design/examples/concepts.json)
- *         the brand's colours, fonts, watermark and design: settings (brand.yaml)
- * Writes  <batchDir>/index.html      self contained: the looks, the fonts (when fetched with fonts.mjs), the
- *                                     pictures (as data), the reel engine. Videos are copied to <batchDir>/media/.
- *
- * Then:   node modules/design/lint.mjs <batchDir> --client <slug>       the method as a check
- *         node scripts/ig-render.mjs <batchDir>/index.html --client <slug>   the PNGs and the reel MP4s
- *
- * The page follows the contract of scripts/ig-render.mjs: one <section class="creative" data-id data-kind> per
- * piece, canvases of exactly 1080x1350, 1080x1080 or 1080x1920, and each reel registered as window.REELS[id].
- * A piece may bring its own canvas HTML (`html` on a unit) when no layout fits; the lint still checks it.
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -34,7 +16,6 @@ export const DEFAULT_GROUND = { poster: 'dark', sheet: 'light', quiet: 'light', 
 const LAYOUTS = ['cover', 'statement', 'list', 'band', 'quote', 'split'];
 const MIME = { '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif' };
 
-/** Load a batch: concepts.json is a list of pieces, or { pieces: [...] }. */
 export function loadBatch(batchDir) {
   const file = path.join(batchDir, 'concepts.json');
   if (!fs.existsSync(file)) throw new Error(`no concepts.json in ${batchDir} (start from modules/design/examples/concepts.json)`);
@@ -42,7 +23,6 @@ export function loadBatch(batchDir) {
   return Array.isArray(d) ? d : d.pieces || [];
 }
 
-/** Structural problems that stop a build (the method checks live in lint.mjs). */
 export function validate(pieces, d) {
   const out = [], seen = new Set();
   const allowed = new Set([...d.design.looks, ...(d.design.custom_look ? ['brand'] : [])]);
@@ -81,8 +61,6 @@ function dataUri(file) {
   if (!mime) throw new Error(`unsupported picture type: ${file} (use svg, png, jpg or webp)`);
   return `data:${mime};base64,${fs.readFileSync(file).toString('base64')}`;
 }
-/** A background video, copied next to the page. Playwright's own Chromium cannot decode H.264, so an .mp4 is
- *  turned into a VP9 .webm once (ffmpeg). Pass --keep-mp4 when you render with Chrome (ig-render --chrome). */
 function videoFor(file, batchDir, keepMp4) {
   const media = path.join(batchDir, 'media'); fs.mkdirSync(media, { recursive: true });
   const base = path.basename(file, path.extname(file));
@@ -92,7 +70,6 @@ function videoFor(file, batchDir, keepMp4) {
   return `media/${base}.webm`;
 }
 
-// ---- the pieces of a canvas ----
 function groups(lines) {
   const out = [];
   for (const l of lines) { const last = out[out.length - 1]; if (last && last.kind === l.kind && l.kind !== 'big') last.lines.push(l); else out.push({ kind: l.kind, lines: [l] }); }
@@ -145,7 +122,6 @@ function stillCanvas(p, u, ctx) {
   </div>`;
 }
 
-// ---- reels ----
 const chartPath = (pts, W = 858, H = 440) => {
   const max = Math.max(...pts), min = Math.min(...pts), span = max - min || 1;
   const xy = pts.map((v, i) => [Math.round((i / (pts.length - 1)) * W), Math.round(H - 20 - ((v - min) / span) * (H - 60))]);
@@ -165,7 +141,6 @@ export function graphicHtml(g, ctx) {
     default: throw new Error(`unknown graphic kind "${g.kind}" (count, bar, rows, chart, versus, stack, pic)`);
   }
 }
-/** The least a graphic may hold on screen: its own motion plus about 400 ms to read the end state. */
 export function graphicMinMs(g) {
   const n = (a) => (Array.isArray(a) ? a.length : 0);
   switch (g.kind) {
@@ -196,7 +171,6 @@ function reelCanvas(p, ctx) {
   return `  <div class="canvas f-reel look-${look} g-${ground} em-color" style="--w:1080px;--h:1920px">${mark}</div>`;
 }
 
-/** The whole page as a string. */
 export function buildPage(pieces, ctx) {
   const d = ctx.d, roles = fontRoles(d.fonts);
   const fams = brandFamilies(d);
@@ -233,7 +207,6 @@ ${fonts.links.map((l) => `<link rel="preconnect" href="https://fonts.gstatic.com
 ${fonts.css}
 </style>
 <style data-chrome>
-/* the page around the canvases (a contact sheet at native size); not part of any post */
 html{background:#1b1b1b}
 body{display:flex;flex-direction:column;align-items:flex-start;gap:72px;padding:64px 48px;margin:0;font-family:system-ui,sans-serif}
 .creative{position:relative;display:flex;flex-direction:row;gap:24px;align-items:flex-start}
@@ -254,7 +227,6 @@ ${read('looks/fit.js')}
 </script>
 ${reels.length ? `<script data-kit>\n${read('reels/engine.js')}\n</script>` : ''}
 <script data-kit>
-// size the type once the fonts are in, then mount every reel; ig-render.mjs waits for window.SM_READY
 window.SM_READY = document.fonts.ready.then(() => {
   window.SM_FIT(document);
   const specs = ${JSON.stringify(reels)};

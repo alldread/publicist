@@ -1,10 +1,3 @@
-// sync.mjs: line up two cameras by their sound (pure functions, tested in test/sync.test.mjs).
-// Both cameras hear the same room, so the same claps, words and laughs show up in both audio tracks. A coarse pass
-// correlates the loudness envelopes (100 samples a second, robust to two different microphones), then a fine pass
-// correlates the raw audio within 60 ms of that answer. Offset convention: a sound at time t in B is heard at
-// t + offset in A (so B's frame for A time T is at T - offset).
-
-/** In place iterative radix 2 FFT on separate real and imaginary arrays (length a power of two). */
 export function fft(re, im, inverse = false) {
   const n = re.length;
   for (let i = 1, j = 0; i < n; i++) {
@@ -29,16 +22,13 @@ export function fft(re, im, inverse = false) {
   if (inverse) for (let i = 0; i < n; i++) { re[i] /= n; im[i] /= n; }
 }
 
-/** Full cross correlation c[k] = sum_n a[n + k] * b[n] for k in [-(len b - 1), len a - 1], via FFT. Returns {c, zero}. */
 export function xcorr(a, b) {
   let n = 1; while (n < a.length + b.length) n <<= 1;
   const ar = new Float64Array(n), ai = new Float64Array(n), br = new Float64Array(n), bi = new Float64Array(n);
   ar.set(a); br.set(b);
   fft(ar, ai); fft(br, bi);
-  // A * conj(B)
   for (let i = 0; i < n; i++) { const r = ar[i] * br[i] + ai[i] * bi[i]; const im = ai[i] * br[i] - ar[i] * bi[i]; ar[i] = r; ai[i] = im; }
   fft(ar, ai, true);
-  // lags 0..len a-1 sit at 0.., negative lags wrap to the end
   const zero = b.length - 1;
   const c = new Float64Array(a.length + b.length - 1);
   for (let k = -(b.length - 1); k < a.length; k++) c[k + zero] = ar[(k + n) % n];
@@ -51,7 +41,6 @@ function zeroMean(x) {
   return y;
 }
 
-/** Loudness envelope: mean absolute amplitude per block (sr / rate samples), then the first difference (onsets). */
 export function envelope(x, sr, rate = 100) {
   const step = Math.max(1, Math.round(sr / rate));
   const n = Math.floor(x.length / step);
@@ -62,7 +51,6 @@ export function envelope(x, sr, rate = 100) {
   return d;
 }
 
-/** Peak of a correlation inside [lo, hi] lags, with its sharpness (peak over the spread of every other lag). */
 function peak(c, zero, lo, hi) {
   let best = -Infinity, at = 0;
   for (let k = Math.max(lo, -zero); k <= Math.min(hi, c.length - 1 - zero); k++) if (c[k + zero] > best) { best = c[k + zero]; at = k; }
@@ -72,21 +60,14 @@ function peak(c, zero, lo, hi) {
   return { at, value: best, z: (best - mean) / sd };
 }
 
-/**
- * Offset of B against A in seconds (a sound at t in B is at t + offset in A), plus a confidence (z score of the
- * envelope peak; above about 8 is a sure match, under 5 means the two files do not share a sound, e.g. two takes).
- * a, b: mono samples at `sr`. maxLag: seconds to search either way.
- */
 export function findOffset(a, b, sr, { maxLag = 600, envRate = 100 } = {}) {
   const ea = envelope(a, sr, envRate), eb = envelope(b, sr, envRate);
   const { c, zero } = xcorr(zeroMean(ea), zeroMean(eb));
   const L = Math.round(maxLag * envRate);
   const coarse = peak(c, zero, -L, L);
-  // fine pass on the raw audio, +-60 ms around the coarse answer
   const center = Math.round((coarse.at / envRate) * sr), win = Math.round(0.06 * sr);
   const za = zeroMean(a), zb = zeroMean(b);
   let best = -Infinity, at = center;
-  // direct sums over a limited window (the overlap of the two, capped at 20 s of audio) keep this cheap
   const span = Math.min(za.length, zb.length, 20 * sr);
   for (let k = center - win; k <= center + win; k++) {
     let s = 0;
@@ -97,7 +78,6 @@ export function findOffset(a, b, sr, { maxLag = 600, envRate = 100 } = {}) {
   return { offset: +(at / sr).toFixed(4), coarse: +(coarse.at / envRate).toFixed(3), confidence: +coarse.z.toFixed(2), synced: coarse.z >= 6 };
 }
 
-/** Decode little endian 16 bit PCM (a Buffer) into Float32 samples in -1..1. */
 export function pcm16(buf) {
   const n = Math.floor(buf.length / 2), x = new Float32Array(n);
   for (let i = 0; i < n; i++) x[i] = buf.readInt16LE(i * 2) / 32768;

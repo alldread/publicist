@@ -1,27 +1,4 @@
 #!/usr/bin/env node
-/**
- * shownotes-links.mjs: add a link to the brand's site (and, when an episode clearly matches one, a
- * topic page link) to the END of the show notes of every published podcast episode, so every
- * directory that copies the feed carries the link.
- *
- *   node shownotes-links.mjs plan --client <slug> [--episodes <file.json>]
- *       Read only. Reads every episode, decides what each one gets and opens a review page with the
- *       before and after of every change. Nothing is sent to the podcast host.
- *   node shownotes-links.mjs apply --client <slug> [--review <dir>] [--limit N] [--include-long] [--dry-run]
- *       Writes ONLY the changes approved on that page, unchanged since they were shown, and only when
- *       the live show notes still equal the "before". Every write is journaled first (old and new).
- *   node shownotes-links.mjs undo --client <slug>
- *       Opens a review that puts the old show notes back for every journaled episode whose show notes
- *       are still exactly what we wrote. Apply it the same way.
- *
- * Where episodes come from (brand.yaml search.shownotes):
- *   list_cmd     a command that prints a JSON array of episodes: [{ id, title, summary, shownotes, status, published_date, topics }]
- *                (or pass --episodes <file.json> with the same array, for a plan only)
- *   get_cmd      a command that prints one episode as JSON; {id} is replaced
- *   update_cmd   a command that replaces one episode's show notes with a file's text, keeping every other field; {id} and {file} are replaced
- * Hubs and their keywords come from the brand's topic map (search/topic-map.json). Topic page links
- * need search.topic_path (for example /topics/{hub}). No host command set means plan only.
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -37,15 +14,8 @@ const PAUSE_MS = 3000;
 const log = (m) => console.log(`[shownotes] ${m}`);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// ---- pure: matching and the added block ----------------------------------------------------
-
 export const plain = (text) => ` ${String(text ?? '').toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9]+/g, ' ').trim()} `;
 export const stripTags = (html) => String(html ?? '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&#39;|&rsquo;/g, "'");
-/**
- * The hub an episode clearly belongs to. Title keyword 3 points, summary keyword 1, a matching topic tag 2.
- * The best score of 3 or more wins, and only when the match is CLEAR: a keyword in the title, or the
- * topic tag plus a keyword in the summary. hubs: [{ id, label, keywords: [], topics: [] }]
- */
 export function pickHub({ title, summary, topics = [] }, hubs) {
   const t = plain(title), s = plain(summary), tags = new Set(topics || []);
   let best = null, bestScore = 0, bestClear = false;
@@ -71,10 +41,6 @@ export function withBlock(shownotes, lines) {
   const html = isHtml(shownotes);
   return `${String(shownotes).replace(/\s+$/, '')}${html ? '\n' : '\n\n'}${buildBlock(lines, html)}`;
 }
-/**
- * What an episode gets, from its CURRENT show notes. cfg: { siteUrl, homeLabel, topicUrl(hubId) or null, hubs, limit }.
- * Returns { action: 'add'|'add_long'|'skip', reason, hub, score, lines, newShownotes }.
- */
 export function decide(ep, cfg) {
   const sn = String(ep.shownotes ?? '');
   const host = String(cfg.siteUrl).replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '').toLowerCase();
@@ -91,8 +57,6 @@ export function decide(ep, cfg) {
   const action = newShownotes.length > cfg.limit ? 'add_long' : 'add';
   return { action, reason: action === 'add_long' ? `would be ${newShownotes.length} characters, over the host's ${cfg.limit}` : '', hub, score, lines, newShownotes };
 }
-
-// ---- the brand's host commands ----------------------------------------------------------------
 
 let P, DIR;
 const sh = (line, input) => {

@@ -1,31 +1,4 @@
 #!/usr/bin/env node
-/**
- * gate.mjs: set up, check and read a review gate.
- *
- * A gate is a folder with index.html (the dashboard), data.json (what to review) and any
- * local media the cards show. review-server.mjs serves it; the reviewer's choices come back
- * as selections.json in the same folder.
- *
- *   gate.mjs init <gateDir>
- *       Make the folder and copy the dashboard in as index.html. Removes an old selections.json
- *       so a previous round's choices can never be read as this round's.
- *
- *   gate.mjs check <gateDir>
- *       Check data.json before anyone sees it: the mode (research, creative or send), unique ids, every local asset present
- *       in the folder, the strict kind names, duration and scorecard on every clip (and the
- *       length and score gates from clip-rules.mjs), every caption against caption-lint.mjs
- *       (shape bands, hashtags, long dashes, links, the mix, and with --client the client's
- *       banned phrases), a lane and a hook on every direction.
- *       Exits 1 and lists every problem when something is wrong.
- *
- *   gate.mjs read <gateDir> [--json]
- *       Read the reviewer's choices. Exits 2 when selections.json does not exist: an approval
- *       typed in chat never means "everything", so with no file the run must ask which items
- *       were approved before it schedules anything. Otherwise prints approved, to fix, rejected
- *       and the ids nobody decided (those are NOT approved), and whether the file carries the
- *       review page's own signed stamp (`fromPage`, checked by modules/publish/approval.mjs). Only a stamped
- *       file can be scheduled or posted.
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -46,10 +19,6 @@ const dir = path.resolve(dirArg);
 const die = (m, code = 1) => { console.error(`error: ${m}`); process.exit(code); };
 
 const KINDS = ['clip', 'reel', 'ig-carousel', 'ig-image'];
-// kinds with their own poster (modules/publish and modules/loops). Same page, same signed stamp, lighter checks:
-//   long-video  a long YouTube video: assets [the mp4], title, caption = the description
-//   episode  a podcast episode: assets [the audio or video], title, caption = the show notes
-//   recut    a clip loop round: assets [the mp4], duration, context { lineage, round, change }
 const OWN_KINDS = ['long-video', 'episode', 'recut'];
 const LIGHT_KINDS = [...OWN_KINDS, ...TEXT_KINDS];
 const MODES = ['research', 'creative', 'send'];
@@ -113,7 +82,6 @@ if (cmd === 'init') {
         if (!(Number(x.duration) > 0)) problems.push(`${id}: a clip needs duration (seconds)`);
         const sc = x.scorecard || {};
         if (['c', 'u', 'e', 'conf'].some(k => sc[k] == null)) problems.push(`${id}: a clip needs scorecard {c, u, e, conf}`);
-        // the length and score gates, checked here so a clip that fails them never reaches the reviewer
         const tooLong = durationProblem(x.duration, x, { ceiling: Number(d.clipMaxSeconds) || CLIP_CEILING }); if (tooLong) problems.push(`${id}: ${tooLong}`);
         const weak = scorecardProblem(sc); if (weak) problems.push(`${id}: ${weak}`);
       }
@@ -125,7 +93,6 @@ if (cmd === 'init') {
     }
   }
   if (d.mode === 'creative') {
-    // the caption rules as a check: shape bands, hashtags, long dashes, links, the client's banned phrases, the mix
     for (const p of lintBatch(items.filter(x => x && x.id && !LIGHT_KINDS.includes(x.kind) && String(x.caption || '').trim()), { banned: await bannedFor(CLIENT) })) problems.push(`${p.id}: the caption ${p.problem}`);
     const longs = items.filter(x => x.kind === 'clip' && x.long).length; if (longs > 1) problems.push(`${longs} clips are flagged long; a batch carries at most one`);
   }

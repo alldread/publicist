@@ -1,16 +1,4 @@
 #!/usr/bin/env node
-/**
- * bank.mjs: turn one long video into a bank of pieces the weekly run can pick from, so a long video keeps paying
- * out: every tagged moment as a cut clip, one wide section of 3 to 5.5 minutes made of whole chapters (for LinkedIn
- * and other places that take longer video), and the words as text with chapter marks. Nothing here posts anything.
- *
- *   node bank.mjs build <footage-id | video file> --client <slug> [--chapters chapters.txt] [--wide 110-325] [--no-cut]
- *        chapters: "0:00 Title" lines (YouTube style) or JSON [{t, title}]. Cuts run locally with ffmpeg.
- *   node bank.mjs list --client <slug> [--json]          every bank and its pieces not used yet
- *   node bank.mjs use <bank-id> <piece-id...> --client <slug>   mark pieces used (after the weekly run books them)
- * Files: ~/.cache/publicist/<client>/bank/<bank-id>/ (bank.json, transcript.txt, the cut pieces).
- * Vertical (9:16) versions are the short-form module's job; this bank hands it the moments.
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -22,7 +10,6 @@ export const WIDE = { min: 180, max: 330, aim: 225 };
 const readJSON = (f, d = null) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
-/** Whole chapters that add up to 3 to 5.5 minutes, closest to 3:45, avoiding the opening hook and the sign off. */
 export function pickWide(chapters, duration, rules = WIDE) {
   const ch = (chapters || []).filter((c) => Number.isFinite(c.t)).sort((a, b) => a.t - b.t);
   if (!ch.length || !(duration > 0)) return null;
@@ -40,7 +27,6 @@ export function pickWide(chapters, duration, rules = WIDE) {
   return { t0, t1, titles };
 }
 
-/** Transcript segments + chapters -> text with "[m:ss] Chapter" marks, the words untouched. */
 export function transcriptText(segments, chapters) {
   const ch = (chapters || []).slice().sort((a, b) => a.t - b.t);
   let k = 0; const out = []; let line = [];

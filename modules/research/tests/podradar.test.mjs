@@ -1,6 +1,3 @@
-// Tests for the podcast topic radar: podradar-sources.mjs (the arms) and podradar-state.mjs (the board).
-// Offline: fetch is stubbed, the model is faked (SM_CLAUDE_FAKE), the clock is pinned (SM_TODAY).
-// Run: node --test modules/research/tests/podradar.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -9,7 +6,6 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-// isolate before any module reads the environment
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'podradar-test-'));
 Object.assign(process.env, {
   PUBLICIST_ENV: path.join(TMP, 'no.env'), PUBLICIST_CACHE_DIR: path.join(TMP, 'cache'),
@@ -47,7 +43,6 @@ const ctxOf = (state = emptyState(), d = D, more = {}) => ({ ...sm.buildContext(
 const has = (list, re) => assert.ok((list || []).some((x) => re.test(x)), JSON.stringify(list, null, 1));
 const problemsOf = (c, ctx = ctxOf()) => sm.validateCard(sm.normalizeCard(c, D, DEFAULT_RULES), ctx).problems;
 
-// ---- the arms -------------------------------------------------------------------------------
 test('parseBank reads shows, subreddits and probes from markdown tables', () => {
   const b = src.parseBank(fx.BANK_MD);
   assert.equal(b.shows.length, 3);
@@ -77,7 +72,6 @@ test('parseFeed and measure: a breakout is measured against the show\'s own medi
   assert.equal(m.window.length, 1);
   assert.equal(m.window[0].breakout, true);
   assert.equal(m.window[0].multiple, 2.79);
-  // too small to count, however big the multiple
   const tiny = src.measure(src.parseFeed(fx.feedXml('Tiny', [['Hit', 900, 2], ['a', 30, 10], ['b', 40, 12], ['c', 35, 20], ['d', 33, 30]])).entries.filter((e) => !e.short), 7);
   assert.equal(tiny.window[0].breakout, false);
 });
@@ -142,7 +136,6 @@ test('aitest: two cold calls, the grader decides (faked model)', async () => {
     fs.writeFileSync(fake, JSON.stringify({ match: [{ when: 'strict grader', reply: grade(true, true, false) }], default: 'An answer.' }));
     assert.equal((await src.runAiTest('q?', ['a', 'b', 'c'])).verdict, 'fail');
     assert.equal(src.aiVerdict(['a', 'b'], [{ n: 1, covered: true }]).verdict, 'fail', 'with two beats one covered fails');
-    // the CLI writes the answer file the P5 gate reads
     const out = path.join(TMP, 'ai', 'cli.json');
     const r = spawnSync(process.execPath, [SOURCES, 'aitest', 'Should a shop discount in spring?', '--beats', 'a|b|c', '--out', out, '--dir', path.join(TMP, 'board-ai')], { env: process.env, encoding: 'utf8' });
     assert.equal(r.status, 0, r.stderr);
@@ -189,7 +182,6 @@ test('sweep, arguments and probe run end to end on a brand (fetch stubbed)', asy
   } finally { globalThis.fetch = real; console.log = log; }
 });
 
-// ---- the gates ----------------------------------------------------------------------------
 test('validateCard: a clean card passes', () => assert.deepEqual(problemsOf(cardN(0)), []));
 
 test('validateCard: each gate fails on its own', () => {
@@ -248,7 +240,6 @@ test('dedup: kills, the board, the archive, prep cards and recorded episodes blo
   assert.equal(sm.dedupBlock(sm.normalizeCard(cardN(2), D, DEFAULT_RULES), ctxOf()), null);
 });
 
-// ---- the board ----------------------------------------------------------------------------
 test('mergeRun: a run must turn things away before it adds anything', () => {
   const r = sm.mergeRun({ newTopics: [cardN(0)], rejected: fx.rejections(2) }, ctxOf());
   assert.equal(r.topics.topics.length, 0);
@@ -266,7 +257,6 @@ test('mergeRun: seed allowance, lane caps and the fit 5 cap', () => {
   assert.equal(r.log.fitClamped.length, 1);
   assert.equal(r.topics.topics.filter((t) => t.fit.score === 5).length, 2);
   assert.ok(r.topics.topics.every((t) => t.status === 'new'));
-  // a normal run the next day adds at most three
   const state = { topics: r.topics, archive: r.archive, killed: r.killed, exported: { exports: [] } };
   const four = [8, 0, 1, 2].map((i) => cardN(i, { lane: 'standing', topic: [TOPICS[8], 'Is a seed library good for a shop?', 'Should a nursery sell tools?', 'Do workshops for kids pay off?'][[8, 0, 1, 2].indexOf(i)] }));
   const r2 = sm.mergeRun({ newTopics: four, rejected: fx.rejections(3) }, ctxOf(state, '2026-03-11'));
@@ -286,7 +276,6 @@ test('statusOf: heating on a new source, cooling when idle', () => {
   assert.equal(sm.statusOf({ ...base, lane: 'standing', lastConfirmed: '2026-03-02' }, D, L), 'steady');
 });
 
-// ---- the CLI, day by day ------------------------------------------------------------------
 const BOARD = path.join(TMP, 'board');
 const cli = (args, today = D) => spawnSync(process.execPath, [STATE, ...args, '--dir', BOARD], { env: { ...process.env, SM_TODAY: today }, encoding: 'utf8' });
 const runFile = (name, run) => { const f = path.join(TMP, `${name}.json`); fs.writeFileSync(f, JSON.stringify(run)); return f; };
@@ -307,12 +296,10 @@ test('CLI: check, commit, age, record, kill, export and render', () => {
   assert.match(page, /Talk about these now/);
   assert.match(page, /watch\?v=abcdefghijk&amp;t=725s/);
 
-  // the preflight briefing
   const pf = JSON.parse(cli(['preflight']).stdout);
   assert.equal(pf.board.total, 3);
   assert.equal(pf.board.maxNewThisRun, 5, 'a seed day keeps its allowance');
 
-  // day 3: the Sunday episode is recorded, so that card retires itself
   const id0 = board().find((t) => t.topic === TOPICS[0]).id;
   assert.equal(cli(['commit', runFile('day3', { confirmed: [{ id: id0, evidence: { note: 'More views.', obs: [{ metric: 'views', value: 60000 }] } }] })], '2026-03-13').status, 0);
   assert.equal(board().length, 2);
@@ -320,13 +307,11 @@ test('CLI: check, commit, age, record, kill, export and render', () => {
   assert.equal(archived.find((a) => /sunday/.test(a.id)).archivedWhy, 'recorded');
   assert.equal(board().find((t) => t.id === id0).status, 'new', 'under four days old is new, whatever moved');
 
-  // export remembers what went out
   const ex = JSON.parse(cli(['export-week', '--n', '1'], '2026-03-13').stdout);
   assert.equal(ex[0].radarId, id0);
   assert.ok(ex[0].links[0].url.endsWith('&t=725s'));
   assert.equal(JSON.parse(fs.readFileSync(path.join(BOARD, 'exported.json'), 'utf8')).exports[0].radarId, id0);
 
-  // kill the other one; the same topic cannot come back
   const id1 = board().find((t) => t.topic === TOPICS[1]).id;
   const k = cli(['kill', id1, '--reason', 'boring', '--note', 'flat'], '2026-03-13');
   assert.equal(k.status, 0, k.stderr);
@@ -338,18 +323,15 @@ test('CLI: check, commit, age, record, kill, export and render', () => {
   const chk = JSON.parse(cli(['check', again], '2026-03-13').stdout);
   has(chk.newTopics[0].problems, /^P6: killed/);
   assert.equal(cli(['unkill', id1], '2026-03-13').status, 0);
-  // unkilled, the same id may come back when the conversation does
   const back = JSON.parse(cli(['check', again], '2026-03-13').stdout).newTopics[0];
   assert.equal(back.id, id1);
   assert.deepEqual(back.problems, []);
 
-  // aging: cooling at 7 idle days, archived at 14
   assert.equal(cli(['commit', runFile('quiet', {})], '2026-03-20').status, 0);
   assert.equal(board()[0].status, 'cooling');
   assert.equal(cli(['commit', runFile('quiet2', {})], '2026-03-27').status, 0);
   assert.equal(board().length, 0);
 
-  // a failed run keeps the board and says so on the page
   assert.equal(cli(['mark-failed']).status, 0);
   assert.match(fs.readFileSync(path.join(BOARD, 'podradar.html'), 'utf8'), /The last run failed/);
   assert.equal(cli(['reset']).status, 1, 'reset needs --yes');

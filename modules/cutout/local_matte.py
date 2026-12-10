@@ -1,12 +1,3 @@
-"""local_matte.py: a person matte for a video on a plain computer (no graphics card), with MediaPipe.
-
-The GPU path (SAM 3 through ComfyUI, then CorridorKey) is sharper at the hair and holds on to a microphone or a prop.
-This is the fallback: Google's MediaPipe selfie segmenter, one frame at a time, softened over three frames so the edge
-does not shimmer. Good enough for a speaker at a desk on a stage look; check the proof picture before trusting it.
-
-Usage: python local_matte.py <in.mp4> <out_alpha.mp4> <selfie_segmenter.tflite> [--ffmpeg ffmpeg] [--threshold 0.5]
-Writes a gray H.264 video the size of the input (white = the person). Prints {"frames": n, "empty": k} on the last line.
-"""
 import argparse, json, subprocess, sys
 import numpy as np
 import cv2
@@ -40,7 +31,6 @@ while True:
     conf = np.squeeze(conf)
     if conf.shape != (H, W):
         conf = cv2.resize(conf, (W, H), interpolation=cv2.INTER_LINEAR)
-    # a soft edge around a firm inside: below the threshold fades to nothing, above it rises to white quickly
     alpha = np.clip((conf - a.threshold * 0.6) / max(1e-3, a.threshold * 0.8), 0, 1)
     alpha = cv2.GaussianBlur(alpha, (0, 0), 1.5)
     m = (alpha * 255 + 0.5).astype(np.uint8)

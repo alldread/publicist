@@ -1,13 +1,7 @@
-/**
- * clip-rules.mjs: the one place the clip length and score gates live. Everything that checks a clip reads these,
- * so the numbers are never restated (and never drift) in the command or the rules.
- * The aim and the ceiling come from the project (clips.target_seconds, clips.max_seconds); these are the defaults.
- */
-export const CLIP_AIM = [18, 32];      // seconds: where a clip should land
-export const CLIP_CEILING = 40;        // over this needs long: true and a reason
-export const CLIP_LONG_CAP = 90;       // nothing is longer than this
+export const CLIP_AIM = [18, 32];
+export const CLIP_CEILING = 40;
+export const CLIP_LONG_CAP = 90;
 
-/** null when the length is fine, else what to do about it. */
 export function durationProblem(duration, { long = false, long_why = '' } = {}, { ceiling = CLIP_CEILING, aim = CLIP_AIM } = {}) {
   const d = Number(duration);
   if (!Number.isFinite(d) || d <= 0) return null;
@@ -17,7 +11,6 @@ export function durationProblem(duration, { long = false, long_why = '' } = {}, 
   return null;
 }
 
-/** null when the scorecard passes the gates, else the first failure. */
 export function scorecardProblem(sc) {
   if (!sc) return null;
   const low = [['completeness', sc.c], ['understandability', sc.u], ['editing', sc.e]].filter(([, v]) => v != null && Number(v) < 4);

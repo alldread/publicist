@@ -1,45 +1,4 @@
 #!/usr/bin/env node
-/**
- * tight-edl.mjs: the tight edit pass. Every clip goes through it before it is rendered.
- *
- * Two engines:
- *   --engine align (default): filler-words.py re times every whisper word with a forced aligner
- *     and reads the audio between words. Every um, uh, dropped "you know", false start and
- *     stutter it finds is cut (small pads), every pause over GAPCUT is cut down to LEAD + TAIL,
- *     and "you know" / "I mean" / function word stutters that whisper DID write are cut as text.
- *   --engine none: the gap rule on the raw whisper words only (no python needed; finds no ums).
- *
- * Writes per clip: <slug>.words.clip.json (the exact kept words in clip time, for
- * coaching-clip --words), <slug>.aligned.json (align engine: the detector output, media time),
- * <slug>.tight.edl.json (the --cut list, the counts, the fillers cut) and ONE shell script for
- * the batch (coaching-clip + clip-master per clip, a filler check on every finished clip, a
- * summary table at the end). Run that script to render.
- *
- * Usage:
- *   node tight-edl.mjs <plan.json> <probe dir> <clip out dir> <render script out> [--client <slug>]
- *        [--engine align|none] [--skip a,b] [--only a,b] [--realign] [--raw a,b] [--py <python>]
- *   node tight-edl.mjs --summary <clip out dir>        the before/after table for a rendered batch
- *
- *   plan.json: { "<slug>": { "probe": "<probe name>", "hook": "...", "cuts": [[startMediaSec, durationSec], ...],
- *                            one source:  "video": "<vimeo id>" | "recording": "<riverside id>" | "src": "<local file or url>",
- *                            "track": "composed"|"participant"?  (riverside only),
- *                            "noTighten": true?, "fillers": false?, "keep": [[s,e]]?, "rawOnly": true? }, ... }
- *   Look keys, passed straight to coaching-clip:
- *     frame: "bars" (a 16:9 source: the 4:3 face crop between black bars, the hook in caps on top,
- *            at most 6 words, refused here when longer) | "bars169" (the whole 16:9 frame between bars)
- *            | "full" (vertical footage fills the frame) | none (the face crop over a dark lower panel)
- *     captionSize, captionWords, hookPos: "center", hookBg: "gradient"|"none", hookHold, hookFade,
- *     shift: 0|<px> (default max), handle: "@...", faceZoom, faceHint: "x,y", grade: "event"|"<file>"
- *   Render keys, passed to coaching-clip: engine: "remotion" (the studio, modules/studio; the default when it is
- *     installed) | "legacy" (the Playwright overlay); cues: "auto" (default) | "none" | "<cues.json>";
- *     pack: "<proof pack json>" (proof-pack.mjs); cueUrls: { "<reference>": "https://..." } gives the web callouts
- *     their real pages; cueTrack: "<track.json>" reuses a pointing.py track (passed as --cue-track).
- *   hookAlt: "..."  a second hook for the same moment. Also renders <slug>-hookalt.mp4, the same cut with
- *            this hook on screen, which the hook trial reel uses (trial-ladder.mjs).
- *   The probe dir holds <probe>.words.json ([{word,start,end}] in media seconds, from transcribe-words.mjs).
- *   --raw a,b also renders <slug>-local-clean.mp4: the kept pieces as a plain cut of the source
- *        (no captions, no framing), mastered, for a side by side.
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -58,7 +17,6 @@ const CLIENT_ARGS = CLIENT ? ['--client', CLIENT] : [];
 const HOOK_MAX_WORDS_BARS = 6;
 const ENGINE = String(flag('engine', 'align'));
 
-// ---- --summary: the table the reviewer sees (before = what the detector found on the source, after = on the finished clip)
 if (has('summary')) {
   const dir = String(flag('summary'));
   const rows = [];
@@ -86,15 +44,12 @@ const ONLY = new Set(String(flag('only', '')).split(',').filter(Boolean));
 const RAW = new Set(String(flag('raw', '')).split(',').filter(Boolean));
 const plan = JSON.parse(fs.readFileSync(planFile, 'utf8'));
 
-// pads: with aligned (tight) word edges the lead and tail are what the ear hears as the pause left in
 const GAPCUT = 0.30, MINSEG = 0.5;
 const LEAD = ENGINE === 'align' ? 0.08 : 0.07, TAIL = ENGINE === 'align' ? 0.12 : 0.07, TAILEND = 0.18;
 const norm = s => s.toLowerCase().replace(/[^a-z0-9%$']/g, '');
 const PAIRS = [['you', 'know'], ['i', 'mean']];
 const FUNC = new Set(['that', 'the', 'a', 'i', 'we', 'if', 'to', 'and', 'you', 'it', 'in', 'of', 'is', 'was', 'so', 'they', 'he', 'she', 'be', 'for', 'on', 'at', 'my', 'your', 'this', 'there', 'then']);
 
-// where a clip's audio comes from: a local file or url, a Vimeo id, or a Riverside recording
-// (Riverside urls live about a minute, so that one is never cached)
 const urlCache = new Map();
 function sourceUrl(p) {
   if (p.src) return p.src;
@@ -103,9 +58,8 @@ function sourceUrl(p) {
   if (!urlCache.has(p.video)) urlCache.set(p.video, execFileSync(process.execPath, [path.join(S, 'vimeo.mjs'), 'signed-url', p.video, '--quality', 'hd', ...CLIENT_ARGS], { encoding: 'utf8' }).trim().split('\n').pop());
   return urlCache.get(p.video);
 }
-const q = s => `"${String(s).replace(/(["\\$`])/g, '\\$1')}"`;   // a double quoted shell word
+const q = s => `"${String(s).replace(/(["\\$`])/g, '\\$1')}"`;
 
-// run the detector once per clip over the union of its windows (media seconds)
 function alignClip(slug, p) {
   const out = path.join(O, `${slug}.aligned.json`);
   if (fs.existsSync(out) && !has('realign')) return JSON.parse(fs.readFileSync(out, 'utf8'));
@@ -143,7 +97,6 @@ for (const [slug, p] of Object.entries(plan)) {
         if (ws[i + 1] && n === norm(ws[i + 1].word) && FUNC.has(n) && ws[i].keep) { ws[i].keep = false; removedCount++; }
       }
     }
-    // cut regions inside this window: detector fillers + the spans of words removed as text
     const regions = [];
     if (!p.noTighten) {
       for (const f of fillers) if (f.start >= s && f.end <= s + d && !protectedT(f.start)) { regions.push({ a: f.start, b: f.end, why: f.decoded || f.kind }); cutFillers.push({ at: +(f.start).toFixed(2), dur: f.dur, said: f.decoded || '', kind: f.kind }); fillerCutCount++; }
@@ -151,7 +104,6 @@ for (const [slug, p] of Object.entries(plan)) {
     }
     regions.sort((x, y) => x.a - y.a);
     const kept = ws.filter(w => w.keep);
-    // segments over kept words: a new segment at every pause >= GAPCUT or at every cut region
     const segs = []; let seg = null;
     for (let i = 0; i < kept.length; i++) {
       const w = kept[i];
@@ -168,8 +120,6 @@ for (const [slug, p] of Object.entries(plan)) {
       } else seg.words.push(w);
     }
     if (seg) { seg.b = Math.min(s + d, seg.words[seg.words.length - 1].end + TAILEND); segs.push(seg); }
-    // pieces under MINSEG from a pause split merge into the previous one (the pause comes back);
-    // a piece born from a filler cut is never merged (the filler would come back with it)
     for (let i = 1; i < segs.length;) {
       const tiny = segs[i].b - segs[i].a < MINSEG || segs[i - 1].b - segs[i - 1].a < MINSEG;
       if (tiny && !segs[i].filler && !segs[i - 1].nextFiller) { segs[i - 1].b = segs[i].b; segs[i - 1].words.push(...segs[i].words); segs[i - 1].nextFiller = segs[i].nextFiller; segs.splice(i, 1); }
@@ -177,7 +127,6 @@ for (const [slug, p] of Object.entries(plan)) {
     }
     for (const g of segs) {
       const dur = +(g.b - g.a).toFixed(3); if (dur <= 0) continue;
-      // a jump of more than 1 s in source time is a real cut: the first word after it starts a new caption group
       const jump = cuts.length ? g.a - (cuts[cuts.length - 1][0] + cuts[cuts.length - 1][1]) > 1.0 : false;
       cuts.push([+g.a.toFixed(3), dur]);
       g.words.forEach((w, wi) => clipWords.push({ word: ' ' + w.word.trim(), start: +(off + Math.max(0, w.start - g.a)).toFixed(3), end: +(off + Math.min(dur, w.end - g.a)).toFixed(3), ...(jump && wi === 0 ? { br: true } : {}) }));
@@ -190,24 +139,20 @@ for (const [slug, p] of Object.entries(plan)) {
   fs.writeFileSync(`${O}/${fileSlug}.tight.edl.json`, JSON.stringify({ cuts, removedPhrases: removedCount, gapsCut: gapCount, fillers: fl, cutFillers, duration: +off.toFixed(1), rule: { GAPCUT, LEAD, TAIL, TAILEND, MINSEG, engine: ENGINE } }, null, 1));
   report.push(`${slug.padEnd(16)} ${cuts.length} windows · ${off.toFixed(1)}s · ${fillerCutCount} fillers cut · ${removedCount} text cuts · ${gapCount} pauses cut`);
   const cutFlags = cuts.map(([a, d]) => `--cut "${a.toFixed(3)}+${d.toFixed(3)}"`).join(' ');
-  // the bars look's hook has to read in a half second glance: at most 6 words, refused here before any cut
   if (['bars', 'bars169'].includes(p.frame) && p.hook) { const n = String(p.hook).replace(/\*/g, ' ').trim().split(/\s+/).filter(Boolean).length; if (n > HOOK_MAX_WORDS_BARS) throw new Error(`${slug}: the hook is ${n} words; the bars look allows ${HOOK_MAX_WORDS_BARS} (the speaker's own words, digits for numbers, the aha in *stars*): "${p.hook}"`); }
   const srcFlag = p.src ? `--src ${q(p.src)}` : p.recording ? `--recording ${p.recording}${p.track ? ` --track ${p.track}` : ''}` : `--video ${p.video}`;
   const clientFlag = CLIENT ? ` --client ${CLIENT}` : '';
   script += `echo "=== ${slug} ==="\n` + (p.rawOnly ? '' : `rm -f "$O/${slug}.mp4" "$O/${slug}.mp4.captions.txt"\n`);
   const lookFlags = `${p.frame ? ` --frame ${p.frame}` : ''}${p.faceZoom ? ` --face-zoom ${p.faceZoom}` : ''}${p.faceHint ? ` --face-hint ${p.faceHint}` : ''}${p.captionSize ? ` --caption-size ${p.captionSize}` : ''}${p.captionWords ? ` --caption-words ${p.captionWords}` : ''}${p.hookPos ? ` --hook-pos ${p.hookPos}` : ''}${p.hookBg ? ` --hook-bg ${p.hookBg}` : ''}${p.hookHold != null ? ` --hook-hold ${p.hookHold}` : ''}${p.hookFade != null ? ` --hook-fade ${p.hookFade}` : ''}${p.handle ? ` --handle ${q(p.handle)}` : ''}${p.shift != null ? ` --shift ${p.shift}` : ''}${p.grade ? ` --grade ${q(p.grade)}` : ''}${p.engine ? ` --engine ${q(p.engine)}` : ''}${p.cues ? ` --cues ${q(p.cues)}` : ''}${p.pack ? ` --pack ${q(p.pack)}` : ''}${p.cueUrls ? ` --cue-urls "$O/${slug}.cue-urls.json"` : ''}${p.cueTrack ? ` --cue-track ${q(p.cueTrack)}` : ''}`;
-  if (p.cueUrls) fs.writeFileSync(`${O}/${slug}.cue-urls.json`, JSON.stringify(p.cueUrls));   // the web cards' pages, for context-cues.mjs
+  if (p.cueUrls) fs.writeFileSync(`${O}/${slug}.cue-urls.json`, JSON.stringify(p.cueUrls));
   const render = (hook, name) => `node "$S/coaching-clip.mjs" ${srcFlag}${clientFlag} ${cutFlags}${lookFlags} --hook ${q(hook)} --words "$O/${slug}.words.clip.json" --out "$O/${name}.mp4" && node "$S/clip-master.mjs" "$O/${name}.mp4" --in-place`;
   if (!p.rawOnly) script += `${render(p.hook, slug)} || { echo "FAILED ${slug}"; BAD="$BAD ${slug}"; }\n`;
-  // a second version of the same cut with a different hook on screen, for the hook trial reel (plan key hookAlt).
-  // Same words, same windows, same look: the hook is the one thing that changes.
   if (!p.rawOnly && p.hookAlt) {
     if (['bars', 'bars169'].includes(p.frame)) { const n = String(p.hookAlt).replace(/\*/g, ' ').trim().split(/\s+/).filter(Boolean).length; if (n > HOOK_MAX_WORDS_BARS) throw new Error(`${slug}: hookAlt is ${n} words; the bars look allows ${HOOK_MAX_WORDS_BARS}: "${p.hookAlt}"`); }
     script += `rm -f "$O/${slug}-hookalt.mp4" "$O/${slug}-hookalt.mp4.captions.txt"\n${render(p.hookAlt, `${slug}-hookalt`)} || echo "FAILED ${slug}-hookalt (the hook trial is skipped for this clip)"\n`;
   }
   if (!p.rawOnly && ENGINE === 'align') script += `"$PY" "$S/filler-words.py" --audio "$O/${slug}.mp4" --words "$O/${slug}.words.clip.json" --out "$O/${slug}.fillers.after.json" --check${p.fillers === false ? '' : ' --fail-on-fillers'} || { echo "FILLERS LEFT ${slug}"; LEFT="$LEFT ${slug}"; }\n`;
   if (RAW.has(slug)) {
-    // the kept pieces as a plain cut of the source, for a side by side
     script += p.src ? `URL=${q(p.src)}; RT=$(mktemp -d); : > "$RT/list.txt"\n`
       : p.recording ? `URL=$(node "$S/riverside.mjs" signed-url ${p.recording} --track=${p.track || 'composed'}${clientFlag} | tail -1); RT=$(mktemp -d); : > "$RT/list.txt"\n`
       : `URL=$(node "$S/vimeo.mjs" signed-url ${p.video} --quality hd${clientFlag} | tail -1); RT=$(mktemp -d); : > "$RT/list.txt"\n`;
@@ -215,7 +160,5 @@ for (const [slug, p] of Object.entries(plan)) {
     script += `ffmpeg -y -loglevel error -f concat -safe 0 -i "$RT/list.txt" -c copy "$O/${slug}-local-clean.mp4" && node "$S/clip-master.mjs" "$O/${slug}-local-clean.mp4" --in-place && rm -rf "$RT"\n`;
   }
 }
-// the script exits 3 when a finished clip still has a filler in it and 1 when a render failed, so a bad batch
-// cannot be mistaken for a finished one
 fs.writeFileSync(outScript, script + `node "$S/tight-edl.mjs" --summary "$O"\nif [ -n "$BAD" ]; then echo "RENDER FAILED:$BAD"; exit 1; fi\nif [ -n "$LEFT" ]; then echo "FILLERS LEFT IN:$LEFT. Add the times printed above to each clip's cuts in the plan and run the tight pass again."; exit 3; fi\necho TIGHT DONE\n`);
 console.log(report.join('\n'));

@@ -1,4 +1,3 @@
-// modules/text-posts: the card checks, the calendar, the Buffer payloads and the safety rails. Offline and keyless.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -43,7 +42,7 @@ test('checks: the rules each channel lives by', () => {
 
 test('the calendar: LinkedIn one a day Monday to Thursday, X up to three a day, nothing before notBefore', () => {
   const clock = makeClock('America/Chicago');
-  const now = clock.clockMs('2030-01-06', 9, 0);                                   // a Sunday
+  const now = clock.clockMs('2030-01-06', 9, 0);
   const cards = [card('li1', 'li-text', { caption: long }), card('li2', 'li-text', { caption: long }),
     ...['x1', 'x2', 'x3', 'x4'].map((id) => card(id, 'x-text')), card('th1', 'th-text'),
     card('xl', 'x-link', { caption: 'The new video is out: how one May discount cost a garden center a quarter of its profit. https://youtu.be/abc', notBefore: '2030-01-08T15:00:00-06:00' })];
@@ -54,11 +53,10 @@ test('the calendar: LinkedIn one a day Monday to Thursday, X up to three a day, 
   assert.deepEqual(li.map((p) => p.when), ['2030-01-07T12:30:00-06:00', '2030-01-08T12:30:00-06:00']);
   const x = plan.filter((p) => p.channel === 'twitter' && p.kind === 'x-text');
   assert.deepEqual(x.map((p) => p.when), ['2030-01-07T07:00:00-06:00', '2030-01-07T10:00:00-06:00', '2030-01-07T13:00:00-06:00', '2030-01-08T07:00:00-06:00']);
-  assert.equal(plan.find((p) => p.id === 'xl').when, '2030-01-08T15:10:00-06:00');   // ten minutes behind what it links to
+  assert.equal(plan.find((p) => p.id === 'xl').when, '2030-01-08T15:10:00-06:00');
   assert.equal(plan.find((p) => p.id === 'th1').when, '2030-01-07T09:00:00-06:00');
   guardPlan(plan, s, { exists: () => true });
   assert.equal(planHash(plan), planHash(JSON.parse(JSON.stringify(plan))));
-  // a slot already taken in Buffer is skipped
   const busy = buildPlan(cards, sel, s, { now, clock, taken: { linkedin: ['2030-01-07T12:30:00-06:00'] } }).plan.filter((p) => p.channel === 'linkedin');
   assert.equal(busy[0].when, '2030-01-08T12:30:00-06:00');
   assert.throws(() => guardPlan([...plan, plan[0]], s, { exists: () => true }), /booked twice/);

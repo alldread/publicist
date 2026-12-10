@@ -1,7 +1,4 @@
-// icons.ts: the line icons for the YouTube kit (24 by 24 grid, 1.7 px strokes, round caps), one style for every drawn
-// picture. Drawn here so they can draw themselves stroke by stroke. "circle:cx,cy,r" is a circle.
 export const ICONS = {
-  // added 2026-11-18 for the clip stage look (same grid, same stroke)
   store: ['M2 7l2.2-4.4A1 1 0 0 1 5.1 2h13.8a1 1 0 0 1 .9.6L22 7', 'M2 7h20', 'M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8', 'M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4', 'M2 7v3a2 2 0 0 0 4 0a2 2 0 0 0 4 0a2 2 0 0 0 4 0a2 2 0 0 0 4 0a2 2 0 0 0 4 0V7'],
   cart: ['circle:8,20.5,1.2', 'circle:18.5,20.5,1.2', 'M2 2.5h2.2l2.6 12a2 2 0 0 0 2 1.6h9.3a2 2 0 0 0 2-1.6L21.6 7H5.2'],
   receipt: ['M5 2.5v19l2.3-1.2 2.4 1.2 2.3-1.2 2.3 1.2 2.4-1.2 2.3 1.2v-19l-2.3 1.2-2.4-1.2-2.3 1.2-2.3-1.2-2.4 1.2z', 'M8.5 8.5h7', 'M8.5 12.5h7', 'M8.5 16.5h4'],
@@ -17,7 +14,6 @@ export const ICONS = {
   handshake: ['M11 17l2 2a1 1 0 0 0 1.4-1.4', 'M14 14l2.5 2.5a1 1 0 0 0 1.4-1.4l-3.9-3.9a2.8 2.8 0 0 0-4 0l-.9.9a1 1 0 0 1-1.4 0 1 1 0 0 1 0-1.4l2.8-2.8a5.8 5.8 0 0 1 7.1-.9l.5.3a2 2 0 0 0 1.4.3L21 7', 'M21 3l1 11h-2', 'M3 3L2 14l6.5 6.5a1 1 0 0 0 1.4-1.4', 'M3 4h8'],
   key: ['circle:7.5,15.5,5.5', 'M21 2l-9.6 9.6', 'M15.5 7.5l3 3L22 7l-3-3'],
   check: ['circle:12,12,9', 'M8.5 12.5l2.3 2.3 4.7-5'],
-  // 2026-11-10: more subjects, same line style, so a list about tools and media gets pictures that match its words
   mic: ['M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z', 'M19 10v2a7 7 0 0 1-14 0v-2', 'M12 19v3'],
   message: ['M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z', 'M8 9h8', 'M8 13h5'],
   messages: ['M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z', 'M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1'],

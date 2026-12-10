@@ -1,19 +1,4 @@
 #!/usr/bin/env node
-/**
- * reminders.mjs: tell the owner when a Buffer REMINDER post is due (the ones the matrix marks "notify":
- * silent reels that need a song added in the app, carousels posted by hand). Buffer's own phone reminder is
- * easy to miss, so a few minutes before each one this sends a notification (lib/notify.mjs: your own
- * command, Pushover, ntfy or a Mac notification) with the caption to copy, the first comment and the video link.
- * It only tells the owner; it never posts anything.
- *
- *   reminders.mjs --client <slug>              run by the scheduled job every 5 minutes
- *   reminders.mjs --client <slug> --dry-run    list the upcoming reminder posts and what would be sent
- *   reminders.mjs --client <slug> --test       send the next one now, titled TEST (to see how it looks)
- *
- * Settings: publish.reminders.lead_minutes (default 10) and late_minutes (default 60: a missed one is still sent
- * up to an hour late, when the computer was asleep). Needs BUFFER_API_KEY and BUFFER_ORG_ID.
- * State (what was already sent): <cache>/<slug>/state/reminders-sent.json
- */
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -24,12 +9,10 @@ import { notify } from '../../lib/notify.mjs';
 
 const USAGE = 'usage: reminders.mjs --client <slug> [--dry-run | --test]';
 
-/** Which reminder posts to send now. posts: [{id, dueAt}], sent: {id: iso}. */
 export function dueReminders(posts, sent, now, { lead = 10, late = 60 } = {}) {
   return posts.filter(p => { const due = Date.parse(p.dueAt); return !sent[p.id] && due - now <= lead * 60000 && now - due <= late * 60000; });
 }
 
-/** The words of one reminder. */
 export function reminderText(p, when) {
   const kind = p.metadata?.type === 'carousel' || (p.assets || []).filter(a => a.type === 'image').length > 1 ? 'carousel' : 'reel';
   const video = (p.assets || []).find(a => a.type === 'video')?.source;

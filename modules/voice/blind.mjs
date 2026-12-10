@@ -1,18 +1,4 @@
 #!/usr/bin/env node
-/**
- * blind.mjs: does the writing model actually sound like them? A blind test on words it never saw.
- *
- *   select [--n 12]   pick held out passages (never trained on) that have a draft from corpus.mjs pairs
- *   gen               write each draft three ways: the trained model, Claude with voice.md, and keep their REAL words
- *   quiz              a Markdown quiz: each item shows the three versions shuffled as A, B, C, with the answer key in a
- *                     separate file. Give it to the person (or someone who knows how they talk): which one is really them?
- *                     If they cannot pick their real words out more than about a third of the time, the model sounds
- *                     like them. If they always spot the model's version, it does not yet.
- *   metrics           automatic numbers for the same sets: sentence length, short sentence share, signature phrases per
- *                     1,000 words (voice.markers in brand.yaml), and a small style classifier trained on their TRAIN
- *                     passages against the tidy drafts (higher = more like them).
- * Files: ~/.cache/publicist/<client>/voice/blind/
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -24,7 +10,6 @@ const readJSON = (f, d = null) => { try { return JSON.parse(fs.readFileSync(f, '
 const readJSONL = (f) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8').split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l)) : []);
 const words = (t) => String(t).match(/[A-Za-z0-9$%']+/g) || [];
 
-/** Deterministic shuffle so the quiz and its key always agree. */
 export function shuffled(arr, seed) {
   let s = seed >>> 0;
   const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
@@ -53,7 +38,6 @@ export function styleStats(texts, markers = []) {
 }
 
 const grams = (t) => { const w = (String(t).toLowerCase().match(/[a-z']+|[.,!?]/g) || []); return [...w, ...w.slice(1).map((x, i) => `${w[i]} ${x}`)]; };
-/** Naive Bayes on word 1 and 2 grams: P(them) for a text. Trained on their train passages (1) vs tidy drafts (0). */
 export function styleClassifier(pos, neg) {
   const count = (texts) => { const c = new Map(); let n = 0; for (const t of texts) for (const g of grams(t)) { c.set(g, (c.get(g) || 0) + 1); n++; } return { c, n }; };
   const P = count(pos), N = count(neg);

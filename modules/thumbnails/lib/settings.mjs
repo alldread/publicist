@@ -1,5 +1,3 @@
-// settings.mjs: the thumbnail settings of a brand, read from brand.yaml (thumbnails:) with defaults (pure).
-// Every value here was one person's taste in the original system; here each is a brand setting (projects/example/brand.yaml).
 import { longFormSettings } from '../../long-form/lib/settings.mjs';
 import { DEFAULT_FONTS } from './fonts.mjs';
 
@@ -26,8 +24,8 @@ export function thumbSettings(data = {}) {
     launchMinutes: Number(t.launch_minutes) || Number(data.publish?.youtube?.launch_swap_minutes) || 60,
     keepStyles: Array.isArray(t.keep_styles) && t.keep_styles.length ? t.keep_styles : ['board', 'list', 'proof'],
     colors: {
-      accent: hex(t.accent, hex(colors.accent, '#FFC828')),      // the payoff word on the scene looks
-      bar: hex(t.bar_color, '#C8683C'),                           // the word bar on the research looks
+      accent: hex(t.accent, hex(colors.accent, '#FFC828')),
+      bar: hex(t.bar_color, '#C8683C'),
     },
     fonts: { ...DEFAULT_FONTS, ...(data.brand?.fonts?.display ? { display: data.brand.fonts.display } : {}), ...(t.fonts || {}) },
     subject: t.subject || 'person',

@@ -1,26 +1,4 @@
 #!/usr/bin/env node
-/**
- * newsletter.mjs: the newsletter side of the funnel (Beehiiv).
- *
- * People get on the list when THEY give an email (on the site or in a DM). This script never adds
- * anyone on its own. What it does:
- *
- *   check                              proves the key and the publication id work (read only)
- *   automations                        lists the publication's automations and whether each is live (read only)
- *   retry                              leads whose subscribe failed (status error or pending): writes a
- *                                      review page, one card per lead. Nothing is sent.
- *   retry --review <dir>               subscribes the leads approved on that page (each once, exactly as shown)
- *   mcp list | schema <tool> | call <tool> '<json>'
- *                                      Beehiiv's official MCP server from a shell (OAuth in the browser the
- *                                      first time). `call` runs READ tools only (get_, list_, search_); anything
- *                                      that changes the list or sends mail is done in Claude with the owner.
- *
- *   --dry-run   prints what would happen, sends nothing, works with no keys
- *   --client <slug>
- *
- * Keys: the env names brand.yaml newsletter.api_key_env and newsletter.publication_id_env give
- * (default BEEHIIV_API_KEY and BEEHIIV_PUBLICATION_ID). Never printed.
- */
 import path from 'node:path';
 import readline from 'node:readline';
 import { spawn } from 'node:child_process';
@@ -35,7 +13,6 @@ const API = 'https://api.beehiiv.com/v2';
 const TIMEOUT_MS = 10000;
 export const MAX_TRIES = 5;
 
-/** The key and publication id, by the names the brand gives. */
 export function beehiivKeys(project) {
   const keyName = projectGet(project, 'newsletter.api_key_env', 'BEEHIIV_API_KEY');
   const pubName = projectGet(project, 'newsletter.publication_id_env', 'BEEHIIV_PUBLICATION_ID');
@@ -44,7 +21,6 @@ export function beehiivKeys(project) {
 
 const headers = (apiKey) => ({ Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json', Accept: 'application/json' });
 
-/** The subscribe request for one lead. Pure, so the tests can see exactly what would be sent. */
 export function subscribePayload({ lead, magnet, site }) {
   const src = lead.source || 'site';
   const landing = magnet.landing || site || null;
@@ -56,7 +32,6 @@ export function subscribePayload({ lead, magnet, site }) {
     utm_medium: 'magnet',
     utm_campaign: magnet.id,
     ...(landing ? { referring_site: landing } : {}),
-    // a confirm email first where the law asks for it (the site marks those leads double_opt)
     double_opt_override: lead.double_opt ? 'on' : 'not_set',
   };
   const ids = magnet.newsletter_automation_env ? getKey(magnet.newsletter_automation_env, '').split(',').map((s) => s.trim()).filter(Boolean) : [];
@@ -64,7 +39,6 @@ export function subscribePayload({ lead, magnet, site }) {
   return payload;
 }
 
-/** Subscribe (or re subscribe) one person, then tag them magnet_<id>. */
 export async function subscribe({ apiKey, pubId, payload, tag }) {
   const base = `${API}/publications/${encodeURIComponent(pubId)}/subscriptions`;
   try {
@@ -84,7 +58,6 @@ export async function subscribe({ apiKey, pubId, payload, tag }) {
   }
 }
 
-/** Enroll an existing subscriber in an automation (its trigger must be "Add by API"), then tag them. */
 export async function enroll({ apiKey, pubId, email, automationId, tag }) {
   const pub = `${API}/publications/${encodeURIComponent(pubId)}`;
   try {
@@ -107,7 +80,6 @@ export async function enroll({ apiKey, pubId, email, automationId, tag }) {
   }
 }
 
-/** Which of these automations are live. Going live is a click in the Beehiiv editor; a draft holds its people. null = could not ask. */
 export async function liveAutomations({ apiKey, pubId }, ids) {
   const live = new Set();
   for (const id of ids) {
@@ -121,7 +93,6 @@ export async function liveAutomations({ apiKey, pubId }, ids) {
   return live;
 }
 
-/** Only tools that read. Everything else on the MCP server can change the list or send mail. */
 export const isReadTool = (name) => /^(get|list|search|read|describe)_/i.test(String(name || ''));
 
 async function mcpSession(fn) {
@@ -137,8 +108,6 @@ async function mcpSession(fn) {
     await fn(send);
   } finally { clearTimeout(timer); child.kill(); }
 }
-
-// --- command line ---------------------------------------------------------------------------------
 
 const USAGE = `usage: node newsletter.mjs check | automations | retry [--review <dir>] | mcp list|schema <tool>|call <tool> '<json>'  [--dry-run] --client <slug>`;
 

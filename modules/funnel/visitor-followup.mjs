@@ -1,41 +1,4 @@
 #!/usr/bin/env node
-/**
- * visitor-followup.mjs: one follow up email per person, picked for the "type" of visitor they are,
- * and only after the owner approves it on the review page.
- *
- * What a `plan` run does:
- *   1. Finds people who GAVE an email (on the site or in a DM) and carry a visitor id, so their page
- *      views can be tied to them.
- *   2. Waits until they have been quiet: their newest page view is at least 30 minutes old.
- *   3. Skips anyone already handled (the ledger holds one entry per email address, ever), anyone
- *      who sent an inquiry (a person answers those), tests and bot domains.
- *   4. Builds the evidence (pages in order, visits, days, source, lead magnet; never the email) and
- *      asks Claude ONCE per run to pick one visitor type per person with a confidence from 0 to 1.
- *   5. Under the confidence bar: no email; the entry is "unsure" and the person is looked at again
- *      only after NEW page views (3 tries at most).
- *   6. Over it: one card per person on a review page (the masked address, the type, why, and the exact
- *      email they would get). The entry is "pending". Nothing is sent.
- *
- * `send --review <dir>` then enrolls exactly the people approved on that page in their type's newsletter
- * automation (it sends the approved email), once each. Rejected people are marked "skipped" for good.
- *
- *   node visitor-followup.mjs plan [--dry-run] [--test] [--only <email>] [--limit N] --client <slug>
- *   node visitor-followup.mjs send --review <dir> [--dry-run] --client <slug>
- *   node visitor-followup.mjs counts --client <slug>
- *
- *   --dry-run         reads everything and asks Claude, writes nothing, makes no review page, sends nothing
- *   --test            also looks at test people (is_test rows, funnel.test_users, example.com, "+test")
- *   --only <email>    just this one person
- *   --from <file>     read { leads, pageviews, inquiries } from a JSON file instead of the database
- *   --answers <file>  use a saved classifier answer instead of asking Claude (rehearsals and tests)
- *
- * The personas file: <brand folder>/funnel/visitor-personas.json (examples/visitor-personas.example.json
- * shows every field). Nothing is proposed for sending until it says "approved": true, meaning the owner
- * approved the set of emails once; each send is still approved person by person.
- *
- * The ledger is a local file: <cache>/<brand>/state/visitor-ledger.json (VISITOR_LEDGER overrides it).
- * It is saved after EVERY person, so a crash can never forget a send and email someone twice.
- */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -51,13 +14,11 @@ export { normEmail, maskEmail };
 export const QUIET_MINUTES = 30;
 export const MAX_TRIES = 3;
 export const DEFAULT_MIN_CONFIDENCE = 0.6;
-export const PENDING_DAYS = 7;            // a card nobody decided on comes back after this long
+export const PENDING_DAYS = 7;
 const DEFAULT_LIMIT = 25;
 const LOOKBACK_DAYS = 60;
 const MAX_PAGES_IN_EVIDENCE = 40;
 const log = mkLog('visitor-followup'), warn = mkWarn('visitor-followup');
-
-// --- pure parts (tested) -----------------------------------------------------------------------------
 
 export function isQuiet(lastPvMs, nowMs, quietMin = QUIET_MINUTES) {
   if (!Number.isFinite(lastPvMs)) return false;
@@ -76,13 +37,6 @@ export function isTestEmail(email, testList = []) {
   return /@example\.(com|org|net)$/.test(e) || /\+test/.test(e);
 }
 
-/**
- * Should this person be looked at this run? { go: true } or { go: false, why }.
- *   enrolled / skipped   handled for good (one email per address, ever)
- *   pending              waiting for the owner's review; comes back after PENDING_DAYS undecided
- *   unsure               only again after page views newer than the last look, 3 tries max
- *   error                again on the next run, 3 tries max
- */
 export function decideSkip(row, newestPvMs, { maxTries = MAX_TRIES, nowMs = Date.now() } = {}) {
   if (!row) return { go: true };
   if (row.status === 'enrolled') return { go: false, why: 'already got their email' };
@@ -100,7 +54,6 @@ export function decideSkip(row, newestPvMs, { maxTries = MAX_TRIES, nowMs = Date
   return { go: true };
 }
 
-/** The evidence Claude sees for one person. No email: a short key ("p1") stands in. */
 export function buildEvidence({ key, leadSources = [], magnets = [], signupSources = [], firstSignupAt = null }, pageviews, clicks = []) {
   const pvs = [...pageviews].sort((a, b) => ms(a.created_at) - ms(b.created_at));
   const counts = {};
@@ -132,7 +85,6 @@ export function buildEvidence({ key, leadSources = [], magnets = [], signupSourc
   };
 }
 
-/** Normalize the personas file. Throws with a plain message when it cannot be used. */
 export function loadPersonas(obj) {
   if (!obj || !Array.isArray(obj.types) || !obj.types.length) throw new Error('the personas file has no types');
   const types = obj.types.map((t) => ({
@@ -162,7 +114,6 @@ export function loadPersonas(obj) {
   };
 }
 
-/** The one prompt per run: the brand in a line, the types, every person's evidence, the answer format. */
 export function buildPrompt(types, evidences, priority = [], about = 'this website') {
   const tie = priority.length ? `\nWhen more than one type fits about equally, prefer the one that comes first in this order: ${priority.join(', ')}.\n` : '';
   return `You sort website visitors into visitor types for ${about}.
@@ -178,7 +129,6 @@ ${evidences.map((e) => JSON.stringify(e)).join('\n')}
 Reply with ONLY a JSON array, no prose, no code fences: [{"key":"<key>","type_id":"<id>","confidence":<0..1>,"reason":"..."}]`;
 }
 
-/** Parse and check Claude's answer: known key, known type, confidence 0..1, first answer per key wins. */
 export function validateClassifications(raw, typeIds, keys) {
   const problems = [];
   const m = String(raw || '').match(/\[[\s\S]*\]/);
@@ -203,10 +153,6 @@ export function validateClassifications(raw, typeIds, keys) {
   return { rows, problems };
 }
 
-/**
- * Everyone who gave an email, merged per address. Pure.
- *   leads      [{ email, kind: newsletter|magnet, magnet, source, visitor_id, is_test, created_at }]
- */
 export function peopleFrom(leads) {
   const people = new Map();
   for (const row of leads) {
@@ -224,10 +170,6 @@ export function peopleFrom(leads) {
   return [...people.values()];
 }
 
-/**
- * Who is due this run. Pure: every rule that decides who may get an email lives here.
- * Returns { due: [person + pvs + newestIso], waiting: { quiet, noVisits, handled, excluded } }.
- */
 export function selectDue({ people, pageviews, inquiredEmails = [], ledger, personas, testList = [], includeTests = false, only = null, nowMs = Date.now() }) {
   const inquired = new Set(inquiredEmails.map(normEmail));
   const pvByVid = new Map();
@@ -248,7 +190,6 @@ export function selectDue({ people, pageviews, inquiredEmails = [], ledger, pers
   return { due, waiting };
 }
 
-/** The review card for one person. The payload is exactly what `send` will do. */
 export function cardFor(person, cls, type) {
   const email = type.email || {};
   return {
@@ -261,14 +202,12 @@ export function cardFor(person, cls, type) {
   };
 }
 
-// --- the ledger: one entry per email address, ever ------------------------------------------------------
-
 export const ledgerFile = (slug) => process.env.VISITOR_LEDGER || path.join(cacheDir(slug), 'state', 'visitor-ledger.json');
 
 export function readLedger(file) {
   let text;
   try { text = fs.readFileSync(file, 'utf8'); } catch (e) { if (e.code === 'ENOENT') return { version: 1, updatedAt: null, people: {} }; throw e; }
-  const obj = JSON.parse(text);   // a broken file stops the run rather than starting over and emailing twice
+  const obj = JSON.parse(text);
   if (!obj || typeof obj.people !== 'object' || obj.people === null) throw new Error(`${file} has no "people" object`);
   return obj;
 }
@@ -295,7 +234,6 @@ export function upsertLedger(ledger, entry, nowIso = new Date().toISOString()) {
   return next;
 }
 
-/** Counts only (no emails): per type sent in 7 days and all time; unsure, waiting and not sent. Tests never count. */
 export function ledgerCounts(ledger, typeIds, nowMs = Date.now()) {
   const rows = Object.values(ledger?.people || {}).filter((r) => r && !r.is_test);
   const byType = Object.fromEntries(typeIds.map((id) => [id, { sentWeek: 0, sentAll: 0 }]));
@@ -307,8 +245,6 @@ export function ledgerCounts(ledger, typeIds, nowMs = Date.now()) {
   return { byType, unsure: rows.filter((r) => r.status === 'unsure').length, pending: rows.filter((r) => r.status === 'pending').length, notSent: rows.filter((r) => r.status === 'error').length };
 }
 
-// --- the outside world ----------------------------------------------------------------------------------
-
 function askClaude(prompt) {
   return new Promise((resolve, reject) => {
     const neutral = path.join(os.tmpdir(), 'sm-visitor-followup-neutral');
@@ -319,7 +255,6 @@ function askClaude(prompt) {
   });
 }
 
-/** Optional: the person's PostHog clicks, when a PostHog personal API key is set. Silent on any failure. */
 async function posthogClicks(project, email) {
   const key = getKey(projectGet(project, 'funnel.posthog.personal_key_env', 'POSTHOG_PERSONAL_API_KEY'));
   const pid = getKey(projectGet(project, 'funnel.posthog.project_id_env', 'POSTHOG_PROJECT_ID'));
@@ -367,7 +302,6 @@ async function main() {
       record({ email_norm: p.email, status: r.ok ? 'enrolled' : 'error', type_id: p.type_id, tries: (Number(prev?.tries) || 0) + 1, ...(r.ok ? {} : { reason: `${prev?.reason || ''} | ${r.why}`.slice(0, 300) }) });
       return r;
     }, { dryRun: DRY, say: (m) => log(m.replace(/[^\s]+@[^\s]+/g, (e) => maskEmail(e))) });
-    // people the owner rejected never get a follow up
     const payloads = readJson(path.join(dir, 'payloads.json'), {});
     for (const id of out.rejected) if (payloads[id]) record({ email_norm: payloads[id].email, status: 'skipped', reason: 'rejected on the review page' });
     log(`send: ${out.sent.length} ${DRY ? 'would be ' : ''}sent, ${out.failed.length} not sent, ${out.refused.length} refused, ${out.rejected.length} rejected`);
@@ -377,7 +311,6 @@ async function main() {
   if (cmd !== 'plan') { console.error(USAGE); return 1; }
   if (!personas.approved && !DRY) { log('the visitor type emails are not approved yet ("approved": true in the personas file). Run with --dry-run to see the decisions first.'); return 0; }
 
-  // the people and their visits
   let leads, pageviews, inquiries;
   if (flags.from) ({ leads = [], pageviews = [], inquiries = [] } = JSON.parse(fs.readFileSync(flags.from, 'utf8')));
   else {

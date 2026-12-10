@@ -1,62 +1,4 @@
 #!/usr/bin/env node
-/**
- * podradar-sources.mjs: the discovery arms of the podcast topic radar (/podradar). No judgment
- * lives here. This file collects numbers; the command decides what they mean and
- * podradar-state.mjs owns the board. Every arm below is free except the optional transcription
- * of one window (--whisper) and the AI test, which calls Claude.
- *
- *   podradar-sources.mjs sweep --client <slug> [--days 7] [--dry-run] [--json] [--ring 1,2,3] [--show "<name>"] [--no-apple]
- *       The watchlist sweep. Reads the brand's show list (research.podradar.shows in brand.yaml, or
- *       the markdown table in research.podradar.bank_file), pulls each show's long form uploads from
- *       its free YouTube feed and works out, for every upload in the window: views, views per day
- *       and `multiple` (views against that show's OWN median). Adds the Apple Podcasts charts with
- *       rank changes since the last sweep, recent episodes of shows that are not on YouTube, and
- *       `clusters` (words two or more shows started using inside 14 days: hints, never topics).
- *       Writes <cache>/podradar/sweep-latest.json plus a dated copy. --dry-run writes nothing.
- *
- *   podradar-sources.mjs arguments --client <slug> [--subs a,b,c] [--dry-run]
- *       The Reddit arm, through Reddit's public pages (no account). Top of the week on the brand's
- *       subreddits (research.podradar.subreddits, at most 6). Signal: 80 or more comments AND
- *       comments divided by upvotes of 0.5 or more. A refusal or a rate limit ends the arm, never
- *       the run (exit code 0 either way).
- *
- *   podradar-sources.mjs thread <reddit url> [--limit 40]
- *       One thread with its top comments, to find the two sides.
- *
- *   podradar-sources.mjs probe --client <slug> [--peek]
- *       The next vidIQ probe words in turn (research.podradar.probes), with the exact parameters
- *       to pass. Moves the cursor on unless --peek. Spends nothing itself.
- *
- *   podradar-sources.mjs resolve <show name | @handle | channel url | UC id>
- *       Finds a show's YouTube channel id and Apple id and VERIFIES the channel by loading its feed.
- *       Prints a ready to paste shows entry. Never add an id that did not come out of this with
- *       "verified": true.
- *
- *   podradar-sources.mjs captions <youtubeId> [--grep "a|b"] [--from mm:ss --to mm:ss] [--chapter "<words>"] [--whisper] [--full]
- *       Chapters, description time stamps and the transcript, to find the second the argument
- *       starts. Needs yt-dlp. --whisper transcribes ONE window of at most 15 minutes through
- *       OPENAI_API_KEY or GROQ_API_KEY (a few cents); without a key it says so and skips.
- *
- *   podradar-sources.mjs comments <youtubeId> [--max 60]
- *       Top comments by likes with disagreement signals. Planted book plugs are flagged and never
- *       count as a side. Needs yt-dlp.
- *
- *   podradar-sources.mjs aitest "<question>" --beats "<beat 1>|<beat 2>|<beat 3>" [--out FILE] [--model sonnet]
- *       Gate P5. A plain model answers the question cold, then a second cold call grades whether
- *       that answer already contains the host's beats. Fails when 2 or more beats are covered
- *       (1 or more when only 2 beats were given).
- *
- * Gotchas worth knowing:
- * - A channel's plain feed mixes Shorts in with episodes, which wrecks the median. The uploads
- *   playlist with the UC prefix swapped for UULF is long form only and serves as a feed. That is
- *   the first source; the plain feed with Shorts dropped and then yt-dlp are the fallbacks.
- * - Feed view counts lag the watch page by minutes to hours. Compare feed against feed, run
- *   over run, never a feed number against a page number.
- * - YouTube sometimes answers 429 on caption tracks. `captions` always returns chapters and the
- *   description's time stamps, so startAt can be set without the words.
- * - With --write-comments yt-dlp replaces comment_count with how many it fetched. `comments`
- *   gets the real total separately (commentCountFrom says where it came from).
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
@@ -68,14 +10,73 @@ import { askClaude } from './lib/claude.mjs';
 import { ENGINES as WHISPER_ENGINES } from '../library/transcribe.mjs';
 import { publicFeed, publicThread, stats as redditStats } from './reddit-read.mjs';
 
+const HELP = `
+podradar-sources.mjs: the discovery arms of the podcast topic radar (/podradar). No judgment
+lives here. This file collects numbers; the command decides what they mean and
+podradar-state.mjs owns the board. Every arm below is free except the optional transcription
+of one window (--whisper) and the AI test, which calls Claude.
+
+  podradar-sources.mjs sweep --client <slug> [--days 7] [--dry-run] [--json] [--ring 1,2,3] [--show "<name>"] [--no-apple]
+      The watchlist sweep. Reads the brand's show list (research.podradar.shows in brand.yaml, or
+      the markdown table in research.podradar.bank_file), pulls each show's long form uploads from
+      its free YouTube feed and works out, for every upload in the window: views, views per day
+      and \`multiple\` (views against that show's OWN median). Adds the Apple Podcasts charts with
+      rank changes since the last sweep, recent episodes of shows that are not on YouTube, and
+      \`clusters\` (words two or more shows started using inside 14 days: hints, never topics).
+      Writes <cache>/podradar/sweep-latest.json plus a dated copy. --dry-run writes nothing.
+
+  podradar-sources.mjs arguments --client <slug> [--subs a,b,c] [--dry-run]
+      The Reddit arm, through Reddit's public pages (no account). Top of the week on the brand's
+      subreddits (research.podradar.subreddits, at most 6). Signal: 80 or more comments AND
+      comments divided by upvotes of 0.5 or more. A refusal or a rate limit ends the arm, never
+      the run (exit code 0 either way).
+
+  podradar-sources.mjs thread <reddit url> [--limit 40]
+      One thread with its top comments, to find the two sides.
+
+  podradar-sources.mjs probe --client <slug> [--peek]
+      The next vidIQ probe words in turn (research.podradar.probes), with the exact parameters
+      to pass. Moves the cursor on unless --peek. Spends nothing itself.
+
+  podradar-sources.mjs resolve <show name | @handle | channel url | UC id>
+      Finds a show's YouTube channel id and Apple id and VERIFIES the channel by loading its feed.
+      Prints a ready to paste shows entry. Never add an id that did not come out of this with
+      "verified": true.
+
+  podradar-sources.mjs captions <youtubeId> [--grep "a|b"] [--from mm:ss --to mm:ss] [--chapter "<words>"] [--whisper] [--full]
+      Chapters, description time stamps and the transcript, to find the second the argument
+      starts. Needs yt-dlp. --whisper transcribes ONE window of at most 15 minutes through
+      OPENAI_API_KEY or GROQ_API_KEY (a few cents); without a key it says so and skips.
+
+  podradar-sources.mjs comments <youtubeId> [--max 60]
+      Top comments by likes with disagreement signals. Planted book plugs are flagged and never
+      count as a side. Needs yt-dlp.
+
+  podradar-sources.mjs aitest "<question>" --beats "<beat 1>|<beat 2>|<beat 3>" [--out FILE] [--model sonnet]
+      Gate P5. A plain model answers the question cold, then a second cold call grades whether
+      that answer already contains the host's beats. Fails when 2 or more beats are covered
+      (1 or more when only 2 beats were given).
+
+Gotchas worth knowing:
+- A channel's plain feed mixes Shorts in with episodes, which wrecks the median. The uploads
+  playlist with the UC prefix swapped for UULF is long form only and serves as a feed. That is
+  the first source; the plain feed with Shorts dropped and then yt-dlp are the fallbacks.
+- Feed view counts lag the watch page by minutes to hours. Compare feed against feed, run
+  over run, never a feed number against a page number.
+- YouTube sometimes answers 429 on caption tracks. \`captions\` always returns chapters and the
+  description's time stamps, so startAt can be set without the words.
+- With --write-comments yt-dlp replaces comment_count with how many it fetched. \`comments\`
+  gets the real total separately (commentCountFrom says where it came from).
+ `;
+
 const execFileP = promisify(execFile);
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36';
 const YT_COOKIE = 'CONSENT=YES+1; SOCS=CAI';
 
 export const DEFAULTS = Object.freeze({
-  breakoutMultiple: 2,        // one episode at 2x its show's own median
-  breakoutMinViews: 5000,     // twice a median of 33 views is 66 views: a breakout also needs real numbers
-  clusterDays: 14,            // two independent sources in the last 14 days
+  breakoutMultiple: 2,
+  breakoutMinViews: 5000,
+  clusterDays: 14,
   whisperMaxMin: 15,
   argMinComments: 80,
   argMinRatio: 0.5,
@@ -122,7 +123,6 @@ async function get(url, { timeout = 15000, headers = {}, tries = 2 } = {}) {
       const res = await fetch(url, { headers: { 'User-Agent': UA, 'Accept-Language': 'en-US,en;q=0.9', ...headers }, signal: ctl.signal, redirect: 'follow' });
       const text = await res.text();
       clearTimeout(t);
-      // 404, 400 and 429 are answers, not glitches: retrying them only burns time
       if (res.ok || [400, 404, 429].includes(res.status)) return { ok: res.ok, status: res.status, text };
       last = { ok: false, status: res.status, text };
     } catch (e) {
@@ -154,13 +154,6 @@ async function ytdlp(args, { timeout = 120000 } = {}) {
   }
 }
 
-// ---- the source bank --------------------------------------------------------------------
-/**
- * The markdown form of the bank: one or more tables. Columns Show | Ring | YouTube | Apple | Notes
- * for shows, a table headed Subreddit for subreddits, a table headed Probe | Use | Words for the
- * vidIQ probe words (use is outliers or comments). YouTube is a verified channel id (UC...); a
- * @handle or channel url also works and the sweep resolves it.
- */
 export function parseBank(text = '') {
   const shows = []; const subs = []; const probes = [];
   let cols = null;
@@ -196,7 +189,6 @@ export function parseBank(text = '') {
   return { shows, subs, probes };
 }
 
-/** the bank from brand.yaml (research.podradar.shows / subreddits / probes), or its markdown file */
 export function bankFrom(project) {
   const file = projectGet(project, 'research.podradar.bank_file');
   if (file && project) {
@@ -222,7 +214,6 @@ export function appleGenres(project) {
   return Object.fromEntries(Object.entries(g).filter(([, id]) => Number(id) > 0).map(([k, id]) => [k, Number(id)]));
 }
 
-/** shows that three kills inside 90 days have muted for 30 days (podradar-state.mjs writes killed.json) */
 export function mutedShows(killed, d = today()) {
   const byShow = new Map();
   for (const k of killed || []) {
@@ -243,7 +234,6 @@ export function mutedShows(killed, d = today()) {
   return muted;
 }
 
-// ---- YouTube feeds ----------------------------------------------------------------------
 export function parseFeed(xml) {
   const head = xml.split('<entry>')[0];
   const title = decodeXml((head.match(/<author>\s*<name>([\s\S]*?)<\/name>/) || head.match(/<title>([\s\S]*?)<\/title>/) || [])[1] || '').trim();
@@ -265,8 +255,6 @@ export function parseFeed(xml) {
   return { title, entries };
 }
 
-// Share of an episode's first 30 days of views that has usually arrived by day N. An ASSUMPTION,
-// used only for `pace` (a projection for young episodes). `multiple` never uses it.
 const CURVE = [[0, 0], [1, 0.30], [2, 0.45], [3, 0.55], [5, 0.68], [7, 0.77], [10, 0.85], [14, 0.91], [21, 0.96], [30, 1]];
 export function shareByDay(age) {
   if (age >= 30) return 1;
@@ -301,7 +289,6 @@ async function channelFeed(channelId) {
   return { title: '', entries: [], via: 'none', error: r?.error || `feed HTTP ${r?.status}` };
 }
 
-/** a show's uploads against its own median. Young episodes stay out of the baseline whenever four settled ones exist. */
 export function measure(entries, days, { now = nowMs(), cfg = DEFAULTS } = {}) {
   const rows = entries.map((e) => {
     const age = e.published ? Math.max(0, (now - Date.parse(e.published)) / 86400_000) : null;
@@ -335,7 +322,6 @@ const slim = (e, show) => ({
   about: (e.description || '').replace(/\s+/g, ' ').slice(0, 320),
 });
 
-// ---- resolving a handle or url ------------------------------------------------------------
 async function idFromPage(url) {
   const r = await get(url, { headers: { Cookie: YT_COOKIE } });
   if (!r.ok) return null;
@@ -358,7 +344,6 @@ async function toChannelId(ref, cacheFile, { write = true } = {}) {
   return id;
 }
 
-// ---- Apple ------------------------------------------------------------------------------
 async function appleCharts(genres, country = 'us') {
   const charts = {}; const errors = [];
   const top = await get(`https://rss.marketingtools.apple.com/api/v2/${country}/podcasts/top/50/podcasts.json`);
@@ -383,7 +368,6 @@ function previousCharts(chartDir) {
   } catch { return null; }
 }
 
-/** chart rows against the last read: watchlist shows on a chart, climbers, newcomers */
 export function chartMoves(charts, prev, bankShows) {
   const byApple = new Map(bankShows.filter((s) => s.apple).map((s) => [s.apple, s.show]));
   const byName = new Map(bankShows.map((s) => [s.show.toLowerCase(), s.show]));
@@ -418,16 +402,10 @@ async function appleEpisodes(id, country = 'us') {
   } catch (e) { return { error: e.message, episodes: [] }; }
 }
 
-// ---- clusters (hints only) ----------------------------------------------------------------
 const CSTOP = new Set(`a an and are as at be been but by can did do does for from had has have he her his how i if in into is it its just me more most my no not of on or our out over she so than that the their them then there these they this to too up us was we were what when where which who why will with you your vs ft feat featuring episode ep podcast show interview full clip live part new best ever every year years day days week weeks month months today thing things way ways make makes made get gets got going go know need want really actually about after before here who's what's it's i'm don't can't won't all any one two three four five ten first last next big biggest real truth secret secrets why's how's guide explained official video watch says said talk talks talking told tells tell people person man guy woman world life time only long everyone everything anyone nobody minutes minute hours hour inside behind without never always stop start still level exactly here's heres whats thats dont cant wont isnt youre youll ive im again back down under many much less`.split(/\s+/));
 export function words(text) {
   return (text || '').toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9$%\s]/g, ' ').split(/\s+/).filter((w) => w.length > 2 && !CSTOP.has(w) && !/^\d+$/.test(w));
 }
-/**
- * A word is a hint when it is in the air NOW and was not before. Everything older than 14 days
- * is the background: words that sit in every show's back catalog score nothing, a word three
- * shows started using this fortnight scores high. Ranking by show count alone surfaces filler.
- */
 export function clusters(recent, older) {
   const termsOf = (title) => { const w = words(title); return new Set([...w, ...w.slice(0, -1).map((x, i) => `${x} ${w[i + 1]}`)]); };
   const bg = new Map();
@@ -457,8 +435,6 @@ export function clusters(recent, older) {
   return kept;
 }
 
-// ---- the Reddit arm -------------------------------------------------------------------------
-/** one subreddit's top posts -> rows with the argument signal */
 export function argumentRows(items, sub, { now = nowMs(), cfg = DEFAULTS } = {}) {
   const rows = (items || []).filter((p) => !p.stickied).map((p) => {
     const comments = p.numComments ?? 0;
@@ -475,7 +451,6 @@ export function argumentRows(items, sub, { now = nowMs(), cfg = DEFAULTS } = {})
   return { rows, hits, near };
 }
 
-// ---- captions and comments ------------------------------------------------------------------
 export function descriptionStamps(desc = '') {
   const out = [];
   for (const line of desc.split('\n')) {
@@ -507,13 +482,12 @@ async function captionTrack(info) {
     const j3 = list.find((x) => x.ext === 'json3');
     if (!j3?.url) continue;
     const r = await get(j3.url, { tries: 1 });
-    if (r.ok && r.text.trim().startsWith('{')) { try { return { segs: parseJson3(r.text) }; } catch { /* next track */ } }
+    if (r.ok && r.text.trim().startsWith('{')) { try { return { segs: parseJson3(r.text) }; } catch { } }
     if (r.status === 429) return { blocked: true };
   }
   return { none: true };
 }
 
-/** which paid transcription service the --whisper window uses, or null */
 export function whisperService() {
   for (const [id, name] of [['openai', 'OpenAI'], ['groq', 'Groq']]) { const e = WHISPER_ENGINES[id]; if (getKey(e.key)) return { name, url: e.url, model: e.model, key: e.key }; }
   return null;
@@ -522,7 +496,6 @@ export function whisperService() {
 export const DISAGREE = /\b(disagree|wrong|nonsense|terrible advice|bad advice|bad take|not true|isn'?t true|that'?s false|misleading|out of touch|clueless|ridiculous|bs|scam|grift|nope|hard pass|couldn'?t disagree|respectfully|with all due respect|this is why|the problem with|missed the point|misses the point|except that|but in reality|in the real world|survivorship)\b/i;
 export const PLUG = /\b(by [A-Z][a-z]+ [A-Z][a-z]+)\b[^.]{0,80}\b(pushed me|changed my|opened my eyes|helped me|taught me|showed me|game changer|must read|recommend)|\b(book|guide|ebook)\b[^.]{0,60}\bby [A-Z][a-z]+ [A-Z][a-z]+\b|\b(whatsapp|telegram|t\.me\/|dm me)\b/;
 
-/** yt-dlp comment rows -> the read: real comments, plugs, disagreement share, threads */
 export function readComments(rawComments) {
   const all = (rawComments || []).map((c) => {
     const text = String(c.text || '').replace(/\s+/g, ' ').trim();
@@ -543,20 +516,17 @@ export function readComments(rawComments) {
   };
 }
 
-// ---- gate P5, the AI test -------------------------------------------------------------------
 export const ANSWER_SYSTEM = 'You are a helpful assistant. Answer the question directly and completely, the way you would for a business owner who asked it. Keep it under 450 words.';
 export const GRADER_SYSTEM = 'You are a strict grader. You output JSON only.';
 export function gradePrompt(answer, beats) {
   return `ANSWER:\n"""\n${answer}\n"""\n\nPOINTS:\n${beats.map((b, i) => `${i + 1}. ${b}`).join('\n')}\n\nFor each point decide whether the ANSWER already makes that point. covered is true ONLY when the answer states the same idea with comparable specificity: the same mechanism, the same recommendation, or the same kind of number. A general gesture at the same subject area is NOT covered. Reply with JSON only, no prose, in exactly this shape: {"points":[{"n":1,"covered":true,"evidence":"a short quote from the answer, or empty"}]}`;
 }
-/** the verdict from graded points: fail when 2 or more of 3 to 4 beats are covered (1 or more of 2) */
 export function aiVerdict(beats, graded) {
   const out = beats.map((b, i) => { const p = graded.find((x) => Number(x.n) === i + 1) || {}; return { beat: b, covered: p.covered === true, evidence: String(p.evidence || '').slice(0, 200) }; });
   const covered = out.filter((b) => b.covered).length;
   const limit = beats.length === 2 ? 1 : 2;
   return { beats: out, covered, verdict: covered >= limit ? 'fail' : 'pass' };
 }
-/** two cold calls: the answer, then a grader (never the same call that wants the card) */
 export async function runAiTest(question, beats, { model = 'sonnet' } = {}) {
   const out = { question, beats: beats.map((b) => ({ beat: b, covered: null })), rule: 'fails when the cold answer already covers 2 or more beats (1 or more when only 2 beats were given)', verdict: 'unclear' };
   if (beats.length < 2) return { ...out, error: 'give 2 to 4 beats' };
@@ -579,11 +549,10 @@ export async function runAiTest(question, beats, { model = 'sonnet' } = {}) {
   return { ...out, ...v, meaning: v.verdict === 'fail' ? 'A plain AI already says this. No card.' : 'A plain AI does not get to the host\'s angle. The topic clears P5.' };
 }
 
-// ---- the commands ---------------------------------------------------------------------------
 export async function main(argv = process.argv.slice(2)) {
   const [cmd, ...rest] = positionals(argv, ['client', 'dir', 'days', 'ring', 'show', 'subs', 'limit', 'grep', 'from', 'to', 'chapter', 'max', 'beats', 'out', 'model']);
   if (!cmd || wantsHelp(argv)) {
-    console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('*/')[0].replace(/^#!.*\n\/\*\*?/, '').replace(/^ \* ?/gm, ''));
+    console.log(HELP);
     return cmd ? 0 : 1;
   }
   const st = await openState('podradar', { argv });
@@ -810,7 +779,7 @@ export async function main(argv = process.argv.slice(2)) {
     if (got.segs) { segs = got.segs; out.captions.source = 'caption track'; }
     else {
       const a = await ytdlp(['--skip-download', '--dump-json', '--no-playlist', '--extractor-args', 'youtube:player_client=android', url]);
-      if (a.ok) { try { got = await captionTrack(JSON.parse(a.out)); } catch { /* keep the first answer */ } }
+      if (a.ok) { try { got = await captionTrack(JSON.parse(a.out)); } catch { } }
       if (got.segs) { segs = got.segs; out.captions.source = 'caption track (android client)'; }
       else if (got.blocked) out.captions.blocked = 'YouTube answered 429 on the caption track. Chapters still give startAt; add --whisper with a window for the words.';
     }
@@ -846,7 +815,7 @@ export async function main(argv = process.argv.slice(2)) {
               out.window = { ...(out.window || {}), from, to, fromAt: clock(from), toAt: clock(to) };
             }
           } catch (e) { out.captions.whisper = `transcription failed: ${e.message}`; }
-          try { fs.unlinkSync(mp3); } catch { /* nothing to clean */ }
+          try { fs.unlinkSync(mp3); } catch { }
         }
       }
     }
@@ -879,13 +848,13 @@ export async function main(argv = process.argv.slice(2)) {
     const raw = `${base}.info.json`;
     if (!fs.existsSync(raw)) { print({ id, result: 'failed', error: y.err || 'yt-dlp wrote no file' }); return 0; }
     const info = JSON.parse(fs.readFileSync(raw, 'utf8'));
-    try { fs.unlinkSync(raw); } catch { /* the raw file is mostly formats we never need */ }
+    try { fs.unlinkSync(raw); } catch { }
     let total = { count: null, from: 'unknown: the watch page gave no total, so treat fetched as a floor' };
     const cap = readJson(path.join(CACHE, 'captions', `${id}.json`), null);
     if (cap && cap.comments != null) total = { count: cap.comments, from: 'the captions read of this video' };
     else {
       const d = await ytdlp(['--skip-download', '--dump-json', '--no-playlist', `https://www.youtube.com/watch?v=${id}`]);
-      if (d.ok) { try { const n = JSON.parse(d.out).comment_count; if (n != null) total = { count: n, from: 'watch page, this run' }; } catch { /* keep unknown */ } }
+      if (d.ok) { try { const n = JSON.parse(d.out).comment_count; if (n != null) total = { count: n, from: 'watch page, this run' }; } catch { } }
     }
     const read = readComments(info.comments);
     const out = { id, url: `https://www.youtube.com/watch?v=${id}`, title: info.title, channel: info.channel, views: info.view_count ?? null, likes: info.like_count ?? null, commentCount: total.count, commentCountFrom: total.from, ...read };

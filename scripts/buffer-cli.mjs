@@ -1,17 +1,4 @@
 #!/usr/bin/env node
-/**
- * buffer-cli.mjs: run the Buffer command line tool with the key from the publicist env
- * file, so the key never has to be typed, exported or shown.
- *
- *   node buffer-cli.mjs posts list --organization-id "$ORG" --output json
- *   node buffer-cli.mjs channels list --output json          (the channel ids for the env file)
- *   node buffer-cli.mjs --help
- *
- * Everything after the script name is passed to `buffer` unchanged. The literal word ORG in
- * an argument value is replaced by BUFFER_ORG_ID from the env file, so the id is never typed.
- * buffer-push.mjs is the way to CREATE posts; this is for reading the queue, looking up
- * channel ids, and turning a leftover scheduled post into a draft.
- */
 import { spawnSync } from 'node:child_process';
 import { getKey, loadEnv, bufferCmd } from '../lib/env.mjs';
 

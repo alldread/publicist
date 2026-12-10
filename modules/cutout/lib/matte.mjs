@@ -1,12 +1,3 @@
-// matte.mjs: the speaker as a gray matte video (white = the person), the layer every cutout look is built on.
-//
-// Two ways to make it, picked by matteVideo(..., {engine}):
-//   sam     SAM 3 tracks the person (and props you name, such as a microphone) through ComfyUI on the GPU box, at half
-//           size; buildAlpha scales it up and softens the edge. A green screen behind the person is keyed as well.
-//   local   MediaPipe's selfie segmenter on this computer (local_matte.py), frame by frame. No card needed.
-//   auto    sam when ComfyUI answers, else local (the default).
-// matteGaps() is the coverage check: a matte that loses the person for over half a second is refused, because the
-// cards would then draw ON the person while everything reports "behind".
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -26,12 +17,10 @@ export function probeVideo(file) {
   return { width: w, height: h, secs };
 }
 
-/** Coverage of a matte, frame by frame at 64x48: the stretches (seconds) where the person is missing. */
 export function matteGaps(alphaPath, fps = 30) {
   const raw = execFileSync(FF(), ['-v', 'error', '-i', alphaPath, '-vf', 'scale=64:48,format=gray', '-f', 'rawvideo', '-'], { maxBuffer: 1 << 28 });
   return gapsOf(raw, fps);
 }
-/** Pure part of matteGaps: raw 64x48 gray frames -> {frames, empty, spans}. */
 export function gapsOf(raw, fps = 30) {
   const n = Math.floor(raw.length / 3072), spans = [];
   let start = -1, empty = 0;
@@ -45,7 +34,6 @@ export function gapsOf(raw, fps = 30) {
   return { frames: n, empty, spans };
 }
 
-// Average RGB of a frame, optionally weighted by a matte (invert = measure what is NOT the person).
 function meanRGB(file, matteFile, at = 1, invert = false) {
   const grab = (f, fmt) => execFileSync(FF(), ['-v', 'error', '-ss', String(at), '-i', f, '-frames:v', '1', '-vf', 'scale=64:36', '-f', 'rawvideo', '-pix_fmt', fmt, '-'], { maxBuffer: 1 << 24 });
   const px = grab(file, 'rgb24'); const m = matteFile ? grab(matteFile, 'gray') : null;
@@ -57,10 +45,6 @@ function meanRGB(file, matteFile, at = 1, invert = false) {
   return n ? [r / n, g / n, b / n] : [0, 0, 0];
 }
 
-/**
- * SAM's half size matte -> a full size soft alpha. With a green screen behind the person, the screen is keyed too and
- * SAM's mask becomes the garbage matte (it throws away stands, lights and the screen's edges).
- */
 export function buildAlpha(clip, samMatte, out, info = probeVideo(clip)) {
   const { width: W, height: H, secs } = info;
   const screen = meanRGB(clip, samMatte, Math.min(1, secs / 2), true);
@@ -74,7 +58,6 @@ export function buildAlpha(clip, samMatte, out, info = probeVideo(clip)) {
   return { out, greenScreen: isGreen };
 }
 
-/** SAM 3 tracking through ComfyUI. subject: what to keep ("person, microphone, microphone stand"; up to 6 objects). */
 export async function samMatte(clip, out, { subject = 'person', label = 'the tracked cutout', onTick } = {}) {
   const problem = await comfyProblem();
   if (problem) throw new Error(`the SAM cutout needs ComfyUI: ${problem}`);
@@ -90,7 +73,6 @@ export async function samMatte(clip, out, { subject = 'person', label = 'the tra
   } finally { fs.rmSync(work, { recursive: true, force: true }); }
 }
 
-/** MediaPipe on this computer. Needs mediapipe and opencv in the publicist python (cutout/requirements.txt). */
 export async function localMatte(clip, out) {
   const model = await ensureModel('selfie_segmenter.tflite');
   const stdout = py([path.join(HERE, 'local_matte.py'), clip, out, model, '--ffmpeg', FF()], { what: 'the local cutout' });
@@ -98,7 +80,6 @@ export async function localMatte(clip, out) {
   return { out, engine: 'local', ...res };
 }
 
-/** The matte by the engine asked for: auto = SAM when ComfyUI answers, else local. */
 export async function matteVideo(clip, out, { engine = 'auto', subject = 'person', log = () => {} } = {}) {
   if (engine === 'sam') return samMatte(clip, out, { subject });
   if (engine === 'local') return localMatte(clip, out);
@@ -108,7 +89,6 @@ export async function matteVideo(clip, out, { engine = 'auto', subject = 'person
   return localMatte(clip, out);
 }
 
-/** Footage + gray matte -> VP9 WebM with alpha (what the studio plays above a card so the shoulder sits over it). */
 export function mergeAlpha(base, alpha, out, { crf = 28 } = {}) {
   const { width: w, height: h } = probeVideo(base);
   execFileSync(FF(), ['-y', '-loglevel', 'error', '-i', base, '-i', alpha,
