@@ -262,8 +262,8 @@ nothing. Every posting script has `--dry-run`, which needs no keys and sends not
 
 ## Work with me
 
-I build systems like this for creators and businesses, and I am open to podcasts and sponsorships. Reach me on
-GitHub at [@alldread](https://github.com/alldread).
+I build systems like this for creators and businesses, and I am open to jobs, podcasts and sponsorships.
+Write to me at [frasierstudio.com/hello](https://frasierstudio.com/hello). I read every message myself.
 
 ## Credits and license
 
