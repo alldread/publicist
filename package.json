@@ -1,0 +1,21 @@
+{
+  "name": "social-machine",
+  "version": "1.1.0",
+  "private": true,
+  "description": "A weekly content run for Claude Code: research, two review gates, short vertical clips, designed posts, captions and Buffer scheduling, one project file per client.",
+  "type": "module",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "doctor": "node scripts/doctor.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "@bufferapp/cli": "^1.1.0",
+    "buffer-cli-2": "npm:@bufferapp/cli@^2.6.1",
+    "playwright": "1.60.0",
+    "yaml": "^2.6.0"
+  }
+}

@@ -1,0 +1,190 @@
+# brand.yaml: everything the weekly run needs to know about ONE client.
+# This example is an invented client (not a real person or company). Copy the folder, or run
+# /social-setup, and change every value.
+#
+# RULE: no keys, tokens or ids in this file. Where an id is needed, write the NAME of the
+# variable that holds it in ~/.config/social-machine/.env (CAPS_AND_UNDERSCORES).
+
+name: Alex Sample                 # the person on camera, as the audience knows them
+slug: example                     # lowercase, no spaces; also the folder name
+brand_name: Example Garden Co     # the business behind the person
+site: https://example.com
+one_line: Alex Sample helps independent garden centers grow without discounting.
+
+handles:
+  instagram: "@alexsample.example"
+  facebook: "Example Garden Co"
+  youtube: "@alexsample.example"
+  tiktok: "@alexsample.example"
+
+watermark: "@alexsample.example"  # the only identity mark on a designed post
+
+audience:
+  who: Owners of independent garden centers and plant nurseries doing $500K to $5M a year.
+  wants: Steadier cash through the slow season, staff who stay, margins that survive the big box stores.
+  never: Talking down to staff or to small shops. Bragging about what the host owns.
+
+voice:
+  file: voice.md                  # how this person talks; read before writing any word
+  banned_phrases:
+    - game changer
+    - at the end of the day
+    - let that sink in
+    - unlock
+  house_rules:
+    - No hyphens or dashes used as punctuation.
+    - First person, plain words, short sentences.
+    - Real events and real numbers only. Never invent a story, a quote or a figure.
+
+brand:
+  colors:
+    ink: "#14201A"                # dark background and panels
+    paper: "#F6F3EA"              # light background
+    light: "#F6F3EA"              # light text on dark
+    accent: "#E0A526"             # the highlight (the starred aha, the spoken caption word)
+    accent_soft: "#F2C45A"
+    never: [purple, violet, pink] # colors that must not appear
+  fonts:
+    hook: Fraunces                # display face for hooks on the non bars looks
+    caption: Montserrat           # captions and the bars hook
+    body: Inter                   # body text on designed posts
+    # css_url: a Google Fonts css2 link that loads the faces above (optional; the default loads Fraunces and Montserrat)
+  design_notes: >
+    Calm, earthy, lots of air. One real photo of the subject on every post. No stock
+    illustrations, no generated backgrounds, no text over a face.
+
+content:
+  pillars:                        # what this person is known for; every piece maps to one
+    - Pricing and margin
+    - Seasonal cash flow
+    - Hiring and keeping staff
+    - Standing out next to the big box stores
+  interests:                      # personal interests that make honest hooks
+    - heirloom tomatoes
+    - trail running
+    - old pickup trucks
+  mix:
+    reach: 3                      # of every 4 directions, how many are broad appeal (stories, opinions, the interests)
+    core: 1                       # and how many teach the client's expertise head on
+  avoid:
+    - Politics.
+    - Stories about a named customer or employee.
+  search_seeds:                   # phrases to seed trend and keyword research
+    - garden center marketing
+    - plant nursery business
+    - retail margins small business
+
+sources:
+  podcast:
+    name: The Sample Garden Show
+    host: Alex Sample
+    type: riverside
+    studio_id_env: RIVERSIDE_STUDIO_ID_EXAMPLE
+    published_at: https://example.com/podcast
+    attribution_line: New episodes of The Sample Garden Show every Tuesday, wherever you get your podcasts.
+  coaching:
+    name: Growers Circle coaching calls
+    host: Alex Sample
+    type: vimeo
+    folder_id_env: VIMEO_FOLDER_ID_EXAMPLE
+    private: true                 # members on camera: their names and personal details never appear
+  newsletter:
+    name: The Potting Bench
+    archive_url: https://example.com/newsletter
+  competitors:                    # the real people this audience already watches
+    - name: Example Competitor One
+      youtube: "@examplecompetitorone"
+      instagram: examplecompetitorone
+    - name: Example Competitor Two
+      youtube: "@examplecompetitortwo"
+      instagram: examplecompetitortwo
+  outlets:                        # trade and interest outlets worth checking every week
+    - https://example.com/trade-news
+    - https://example.org/garden-retail
+
+channels:                         # each one names the env variable holding its Buffer channel id
+  instagram:
+    buffer_channel_env: BUFFER_CH_EXAMPLE_INSTAGRAM
+  facebook:
+    buffer_channel_env: BUFFER_CH_EXAMPLE_FACEBOOK
+  youtube:
+    buffer_channel_env: BUFFER_CH_EXAMPLE_YOUTUBE
+  tiktok:
+    buffer_channel_env: BUFFER_CH_EXAMPLE_TIKTOK
+
+posting:
+  timezone: America/Chicago       # an IANA zone name; daylight saving is handled for you
+  time: "09:00"                   # one post a day at this local time
+  skip_days: [sunday]
+  calendar_order: [text, clip, clip]   # repeats: a text post, then two clips of the person talking
+  clip_channels: [instagram, facebook, youtube]   # every new clip goes to these, the same day
+  youtube_category_id: "27"       # 27 = Education, 22 = People and Blogs
+  facebook_link: https://example.com   # Facebook has no "link in bio"; this is the real link used there
+  matrix:                         # how each kind of creative ships, per channel
+    clip:        { instagram: auto,   facebook: auto, youtube: auto }
+    silent_reel: { instagram: notify }                  # the owner adds music by hand, then cross posts
+    carousel:    { instagram: notify, facebook: auto }
+    static:      { instagram: auto,   facebook: auto }
+
+clips:
+  frame_16x9: bars                # the look for a 16:9 call recording
+  frame_vertical: full            # the look for vertical footage
+  target_seconds: [18, 32]
+  max_seconds: 40
+  hook_max_words: 6
+  per_week: 7                     # aim for at least this many clips in a batch
+  text_per_week: 4                # and about this many designed posts
+
+trials:                           # Instagram trial reels: each clip also goes to people who do not follow the account
+  enabled: false                  # off until you turn it on. On means up to three more reels per clip.
+  graduation: manual              # manual: Instagram never shares a trial to followers by itself. automatic: it may.
+  times: ["12:00", "18:00"]       # when trial reels go out, in the posting timezone (never on a skip day)
+  zoom_after_days: 7              # the zoomed in trial: this many days after the clip's main post
+  hook_after_days: 14             # the second hook trial: this many days after the clip's main post
+
+auto:                             # start the next week by itself when the schedule runs low
+  enabled: false                  # off until you turn it on AND install the job (week-auto.mjs install)
+  start_days: 4                   # start a run when the last scheduled post is this many days away
+  model: opus                     # the Claude model the unattended run uses
+  port: 7850                      # the review page's port on this computer
+  # review_url: https://...       # the address you open the review at from your phone, if you have set one up
+  # listen: 0.0.0.0               # only with review_url, and only on a private network: the page has no sign in
+  # extra_tools: []               # extra tool names the unattended run may use (for example a research connector)
+
+lead_magnets:                     # free things people can ask for by commenting a keyword
+  - id: podcast
+    label: Newest podcast episode
+    keyword: PODCAST
+    landing_url: https://example.com/podcast
+    fits: Any clip cut from the podcast.
+    cta_lines:
+      - Comment PODCAST and I will send you the newest episode.
+      - Want the full conversation? Comment PODCAST.
+  - id: newsletter
+    label: The Potting Bench newsletter
+    keyword: NEWSLETTER
+    landing_url: https://example.com/newsletter
+    fits: Any post that comes from a newsletter issue.
+    cta_lines:
+      - Comment NEWSLETTER and I will send you this week's issue.
+  - id: pricing
+    label: The seasonal pricing worksheet
+    keyword: PRICING
+    landing_url: https://example.com/pricing-worksheet
+    fits: Posts about pricing, margin or discounting.
+    cta_lines:
+      - Comment PRICING and I will send you the worksheet I use.
+      - The worksheet is free. Comment PRICING.
+
+archive:
+  drive_folder_env: DRIVE_FOLDER_ID_EXAMPLE   # the Google Drive folder finished creatives are kept in
+
+paths:                            # relative to this folder unless they start with / or ~
+  output: weeks                   # one folder per run: weeks/YYYY-MM-DD/
+  ledger: ledger.md               # what was watched, covered, clipped and posted (the no repeats list)
+  research_archive: research/archive.md
+  competitor_watch: research/competitor-watch.md
+  caption_swipe: research/caption-swipe.md
+  podcast_catalog: catalogs/podcast.md
+  coaching_catalog: catalogs/coaching.md
+  tags: catalogs/tags

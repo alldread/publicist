@@ -1,0 +1,12 @@
+# Python packages for the two helper scripts. Installed by `node scripts/doctor.mjs --install`
+# into a private environment at ~/.config/social-machine/venv (never system wide).
+
+# facecrop.py: find the speaker's face and frame the crop
+opencv-python-headless>=4.9
+numpy>=1.26
+
+# filler-words.py: the um detector (a forced aligner). Large: torch is about 1 GB.
+# The wav2vec2 weights (about 360 MB) download once on first use.
+torch>=2.2
+torchaudio>=2.2
+soundfile>=0.12

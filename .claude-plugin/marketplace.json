@@ -1,0 +1,14 @@
+{
+  "name": "social-machine",
+  "owner": {
+    "name": "Social Machine maintainers"
+  },
+  "description": "The Social Machine plugin: a weekly content run for Claude Code, one project file per client.",
+  "plugins": [
+    {
+      "name": "social-machine",
+      "source": "./",
+      "description": "Research, two review gates, clips, designed posts, captions and Buffer scheduling."
+    }
+  ]
+}

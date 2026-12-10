@@ -1,0 +1,923 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Content week review</title>
+<style>
+/* This file is copied on its own into every gate folder, so it stays ONE self contained file:
+   inline CSS and JS, system font, no CDN, no web fonts. The token block below is the same one
+   review-server.mjs carries for its "Submitted" page; change both together. */
+/* TOKENS:START */
+:root{
+  color-scheme: light;
+  --bg:#F2F2F0; --surface:#FFFFFF; --surface-2:#F7F7F5; --surface-3:#EBEBE8;
+  --ink:#111113; --ink-2:#48484C; --ink-3:#66666B;
+  --line:#DDDDD9; --line-strong:#8A8A8E;
+  --gold:#EBB94A; --on-gold:#141417; --gold-ink:#7A5600; --gold-soft:#FBF1D9; --gold-edge:#9C7010;
+  --good:#176B3A; --good-soft:#E3F2E8; --bad:#B3261E; --bad-soft:#FBE9E7;
+  --warn:#8A5A00; --warn-soft:#FBF1D9;
+  --scrim:rgb(0 0 0 / .42);
+  --shadow-chrome:0 8px 30px rgb(0 0 0 / .12);
+
+  --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display",system-ui,"Segoe UI",Roboto,sans-serif;
+  --font-round:ui-rounded,"SF Pro Rounded",-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
+
+  /* text size switch: Regular 1, Large 1.15, TV 1.35 (set on <html> as --ts) */
+  --ts:1;
+  --t-cap:.85rem; --t-sub:.94rem; --t-body:1rem; --t-lead:1.18rem;
+  --t-h3:1.35rem; --t-h2:1.7rem; --t-h1:2.1rem; --t-large:2.6rem; --t-num:3.1rem;
+
+  --s-1:.25rem; --s-2:.5rem; --s-3:.75rem; --s-4:1rem; --s-5:1.25rem; --s-6:1.5rem;
+  --s-8:2rem; --s-10:2.5rem; --s-12:3rem; --s-16:4rem;
+  --gutter:clamp(16px,2.2vw,40px); --gap:clamp(12px,1.4vw,24px); --pad:clamp(16px,1.25rem,32px);
+
+  /* concentric corners: a nested radius = the outer radius minus the gap between them, with a floor */
+  --r-chrome:28px; --r-card:22px; --r-floor:8px; --r-pill:999px;
+
+  --tap:44px;
+  --ease:cubic-bezier(.2,.8,.2,1); --d-1:120ms; --d-2:220ms; --d-3:380ms;
+}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --bg:#0E0E10; --surface:#1A1A1C; --surface-2:#242427; --surface-3:#2E2E31;
+  --ink:#F5F5F2; --ink-2:#C6C6C2; --ink-3:#9C9C98;
+  --line:#2C2C2F; --line-strong:#77777B;
+  --gold:#EBB94A; --on-gold:#141417; --gold-ink:#EBB94A; --gold-soft:#33290F; --gold-edge:transparent;
+  --good:#4CC27D; --good-soft:#13301F; --bad:#FF6B5E; --bad-soft:#3A1613;
+  --warn:#EBB94A; --warn-soft:#33290F;
+  --scrim:rgb(0 0 0 / .6);
+  --shadow-chrome:0 8px 30px rgb(0 0 0 / .5);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme]){
+    color-scheme: dark;
+    --bg:#0E0E10; --surface:#1A1A1C; --surface-2:#242427; --surface-3:#2E2E31;
+    --ink:#F5F5F2; --ink-2:#C6C6C2; --ink-3:#9C9C98;
+    --line:#2C2C2F; --line-strong:#77777B;
+    --gold:#EBB94A; --on-gold:#141417; --gold-ink:#EBB94A; --gold-soft:#33290F; --gold-edge:transparent;
+    --good:#4CC27D; --good-soft:#13301F; --bad:#FF6B5E; --bad-soft:#3A1613;
+    --warn:#EBB94A; --warn-soft:#33290F;
+    --scrim:rgb(0 0 0 / .6);
+    --shadow-chrome:0 8px 30px rgb(0 0 0 / .5);
+  }
+}
+html{font-size:calc(clamp(17px, 15.73px + 0.327vw, 22px) * var(--ts,1))}
+html[data-ts="large"]{--ts:1.15}
+html[data-ts="tv"]{--ts:1.35; --tap:56px}
+/* TOKENS:END */
+
+/* short names -> tokens. Some rules and a few inline styles use these names;
+   they stay alive as aliases so nothing falls back to an unset color. Aliases follow the theme
+   on their own because they point at the tokens above. */
+:root{
+  --panel:var(--surface); --panel-2:var(--surface-2);
+  --dim:var(--ink-2); --faint:var(--ink-3);
+  --amber:var(--gold-ink); --emerald:var(--good); --clay:var(--bad);
+  --serif:var(--font); --ui:var(--font); --mono:var(--font);
+}
+/* the site's own additions to the tokens (they sit under the END marker in tokens.css), copied here
+   so pills, buttons and play buttons are drawn exactly like the site's. Same names, same values. */
+:root{
+  --t-cap:max(14.5px,.85rem);               /* the floor: nothing on this page is under 14.5px */
+  --on-media:#FFFFFF; --media-dim:rgb(0 0 0 / .55);
+  --fill:var(--surface-3); --fill-2:var(--line);
+  --measure:44rem;
+}
+@supports (color:color-mix(in srgb, red 50%, blue)){
+  :root{
+    --fill:color-mix(in srgb, var(--ink) 8%, transparent);
+    --fill-2:color-mix(in srgb, var(--ink) 15%, transparent);
+  }
+}
+/* gate only helpers (not part of the shared tokens) */
+:root{
+  --on-good:#FFFFFF; --on-bad:#FFFFFF;      /* text ON a --good / --bad fill */
+  --r-in:max(var(--r-floor),calc(var(--r-card) - var(--pad)));   /* concentric: card radius minus card padding */
+  --bar:6rem;                               /* room the fixed submit bar needs at the bottom */
+}
+/* dark: --good and --bad turn LIGHT (they are text colors on dark), so text on those fills goes near black,
+   the same near black the gold fills carry (white on #4CC27D would be 2.2 to 1) */
+@media (prefers-color-scheme: dark){ :root:not([data-theme]){ --on-good:var(--on-gold); --on-bad:var(--on-gold); } }
+:root[data-theme="dark"]{ --on-good:var(--on-gold); --on-bad:var(--on-gold); }
+
+*,*::before,*::after{box-sizing:border-box}
+/* many rules below set display, which beats the browser's own [hidden] rule */
+[hidden]{display:none !important}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);overflow-x:clip}
+body{font:400 var(--t-body)/1.5 var(--font);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;font-synthesis:none;overflow-wrap:break-word}
+button,input,select,textarea{font:inherit;color:inherit;letter-spacing:inherit}
+button{-webkit-appearance:none;appearance:none;background:none;border:0;border-radius:0;padding:0;text-align:inherit;cursor:pointer;touch-action:manipulation}
+button[disabled]{cursor:default}
+a,a.lnk>span{color:inherit;text-decoration-line:underline;text-decoration-thickness:max(1px,.07em);text-underline-offset:.2em;text-decoration-color:var(--line-strong)}
+a:hover,a.lnk:hover>span{text-decoration-color:currentColor}
+a.lnk{text-decoration-line:none}
+a.lnk.linkchip>span{text-decoration-line:none}
+p{text-wrap:pretty}
+::selection{background:var(--gold);color:var(--on-gold)}
+:focus{outline:none}
+:focus-visible{outline:2px solid var(--gold-ink);outline-offset:2px}
+.ico{width:1.15em;height:1.15em;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.18em}
+.wrap{padding:0 var(--gutter) calc(var(--bar) + var(--s-12))}
+
+/* masthead: a large title that scrolls away; only the tab bar under it stays pinned */
+header.mast{padding:var(--s-8) 0 var(--s-3)}
+.eyebrow{font-size:var(--t-sub);line-height:1.3;font-weight:600;color:var(--ink-3)}
+.brand{margin:.08em 0 0;font-size:var(--t-large);line-height:1.06;font-weight:800;letter-spacing:-.022em;text-wrap:balance}
+.dateline{margin-top:var(--s-2);line-height:1.45;color:var(--ink-2);max-width:var(--measure)}
+.dateline:empty{display:none}
+.kicker{margin-top:var(--s-1);line-height:1.45;color:var(--ink-3);max-width:var(--measure)}
+
+/* tabs (research mode only): a pinned bar holding one segmented switch, the chosen page in gold.
+   Each button is one tap target tall (44px); the pill you see is drawn 3px inside it.
+   GOTCHA: the gold is the button's OWN background, clipped inside a 3px clear border. It used to be
+   painted by a ::before layer, and then the --on-gold text sat, as far as the page knows, on the
+   bare page (near black on near black in dark mode for anything that reads colors, forced colors
+   included). Text colored for a gold fill must only ever sit on an element that IS gold. */
+.tabbar{position:sticky;top:0;z-index:20;margin:0 calc(var(--gutter) * -1);padding:var(--s-2) var(--gutter);background:var(--bg);transition:box-shadow var(--d-1) linear}
+.tabbar.stuck{box-shadow:0 1px 0 var(--line)}   /* the hairline shows only while the page runs under the pinned bar (pinLine below) */
+.tabbar:has(.tabs[hidden]){display:none}
+.tabs{display:inline-flex;align-items:stretch;gap:2px;max-width:100%;padding:0 3px;border-radius:var(--r-pill);background:var(--fill);overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:.45em;min-height:var(--tap);padding:.2rem 1.05rem;
+  border:3px solid transparent;border-inline-width:0;background-clip:padding-box;border-radius:var(--r-pill);
+  color:var(--ink-2);font-size:var(--t-sub);line-height:1.15;font-weight:600;white-space:nowrap;transition:color var(--d-1) linear,background-color var(--d-1) linear}
+.tabs button:hover{color:var(--ink)}
+.tabs button.active{background-color:var(--gold);color:var(--on-gold);box-shadow:inset 0 0 0 1px var(--gold-edge)}
+/* the count on a tab is the site's bubble: gold while something is left to decide */
+.tabs .tcount{display:inline-flex;align-items:center;justify-content:center;flex:none;min-width:1.4rem;height:1.4rem;padding:0 .38rem;border-radius:var(--r-pill);
+  background:var(--fill-2);color:var(--ink-2);font:700 var(--t-cap)/1 var(--font-round);font-variant-numeric:tabular-nums;white-space:nowrap}
+.tabs .tcount:empty{display:none}
+.tabs .tcount.warn{background:var(--gold);color:var(--on-gold);box-shadow:inset 0 0 0 1px var(--gold-edge)}
+.tabs .tcount.done{background:var(--good-soft);color:var(--good)}
+.tabs button.active .tcount{background:var(--on-gold);color:var(--gold);box-shadow:none}   /* on the gold pill it flips, or it would vanish */
+.tabpane{display:none}
+.tabpane.active{display:block;animation:panein var(--d-2) var(--ease)}
+@keyframes panein{from{opacity:0}to{opacity:1}}
+
+/* section */
+section{margin-top:var(--s-12)}
+#root>section:first-child,.tabpane>section:first-child,.tabpane>.note-card+section,#root>.note-card+section{margin-top:var(--s-6)}
+.sec-head{margin-bottom:var(--s-5)}
+.sec-title{margin:0;font-size:var(--t-h2);line-height:1.16;font-weight:700;letter-spacing:-.018em;text-wrap:balance}
+.sec-note{margin:var(--s-1) 0 0;line-height:1.45;color:var(--ink-2);max-width:var(--measure)}
+.sec-note+.sec-note{color:var(--ink-3)}
+
+/* grids. cols2 = 2 up from 900px; wide3 adds a third column from 1600px; from1100 = 2 up from 1100px */
+.grid{display:grid;gap:var(--gap)}
+.grid>*{min-width:0}
+.grid.loose{align-items:start}   /* reading cards keep their own height; decision cards stretch so the buttons line up */
+@media(min-width:900px){.grid.cols2{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:1100px){.grid.from1100{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:1600px){.grid.wide3{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* card: flat, hairline edge. Anything nested inside uses --r-in so the corners run parallel */
+.card{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);padding:var(--pad);display:flex;flex-direction:column;gap:var(--s-4);min-width:0;
+  transition:border-color var(--d-2) var(--ease),box-shadow var(--d-2) var(--ease)}
+.card.approved{border-color:var(--good);box-shadow:inset 0 0 0 1px var(--good)}
+.card.fixing{border-color:var(--warn);box-shadow:inset 0 0 0 1px var(--warn)}
+.toggle .fix.on-fix{background:var(--warn);color:#111;border-color:var(--warn)}
+.card.rejected>*:not(.toggle){opacity:.42}
+.card-top{display:flex;align-items:center;justify-content:space-between;gap:var(--s-2) var(--s-3);flex-wrap:wrap;min-height:1.7rem}
+.card .idx{font-size:var(--t-sub);line-height:1.3;font-weight:600;color:var(--ink-3)}
+.hook{font-size:var(--t-h3);line-height:1.22;font-weight:700;letter-spacing:-.012em;text-wrap:balance}
+.label{display:block;font-size:var(--t-cap);line-height:1.3;font-weight:600;color:var(--ink-3)}
+.body-txt{line-height:1.5}
+.muted{color:var(--ink-2);line-height:1.5}
+.pre{white-space:pre-wrap}
+.blk{display:flex;flex-direction:column;gap:var(--s-1);min-width:0}
+.quote{position:relative;padding-left:1.15em;font-size:var(--t-lead);line-height:1.36;font-weight:600;text-wrap:pretty}
+.quote::before{content:"\201C";position:absolute;left:0;top:-.06em;font-size:1.9em;line-height:1;font-weight:700;color:var(--ink-3)}
+
+/* chips are the site's pills: small capsule labels, never buttons */
+.chips{display:flex;gap:var(--s-2);flex-wrap:wrap;align-items:center}
+.chip{display:inline-flex;align-items:center;min-height:1.7rem;max-width:100%;padding:.1rem .7rem;border-radius:.85rem;background:var(--fill);
+  color:var(--ink-2);font-size:var(--t-cap);font-weight:600;line-height:1.2}
+.chip.good,.chip.reach{background:var(--good-soft);color:var(--good)}
+.chip.warn,.chip.core,.chip.amber{background:var(--warn-soft);color:var(--warn)}
+.chip.bad{background:var(--bad-soft);color:var(--bad)}
+.chip.new{background:var(--gold);color:var(--on-gold);box-shadow:inset 0 0 0 1px var(--gold-edge)}
+
+/* a label with its value under it */
+.kv{display:flex;flex-direction:column;gap:var(--s-3);margin:0;min-width:0}
+.kv>div{display:flex;flex-direction:column;gap:.1rem;min-width:0}
+.kv dt{font-size:var(--t-cap);line-height:1.3;font-weight:600;color:var(--ink-3)}
+.kv dd{margin:0;min-width:0;line-height:1.45}
+
+/* nested box */
+.well,.gold,.igblock{display:flex;flex-direction:column;gap:var(--s-1);min-width:0;background:var(--surface-2);border-radius:var(--r-in);padding:var(--s-3) var(--s-4);line-height:1.5}
+.well ol,.well ul{margin:0;padding-left:1.3em}
+.well li+li{margin-top:var(--s-2)}
+.sides{display:grid;gap:var(--s-3)}
+@media(min-width:720px){.sides{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* plain capsule buttons (the site's .btn): copy, previous and next, links that open something */
+.links{display:flex;flex-wrap:wrap;gap:var(--s-2);align-items:center}
+.links .label{flex:0 0 100%}
+.linkchip,.carousel-nav button,.copy{display:inline-flex;align-items:center;justify-content:center;gap:.45em;min-height:var(--tap);min-width:var(--tap);max-width:100%;padding:.3rem 1.15rem;
+  border-radius:calc(var(--tap) / 2);background:var(--fill);color:var(--ink);font-size:var(--t-sub);line-height:1.2;font-weight:600;text-decoration:none;transition:background-color var(--d-1) linear,opacity var(--d-1) linear}
+.linkchip .ico{color:var(--ink-3)}
+@media (hover:hover){ .linkchip:hover,.carousel-nav button:hover,.copy:hover,.toggle button:hover{background:var(--fill-2)} }
+.linkchip:active,.carousel-nav button:active,.copy:active,.toggle button:active,.btn:active,.undec:active{opacity:.72}
+.card>.copy{align-self:flex-start}
+
+/* the week's read */
+.read-item{flex-direction:row;align-items:flex-start;gap:var(--s-4)}
+.read-item .n{flex:none;display:grid;place-items:center;width:2.1rem;height:2.1rem;border-radius:50%;background:var(--fill);color:var(--ink);font:700 var(--t-body)/1 var(--font-round)}
+.read-item .t{font-size:var(--t-lead);line-height:1.4;min-width:0}
+
+/* reading stack: rows split by hairlines, each one a tap target tall. Drawn like the site's .list-row: the row
+   reaches --s-3 past the words on both sides so its hover fill does not hug them (its corner is the card's
+   inner corner plus that --s-3), and the hairline is its own layer, inset by the same --s-3 so it lines up
+   with the words instead of running out past them */
+.stack-group{display:flex;flex-direction:column}
+.stack-group+.stack-group{margin-top:var(--s-4)}
+.stack-group .g{font-size:var(--t-cap);font-weight:600;color:var(--ink-3);margin-bottom:var(--s-1)}
+.stack-group .g:empty{display:none}
+.stack-group a{position:relative;display:flex;align-items:center;justify-content:space-between;gap:var(--s-4);min-height:var(--tap);padding:var(--s-2) var(--s-3);margin:0 calc(var(--s-3) * -1);
+  border-radius:max(var(--r-floor),calc(var(--r-card) - var(--pad) + var(--s-3)));color:var(--ink);text-decoration:none}
+.stack-group a+a::before{content:"";position:absolute;top:0;left:var(--s-3);right:var(--s-3);border-top:1px solid var(--line)}
+@media (hover:hover){ .stack-group a:hover{background:var(--fill)} .stack-group a:hover::before,.stack-group a:hover+a::before{border-top-color:transparent} }
+.stack-group a .ico{color:var(--ink-3)}
+
+/* directions summary strip: one flat card of numbers, redrawn after every decision */
+.dir-strip{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s-4);margin-bottom:var(--gap);
+  background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);padding:var(--s-4) var(--pad)}
+.dir-strip:empty{display:none}
+@media(min-width:720px){.dir-strip{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(min-width:1280px){.dir-strip{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}}   /* one row, however many numbers there are */
+.stat{display:flex;flex-direction:column;gap:2px;min-width:0}
+.stat b{font:700 var(--t-h2)/1.1 var(--font-round);letter-spacing:-.025em;font-variant-numeric:tabular-nums;color:var(--ink)}
+.stat span{font-size:var(--t-sub);font-weight:600;color:var(--ink-2);line-height:1.3}
+.stat.good b{color:var(--good)} .stat.bad b{color:var(--bad)} .stat.warn b{color:var(--warn)}
+
+/* note from the run (data.json "note") */
+.note-card{margin-top:var(--s-6);max-width:calc(var(--measure) + 2 * var(--pad) + 2px)}   /* as wide as its words: a full width card with a short text column read as half empty */
+.note-txt{color:var(--ink-2);max-width:var(--measure);line-height:1.5}
+.note-txt.clamped{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden}
+.note-txt.clamped{-webkit-line-clamp:3;line-clamp:3}
+
+/* the site's "More" text button. The negative margin keeps the 44px target from pushing its neighbours apart */
+.morebtn{display:inline-flex;align-items:center;align-self:flex-start;min-width:var(--tap);min-height:var(--tap);margin-block:calc((var(--tap) - 1.5rem) / -2);
+  font-weight:600;color:var(--ink);text-decoration:underline;text-decoration-thickness:max(1px,.07em);text-underline-offset:.2em;text-decoration-color:var(--line-strong)}
+
+/* undecided jump + pulse */
+.undec{display:inline-flex;align-items:center;gap:.35em;min-height:var(--tap);padding:.3rem 1.15rem;border-radius:var(--r-pill);background:var(--warn-soft);color:var(--warn);
+  font-size:var(--t-sub);line-height:1.2;font-weight:600;white-space:nowrap}
+.count .ok{color:var(--good);font-weight:600}
+@keyframes cardpulse{0%{outline-color:var(--gold);outline-offset:0}100%{outline-color:transparent;outline-offset:14px}}
+.card.pulse{outline:3px solid var(--gold);animation:cardpulse 1s ease-out 2 both}
+
+/* media. The box is a quiet well with a hairline inside its edge (a white slide must not melt into a white
+   card); tall clips are capped so a whole 9:16 frame fits on screen */
+.media{position:relative;display:flex;justify-content:center;align-items:center;border-radius:var(--r-in);overflow:hidden;background:var(--surface-3);color:var(--on-media)}
+.media::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px var(--fill-2);pointer-events:none}
+.media img,.media video{display:block;width:auto;height:auto;max-width:100%;max-height:min(62vh,36rem)}
+.media video{aspect-ratio:auto 9/16;background:#000}
+.yt{position:relative;flex:1 1 100%;aspect-ratio:16/9;cursor:pointer;background-color:#000;background-size:cover;background-position:center}
+.yt .play{position:absolute;inset:0;margin:auto;display:grid;place-items:center;width:min(3.4rem,46%);aspect-ratio:1;border-radius:50%;background:var(--media-dim);color:var(--on-media)}
+.yt .play .ico{width:52%;height:52%;fill:currentColor;stroke:none;vertical-align:0}
+.yt iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.carousel-nav{display:flex;justify-content:space-between;align-items:center;gap:var(--s-3);margin-top:calc(var(--s-2) * -1);color:var(--ink-2);font-size:var(--t-sub);font-weight:600;font-variant-numeric:tabular-nums}
+
+/* editable fields (the site's .field) */
+textarea,input,select{display:block;width:100%;min-height:var(--tap);padding:.55rem .9rem;border:1px solid var(--line-strong);border-radius:var(--r-in);background:var(--surface);color:var(--ink);
+  font-size:var(--t-body);line-height:1.4;resize:vertical}
+textarea::placeholder{color:var(--ink-3);opacity:1}
+textarea{min-height:4.6rem}   /* fit() below grows each box to its text */
+textarea.cap{min-height:6rem}
+.field{display:flex;flex-direction:column;gap:var(--s-1);min-width:0}
+.row2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr));gap:var(--s-3)}   /* side by side only when both fit their text */
+.sel{position:relative;display:block}
+.sel select{-webkit-appearance:none;appearance:none;padding-right:2.6rem;text-overflow:ellipsis;resize:none;cursor:pointer}
+.sel::after{content:"";position:absolute;right:1.05rem;top:50%;width:.55rem;height:.55rem;border-right:2px solid var(--ink-2);border-bottom:2px solid var(--ink-2);transform:translateY(-70%) rotate(45deg);pointer-events:none}
+
+/* approve toggle: both neutral until one is chosen, then the chosen one fills */
+.toggle{display:flex;gap:var(--s-3);margin-top:auto}
+.toggle button{flex:1;display:inline-flex;align-items:center;justify-content:center;min-height:max(var(--tap),3rem);padding:.3rem 1rem;border-radius:var(--r-pill);
+  background:var(--fill);color:var(--ink);line-height:1.15;font-weight:600;text-align:center;transition:background-color var(--d-1) linear,color var(--d-1) linear,opacity var(--d-1) linear}
+.toggle button.on-approve,.toggle button.on-approve:hover{background:var(--good);color:var(--on-good)}
+.toggle button.on-reject,.toggle button.on-reject:hover{background:var(--bad);color:var(--on-bad)}
+
+
+/* bank cards */
+.idea .t{font-size:var(--t-h3);line-height:1.22;font-weight:700;letter-spacing:-.012em;text-wrap:balance}
+.idea .d{color:var(--ink-2);line-height:1.5}
+.idea .d.pre{color:var(--ink)}   /* a script is read word for word, so it gets the full ink */
+.who{display:flex;flex-direction:column;gap:var(--s-1)}
+
+/* submit bar: flat and SOLID, hairline on top. GOTCHA: no glass here on purpose (the site's bars are 72%
+   glass). These bars sit on top of captions and replies being edited, and an engine that accepts
+   backdrop-filter but does not paint the blur (headless WebKit does exactly that, so every test shot
+   did) shows that text straight through the counts and the Submit button. At the 88% fill it once
+   used, real glass looked the same as solid anyway */
+.submitbar{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--surface);border-top:1px solid var(--line);
+  padding:var(--s-3) var(--gutter) calc(var(--s-3) + env(safe-area-inset-bottom,0px))}
+.submitbar .inner{display:flex;align-items:center;gap:var(--s-3) var(--s-4);flex-wrap:wrap}
+.count{display:flex;align-items:center;gap:var(--s-2) var(--s-4);flex-wrap:wrap;color:var(--ink-2)}
+.count .noun{font-weight:700;color:var(--ink)}
+/* the counts are plain words with a rounded numeral, so the only capsules in the bar are the two you can press */
+.tally{display:inline-flex;align-items:baseline;gap:.3em;font-weight:600;color:var(--ink-2);white-space:nowrap}
+.tally b{font:700 var(--t-lead)/1 var(--font-round);font-variant-numeric:tabular-nums;color:var(--ink)}
+.tally.good b{color:var(--good)} .tally.bad b{color:var(--bad)}
+.spacer{flex:1}
+.deftime{display:flex;align-items:center;gap:var(--s-2);font-size:var(--t-sub);font-weight:600;color:var(--ink-3)}
+.deftime input{width:auto}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:max(var(--tap),3.25rem);padding:.3rem 1.9rem;border-radius:var(--r-pill);background:var(--gold);color:var(--on-gold);
+  box-shadow:inset 0 0 0 1px var(--gold-edge);line-height:1.15;font-weight:700;text-align:center;transition:background-color var(--d-1) linear,opacity var(--d-1) linear}
+.btn[disabled]{opacity:.45;pointer-events:none}
+@supports (background:color-mix(in srgb,red 50%,transparent)){
+  @media (hover:hover){ .btn:hover{background:color-mix(in srgb,var(--gold) 88%,var(--on-gold))} }
+}
+/* narrow screens: the counts and the button share the rows, so the bar stays two rows tall */
+@media(max-width:719px){
+  :root{--bar:9rem}
+  .count{display:contents}
+  .count .noun,.spacer{display:none}
+  .btn{flex:1 1 9rem;padding:.3rem 1rem}
+  .tabs button{padding:.2rem .8rem}
+}
+
+/* overlay */
+.overlay{position:fixed;inset:0;z-index:50;background:var(--bg);display:none;place-items:center;text-align:center;padding:var(--gutter)}
+.overlay.show{display:grid}
+.overlay h2{margin:0 0 var(--s-3);font-size:var(--t-h1);line-height:1.1;font-weight:700;letter-spacing:-.02em}
+.overlay p{margin:0 auto;color:var(--ink-2);max-width:32rem;font-size:var(--t-lead);line-height:1.4}
+.overlay .check{display:grid;place-items:center;width:5.5rem;height:3.5rem;margin:0 auto var(--s-6);border-radius:var(--r-pill);background:var(--gold);color:var(--on-gold);box-shadow:inset 0 0 0 1px var(--gold-edge)}
+.overlay .check .ico{width:1.9rem;height:1.9rem;stroke-width:2.4}
+.loading{padding:var(--s-16) 0;text-align:center;color:var(--ink-2);font-size:var(--t-lead)}
+
+@media (prefers-reduced-motion:no-preference){
+  .btn,.toggle button,.copy,.linkchip,.carousel-nav button{transition:background-color var(--d-1) linear,color var(--d-1) linear,opacity var(--d-1) linear,transform var(--d-2) var(--ease)}
+  .btn:active,.toggle button:active,.copy:active,.carousel-nav button:active{transform:scale(.97)}
+}
+@media (prefers-reduced-motion:reduce){
+  *{transition:none!important}
+  .tabpane.active,.card.pulse{animation:none}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="mast">
+    <div class="eyebrow" id="eyebrow">Content week</div>
+    <h1 class="brand"><span id="brand-name">Content week</span></h1>
+    <div class="dateline" id="dateline"></div>
+    <div class="kicker" id="gate-kicker">Review</div>
+  </header>
+  <div class="tabbar"><nav class="tabs" id="tabs" hidden></nav></div>
+  <main id="root"><div class="loading">Loading the week…</div></main>
+</div>
+
+<div class="submitbar">
+  <div class="inner">
+    <div class="count" id="countWrap"><b id="approvedCount">0</b> approved <span id="totalCount"></span></div>
+    <div class="spacer"></div>
+    <!-- never shown (no card renders a time field: the calendar is built after approval), but wire() still attaches to #defTime: keep the element -->
+    <div class="deftime" id="deftimeWrap" style="display:none">Default time <input type="datetime-local" id="defTime"></div>
+    <button class="btn" id="submitBtn" disabled>Submit</button>
+  </div>
+</div>
+
+<div class="overlay" id="overlay">
+  <div>
+    <div class="check"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></div>
+    <h2 id="ovTitle">Submitted.</h2>
+    <p id="ovMsg">Your choices were sent back to Claude. You can close this tab and go back to the chat.</p>
+  </div>
+</div>
+
+<script>
+const state = { mode:null, items:{}, armedAt:0, storageKey:null }; // items[id] = {decision:'approve'|'fix'|'reject'|null, caption, time, channel, note, magnet}
+const $ = (s,el=document)=>el.querySelector(s);
+const esc = s => String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+
+const ICO = {
+  open:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7h9v9"/><path d="M17 7 7 17"/></svg>',
+  down:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>',
+  play:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.6v12.8a1.1 1.1 0 0 0 1.68.94l10.2-6.4a1.1 1.1 0 0 0 0-1.88L9.68 4.66A1.1 1.1 0 0 0 8 5.6z"/></svg>'
+};
+
+function chip(t,cls=''){ return `<span class="chip ${cls}">${esc(t)}</span>`; }
+const fmtDur = s => s==null?'':Math.floor(s/60)+':'+String(Math.round(s%60)).padStart(2,'0');
+const laneOf = x => x.lane||'';
+const sentence = s => { s=String(s==null?'':s); return s ? s.charAt(0).toUpperCase()+s.slice(1).toLowerCase() : s; };
+const laneChip = lane => lane ? chip(sentence(lane), lane==='reach'?'reach':'core') : '';
+const well = (label, text) => text ? `<div class="well"><span class="label">${esc(label)}</span><div>${esc(text)}</div></div>` : '';
+const kv = rows => { const r = rows.filter(x=>x&&x[1]); return r.length ? `<dl class="kv">${r.map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${v}</dd></div>`).join('')}</dl>` : ''; };
+// the words sit in their own span so only they get the underline (on the whole link it ran on under the
+// gap before the arrow); the no break space keeps the arrow on the line of the last word
+const link = (url,label,cls='') => `<a class="lnk${cls?' '+cls:''}" href="${esc(url)}" target="_blank" rel="noopener"><span>${esc(label)}</span>&nbsp;${ICO.open}</a>`;
+// a bare count ("1020698") reads better with separators; anything already written out ("1.2M views") passes through
+const fmtViews = v => /^\d+$/.test(String(v)) ? Number(v).toLocaleString('en-US') : v;
+function ytThumb(id){ return `https://img.youtube.com/vi/${id}/hqdefault.jpg`; }
+const ytId = c => c.youtubeId || (c.url && (c.url.match(/[?&]v=([\w-]+)/)||c.url.match(/youtu\.be\/([\w-]+)/)||[])[1]);
+// where a competitor's link points, for the line over its card. The old page wrote "youtube" on every card,
+// Instagram reels included; a card with no link at all keeps that old word
+const platformOf = c => { const u = String(c.url||''); return /instagram\.com/i.test(u) ? 'Instagram' : /tiktok\.com/i.test(u) ? 'TikTok' : (ytId(c) || /youtu/i.test(u) || !u) ? 'YouTube' : ''; };
+
+function ytEmbed(c){
+  const id = ytId(c);
+  if(!id) return c.url ? `<div>${link(c.url,'Open the source')}</div>` : '';
+  return `<div class="media"><div class="yt" style="background-image:url('${ytThumb(id)}')" data-yt="${id}">
+    <div class="play">${ICO.play}</div></div></div>`;
+}
+
+function decisionButtons(id){
+  const it = state.items[id];
+  const fixable = state.mode==='creative';
+  return `<div class="toggle" data-id="${id}">
+    <button class="appr ${it.decision==='approve'?'on-approve':''}" aria-pressed="${it.decision==='approve'}">Approve</button>
+    ${fixable?`<button class="fix ${it.decision==='fix'?'on-fix':''}" aria-pressed="${it.decision==='fix'}" title="Hold it: say what to change, nothing posts, a fresh session fixes it">Fix</button>`:''}
+    <button class="rej ${it.decision==='reject'?'on-reject':''}" aria-pressed="${it.decision==='reject'}">Reject</button></div>
+    ${fixable?`<label class="field fixnote" data-id="${id}" style="display:${it.decision==='fix'?'block':'none'};margin-top:8px"><span class="label">What to change (crop, caption, design, timing)</span><textarea class="cap fixedit" data-id="${id}" placeholder="e.g. crop tighter on the face in the first 3 seconds; the hook is cut off; caption says 'ur' for 'your'">${esc(it.fix||'')}</textarea></label>`:''}`;
+}
+
+// lead magnet select: None + data.json.magnets[] ({id,label,keyword}); renders nothing when the run passes no magnets
+function magnetSelect(d, id, current){
+  const list = Array.isArray(d.magnets) ? d.magnets.filter(m=>m&&m.id) : [];
+  if(!list.length) return '';
+  const opts = [`<option value="" ${!current?'selected':''}>None</option>`]
+    .concat(list.map(m=>`<option value="${esc(m.id)}" ${m.id===current?'selected':''}>${esc((m.keyword||m.id.toUpperCase())+(m.label?' · '+m.label:''))}</option>`));
+  return `<label class="field"><span class="label">Magnet</span><span class="sel"><select class="magnet" data-id="${esc(id)}">${opts.join('')}</select></span></label>`;
+}
+
+// the run's own note to the reviewer (data.json "note"); long ones fold to three lines
+function renderNote(d){
+  if(!d.note) return '';
+  const long = String(d.note).length > 320;
+  return `<div class="card note-card"><span class="label">Before you start</span>
+    <div class="note-txt${long?' clamped':''}" id="gateNote">${esc(d.note)}</div>
+    ${long?`<button class="morebtn" data-more="gateNote">Show more</button>`:''}</div>`;
+}
+
+// ---- research mode: four tab pages ----
+function renderRead(d){
+  let h = renderNote(d);
+  if((d.synthesis||[]).length){
+    h += `<section><div class="sec-head"><h2 class="sec-title">The week's read</h2><p class="sec-note">The takeaways. Start here.</p></div><div class="grid from1100 loose">`;
+    d.synthesis.forEach((s,i)=>{ h += `<div class="card read-item"><span class="n">${i+1}</span><span class="t">${esc(s)}</span></div>`; });
+    h += `</div></section>`;
+  }
+  if((d.trends||[]).length){
+    h += `<section><div class="sec-head"><h2 class="sec-title">Trends</h2><p class="sec-note">What's moving and who's riding it.</p></div><div class="grid cols2 wide3 loose">`;
+    for(const t of d.trends){
+      const srcs = (t.sources||[]).map(s=>link(s.url,s.label,'linkchip')).join('');
+      const body = t.what || t.detail;   // older runs wrote "what", the command writes "detail"
+      h += `<div class="card">
+        ${(t.status||t.lane)?`<div class="chips">${t.status?chip(sentence(t.status), /^new$/i.test(t.status)?'new':''):''}${laneChip(t.lane)}</div>`:''}
+        <div class="hook">${esc(t.title)}</div>
+        ${body?`<div class="body-txt">${esc(body)}</div>`:''}
+        ${kv([['Who', esc(t.who)]])}
+        ${well("How it's working", t.how)}
+        ${srcs?`<div class="links"><span class="label">Sources</span>${srcs}</div>`:''}
+      </div>`;
+    }
+    h += `</div></section>`;
+  }
+  if((d.competitors||[]).length){
+    h += `<section><div class="sec-head"><h2 class="sec-title">Competitor intel</h2><p class="sec-note">YouTube and Instagram. What's working for who.</p></div><div class="grid cols2 wide3 loose">`;
+    for(const c of d.competitors){
+      const plat = platformOf(c), vid = ytId(c), top = [c.channel, plat].filter(Boolean).join(' · ');
+      // a video plays on top of the card; a reel or post we cannot embed gets its link at the bottom instead
+      // of an "open" line where the video would be
+      h += `<div class="card">
+        ${top?`<div class="idx">${esc(top)}</div>`:''}
+        ${vid?ytEmbed(c):''}
+        <div class="hook">${esc(c.name||'')}</div>
+        ${kv([['Views', esc(c.views?fmtViews(c.views):'')], ['Engagement', esc(c.engagement)]])}
+        ${c.takeaway?`<div class="body-txt">${esc(c.takeaway)}</div>`:''}
+        ${c.ig?`<div class="well igblock"><span class="label">What's winning on Instagram</span>
+          <div>${link('https://www.instagram.com/reel/'+(c.ig.shortcode||'')+'/', [c.ig.plays, c.ig.topCaption].filter(Boolean).join(': '))}</div>
+          ${c.ig.how?`<div class="muted">${esc(c.ig.how)}</div>`:''}</div>`:''}
+        ${well('The gap to own', c.gap)}
+        ${!vid&&c.url?`<div class="links">${link(c.url, plat&&plat!=='YouTube'?'Open on '+plat:'Open the source', 'linkchip')}</div>`:''}
+      </div>`;
+    }
+    h += `</div></section>`;
+  }
+  if((d.reading||[]).length){
+    // two shapes in the wild: grouped [{group, items:[{label,url}]}] and the flat [{label,url}] the command writes now
+    const groups = d.reading.some(g=>g&&Array.isArray(g.items)) ? d.reading : [{group:'', items:d.reading}];
+    h += `<section><div class="sec-head"><h2 class="sec-title">Reading stack</h2><p class="sec-note">The sources behind the brief.</p></div><div class="card">`;
+    for(const g of groups){
+      h += `<div class="stack-group"><div class="g">${esc(g.group||'')}</div>${(g.items||[]).map(it=>`<a href="${esc(it.url)}" target="_blank" rel="noopener"><span>${esc(it.label)}</span>${ICO.open}</a>`).join('')}</div>`;
+    }
+    h += `</div></section>`;
+  }
+  return h;
+}
+
+function renderDirs(d){
+  if(!(d.directions||[]).length) return '';
+  let h = `<section><div class="sec-head"><h2 class="sec-title">Directions</h2><p class="sec-note">Approve what to make. Decide out loud, then submit.</p></div><div class="dir-strip" id="dirStrip"></div><div class="grid from1100">`;
+  (d.directions||[]).forEach((x,i)=>{
+    state.items[x.id]={decision:null,note:'',magnet:(x.magnet&&x.magnet.id)||'',lane:laneOf(x)};
+    const src = x.source||{};
+    h += `<div class="card" id="card-${x.id}">
+      <div class="card-top"><span class="idx">Direction ${i+1}</span><span class="chips">${laneChip(laneOf(x))}${x.pillar?chip(x.pillar):''}</span></div>
+      <div class="hook">${esc(x.hook||'')}</div>
+      ${kv([['Format', esc(x.format)], ['Source', src.label ? (src.url&&!ytId(src) ? link(src.url,src.label) : esc(src.label)) : '']])}
+      ${(src.youtubeId||src.url)&&(ytId(src)||!src.label)?ytEmbed(src):''}
+      ${well('The gold', x.gold)}
+      ${well('The angle', x.angle)}
+      ${magnetSelect(d, x.id, state.items[x.id].magnet)}
+      <label class="field"><span class="label">Note (optional)</span><textarea class="note" data-id="${x.id}" placeholder="Make it more…"></textarea></label>
+      ${decisionButtons(x.id)}
+    </div>`;
+  });
+  h += `</div></section>`;
+  return h;
+}
+
+// ---- the bank: podcast prep cards, video ideas, short scripts (ideas kept for later, not produced this run) ----
+const STATUS = { new:['New','new'], heating:['Heating up','good'], steady:['Steady',''], cooling:['Cooling','warn'] };
+const statusChip = s => { if(!s) return ''; const m = STATUS[String(s).toLowerCase()]; return m ? chip(m[0],m[1]) : chip(sentence(s)); };
+const list = a => (Array.isArray(a)?a:[]).filter(x=>x!=null&&x!=='');
+
+// the whole prep card as plain text (what the copy button puts on the clipboard)
+function prepText(p){
+  const L = [], add = (...x)=>L.push(...x), t = p.tension||{};
+  add(p.topic||'');
+  if(p.status) add('Status: '+((STATUS[String(p.status).toLowerCase()]||[sentence(p.status)])[0]));
+  if(p.hook) add('', 'Cold open: '+p.hook);
+  if(p.summary) add('', 'The setup: '+p.summary);
+  if(p.angle) add('', 'Angle: '+p.angle);
+  if(list(p.talkingPoints).length){ add('', 'Talking points:'); list(p.talkingPoints).forEach((x,i)=>add((i+1)+'. '+x)); }
+  if(t.sideA||t.sideB||t.whatBothSkip){ add('', 'The two sides:'); if(t.sideA) add('Side A: '+t.sideA); if(t.sideB) add('Side B: '+t.sideB); if(t.whatBothSkip) add('What both skip: '+t.whatBothSkip); }
+  if(list(p.questions).length){ add('', 'Questions to riff on:'); list(p.questions).forEach((x,i)=>add((i+1)+'. '+x)); }
+  if(list(p.whoIsTalking).length){ add('', 'Who is talking about it:'); list(p.whoIsTalking).forEach(w=>add([w.who,w.title].filter(Boolean).join(': ')+(w.url?' '+w.url:''))); }
+  if(p.connects) add('', 'Connects: '+p.connects);
+  if(list(p.links).length){ add('', 'Links:'); list(p.links).forEach(l=>add((l.label?l.label+': ':'')+(l.url||''))); }
+  return L.join('\n').trim();
+}
+
+// full prep card. Every field is optional, so a bare {topic, angle} still renders
+function prepCard(p, i){
+  const t = p.tension||{}, tp = list(p.talkingPoints), qs = list(p.questions), who = list(p.whoIsTalking), links = list(p.links);
+  return `<div class="card prep">
+    <div class="card-top"><span class="idx">Topic ${i+1}</span><span class="chips">${statusChip(p.status)}</span></div>
+    <div class="hook">${esc(p.topic||'')}</div>
+    ${p.hook?`<div class="blk"><span class="label">Cold open</span><div class="quote">${esc(p.hook)}</div></div>`:''}
+    ${p.summary?`<div class="blk"><span class="label">The setup</span><div class="body-txt">${esc(p.summary)}</div></div>`:''}
+    ${p.angle?`<div class="blk"><span class="label">Angle</span><div class="body-txt">${esc(p.angle)}</div></div>`:''}
+    ${tp.length?`<div class="well"><span class="label">Talking points</span><ul>${tp.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:''}
+    ${(t.sideA||t.sideB)?`<div class="blk"><span class="label">The two sides</span><div class="sides">${well('Side A', t.sideA)}${well('Side B', t.sideB)}</div></div>`:''}
+    ${well('What both skip', t.whatBothSkip)}
+    ${qs.length?`<div class="well"><span class="label">Questions to riff on</span><ol>${qs.map(x=>`<li>${esc(x)}</li>`).join('')}</ol></div>`:''}
+    ${who.length?`<div class="who"><span class="label">Who is talking about it</span>${who.map(w=>{ const txt=[w.who,w.title].filter(Boolean).join(': '); return `<div>${w.url?link(w.url,txt):esc(txt)}</div>`; }).join('')}</div>`:''}
+    ${p.connects?`<div class="blk"><span class="label">Connects</span><div class="muted">${esc(p.connects)}</div></div>`:''}
+    ${links.length?`<div class="links"><span class="label">Links</span>${links.map(l=>l.url?link(l.url,l.label||l.url,'linkchip'):chip(l.label||'')).join('')}</div>`:''}
+    <button class="copy" data-label="Copy the card" data-copy="${esc(prepText(p))}">Copy the card</button>
+  </div>`;
+}
+
+function renderBank(d){
+  let h = '';
+  if((d.podcastTopics||[]).length){
+    h += `<section><div class="sec-head"><h2 class="sec-title">Podcast talking points</h2><p class="sec-note">Prep cards for the next recording.</p></div><div class="grid from1100 loose">`;
+    d.podcastTopics.forEach((p,i)=>{ h += prepCard(p||{}, i); });
+    h += `</div></section>`;
+  }
+  if((d.youtubeIdeas||[]).length){
+    h += `<section><div class="sec-head"><h2 class="sec-title">Video ideas</h2><p class="sec-note">Banked for later.</p></div><div class="grid from1100 loose">`;
+    for(const y of d.youtubeIdeas){
+      h += `<div class="card idea"><div class="t">${esc(y.title)}</div>
+        ${y.description?`<div class="d">${esc(y.description)}</div>`:''}
+        <button class="copy" data-copy="${esc([y.title,y.description].filter(Boolean).join('\n'))}">Copy</button></div>`;
+    }
+    h += `</div></section>`;
+  }
+  if((d.shortsScripts||[]).length){
+    h += `<section><div class="sec-head"><h2 class="sec-title">Shorts scripts</h2><p class="sec-note">Bonus. To record on camera. Talking head, about 60 seconds.</p></div><div class="grid from1100 loose">`;
+    for(const s of d.shortsScripts){
+      h += `<div class="card idea"><div class="t">${esc(s.hook||'')}</div>
+        ${s.script?`<div class="d pre">${esc(s.script)}</div>`:''}
+        ${kv([['No face version', s.sibling?esc((s.sibling.format||'')+(s.sibling.note?' · '+s.sibling.note:'')):'']])}
+        ${s.docUrl?`<div>${link(s.docUrl,'Open the script')}</div>`:''}
+        <button class="copy" data-copy="${esc(s.script||s.hook||'')}">Copy</button></div>`;
+    }
+    h += `</div></section>`;
+  }
+  return h;
+}
+
+const TABS = [
+  {id:'read', label:'The Read', render:renderRead},
+  {id:'directions', label:'Directions', render:renderDirs},
+  {id:'bank', label:'The Bank', render:renderBank},
+];
+
+function buildResearch(d){
+  const pages = TABS.map(t=>({...t, html:t.render(d)})).filter(t=>t.html);
+  const tabsEl = $('#tabs');
+  if(pages.length >= 2){
+    tabsEl.hidden = false;
+    tabsEl.innerHTML = pages.map(p=>{
+      const count = p.id==='directions' ? `<span class="tcount" id="dirBadge"></span>`
+        : p.id==='bank' ? `<span class="tcount">${(d.podcastTopics||[]).length+(d.youtubeIdeas||[]).length+(d.shortsScripts||[]).length}</span>` : '';
+      return `<button data-tab="${p.id}" id="tab-${p.id}"><span>${esc(p.label)}</span>${count}</button>`;
+    }).join('');
+    const initial = (location.hash && pages.find(p=>'#'+p.id===location.hash)) ? location.hash.slice(1) : pages[0].id;
+    $('#root').innerHTML = pages.map(p=>`<div class="tabpane${p.id===initial?' active':''}" id="pane-${p.id}">${p.html}</div>`).join('');
+    const first = tabsEl.querySelector(`#tab-${initial}`);
+    if(first){ first.classList.add('active'); first.setAttribute('aria-current','page'); }
+  } else {
+    $('#root').innerHTML = pages.map(p=>p.html).join('');
+  }
+}
+
+function setTab(id, push=true){
+  document.querySelectorAll('.tabs button').forEach(b=>{ const on = b.dataset.tab===id; b.classList.toggle('active', on); b.setAttribute('aria-current', on?'page':'false'); });
+  document.querySelectorAll('.tabpane').forEach(p=>p.classList.toggle('active', p.id === 'pane-'+id));
+  fitAll();
+  if(push && location.hash !== '#'+id){ location.hash = id; }
+  // land on the top of the new page: the large title scrolls away, so "top" is where the pinned tab bar starts
+  const mast = $('header.mast');
+  window.scrollTo({top: Math.min(window.scrollY, mast ? mast.offsetTop + mast.offsetHeight : 0)});
+}
+
+const KIND = { clip:'Clip', reel:'Reel', 'ig-carousel':'Carousel', 'ig-image':'Image' };
+const isVideo = a => /\.(mp4|m4v|mov|webm)(\?|#|$)/i.test(String(a||''));
+
+// A clip may come as a PAIR: two versions of the same cut (data.json variants:[{label, file}, {label, file}]).
+// Both play side by side and the reviewer picks one (the first by default). The pick travels with the approval.
+function variantsFor(c){
+  const vs = Array.isArray(c.variants) ? c.variants.filter(v=>v&&v.file) : [];
+  if(vs.length<2) return '';
+  const pick = (state.items[c.id]&&state.items[c.id].pick) || c.pick || vs[0].label;
+  const vid = v => { const src=String(v.file); return `<video controls playsinline preload="metadata" src="${esc(src + (src.includes('#')?'':'#t=0.001'))}"></video>`; };
+  return `<div class="media pair" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;background:transparent">${vs.map(v=>`<div class="pick-cell" data-label="${esc(v.label)}" style="border-radius:12px;overflow:hidden;outline:${v.label===pick?'3px solid var(--good)':'1px solid var(--line)'}">${vid(v)}</div>`).join('')}</div>
+    <div class="toggle pick" data-id="${c.id}" style="margin-top:8px">${vs.map(v=>`<button type="button" class="pick-btn ${v.label===pick?'on-approve':''}" data-label="${esc(v.label)}" aria-pressed="${v.label===pick}">${esc(sentence(v.label))}</button>`).join('')}</div>`;
+}
+
+function mediaFor(c){
+  const assets = c.assets||[];
+  if(Array.isArray(c.variants) && c.variants.length>=2) return variantsFor(c);
+  // a reel is a video too (its asset is an mp4); only a clip used to get a player, so reels showed a broken image
+  // "#t=0.001" makes Safari paint the first frame (the hook is on frame 0) instead of a black box
+  if(c.kind==='clip' || isVideo(assets[0])){ const src = String(assets[0]||''); return `<div class="media"><video controls playsinline preload="metadata" src="${esc(src + (src.includes('#')?'':'#t=0.001'))}"></video></div>`; }
+  if(c.kind==='ig-carousel'){
+    const imgs = assets.map((a,i)=>`<img src="${esc(a)}" alt="" style="display:${i===0?'block':'none'}" data-slide="${i}">`).join('');
+    return `<div class="media carousel" data-i="0" data-n="${assets.length}">${imgs}</div>
+      <div class="carousel-nav"><button class="cprev">Previous</button><span class="cpos">1 of ${assets.length}</span><button class="cnext">Next</button></div>`;
+  }
+  return `<div class="media"><img src="${esc(assets[0])}" alt=""></div>`;
+}
+
+const CHANNELS = ['instagram','tiktok','youtube','facebook','twitter','linkedin'];
+// what the select SHOWS for the built in channels; the value that gets submitted stays the lowercase word
+const CHANNEL_NAME = { instagram:'Instagram', tiktok:'TikTok', youtube:'YouTube', facebook:'Facebook', twitter:'Twitter', linkedin:'LinkedIn' };
+
+// redraw a clip's pick buttons and outlines from state (after a tap or a reload)
+function paintPick(id){
+  const it = state.items[id], card = document.getElementById('card-'+id);
+  if(!it || !card || !it.pick) return;
+  card.querySelectorAll('.pick .pick-btn').forEach(b=>{ const on=b.dataset.label===it.pick; b.classList.toggle('on-approve',on); b.setAttribute('aria-pressed',on); });
+  card.querySelectorAll('.pick-cell').forEach(el=>{ el.style.outline = el.dataset.label===it.pick ? '3px solid var(--good)' : '1px solid var(--line)'; });
+}
+
+function renderCreative(d){
+  const n = (d.creatives||[]).length;
+  let h = `${renderNote(d)}<section><div class="sec-head"><h2 class="sec-title">Creatives</h2><p class="sec-note">Approve what ships. Fix the caption, channel and magnet right here.</p></div><div class="grid cols2 wide3">`;
+  (d.creatives||[]).forEach((c,i)=>{
+    state.items[c.id]={decision:null,caption:c.caption||'',time:c.defaultTime||'',channel:c.channel||'instagram',magnet:(c.magnet&&c.magnet.id)||'',pick:(Array.isArray(c.variants)&&c.variants.length>=2)?(c.pick||c.variants[0].label):null};
+    const chan = c.channel||'instagram';
+    // the run may write its own channel plan ("instagram + facebook"); list it so the select shows what will be sent
+    const base = Array.isArray(d.channels)&&d.channels.length ? d.channels : CHANNELS;
+    const chans = base.includes(chan) ? base : [chan].concat(base);
+    const dur = c.duration!=null ? fmtDur(c.duration) : '';
+    const maxS = Number(d.clipMaxSeconds)||40;
+    const over = c.duration!=null && c.duration>maxS && !c.long;
+    const durChip = (dur||c.long) ? chip([dur, c.long?'long clip':over?'over '+maxS+' seconds':''].filter(Boolean).join(', '), c.long?'warn':over?'bad':'good') : '';
+    const fl = c.fillers ? chip('Fillers cut '+(c.fillers.cut!=null?c.fillers.cut:'?')+', left '+(c.fillers.after!=null?c.fillers.after:'?'), c.fillers.after>0?'warn':'good') : '';
+    const sc = c.scorecard;
+    const title = c.hook || c.label;
+    h += `<div class="card" id="card-${c.id}">
+      <div class="card-top"><span class="idx">${i+1} of ${n} · ${esc(KIND[c.kind]||c.kind||'')}</span>${c.proposedSlot?chip('Proposed: '+c.proposedSlot):''}</div>
+      ${title?`<div class="hook">${esc(title)}</div>`:''}
+      ${mediaFor(c)}
+      ${(durChip||sc||c.captionShape||c.lane||fl)?`<div class="chips">${durChip}${fl}${sc?chip(`C${sc.c} · U${sc.u} · E${sc.e} · ${sc.conf}%`):''}${c.captionShape?chip('Caption: '+c.captionShape):''}${laneChip(c.lane)}</div>`:''}
+      ${kv([['Why it runs long', esc(c.long_why)], ['Source', c.source&&c.source.label ? (c.source.url?link(c.source.url,c.source.label):esc(c.source.label)) : '']])}
+      <label class="field"><span class="label">Caption</span><textarea class="cap capedit" data-id="${c.id}">${esc(c.caption||'')}</textarea></label>
+      <div class="row2">
+        <label class="field"><span class="label">Channel</span><span class="sel"><select class="chan" data-id="${c.id}">
+          ${chans.map(o=>`<option value="${esc(o)}" ${o===chan?'selected':''}>${esc(CHANNEL_NAME[o]||o)}</option>`).join('')}
+        </select></span></label>
+        ${magnetSelect(d, c.id, state.items[c.id].magnet)}
+      </div>
+      ${decisionButtons(c.id)}
+    </div>`;
+  });
+  h += `</div></section>`;
+  return h;
+}
+
+function counts(){
+  const ids = Object.keys(state.items);
+  const appr = ids.filter(id=>state.items[id].decision==='approve').length;
+  const rej = ids.filter(id=>state.items[id].decision==='reject').length;
+  const fix = ids.filter(id=>state.items[id].decision==='fix').length;
+  return { total:ids.length, appr, rej, fix, undec: ids.length-appr-rej-fix };
+}
+function refreshCounts(){
+  const c = counts();
+  const noun = state.mode==='creative' ? 'Creatives' : 'Directions';
+  $('#countWrap').innerHTML = `<span class="noun">${noun}</span><span class="tally good"><b>${c.appr}</b><span>approved</span></span>${c.fix?`<span class="tally warn"><b>${c.fix}</b><span>to fix</span></span>`:''}<span class="tally bad"><b>${c.rej}</b><span>rejected</span></span>`
+    + (c.undec>0
+    ? `<button class="undec" id="undecJump">${c.undec} undecided ${ICO.down}</button>`
+    : `<span class="ok">All decided</span>`);
+  const strip = $('#dirStrip');
+  if(strip){
+    const its = Object.values(state.items);
+    const reachAll = its.filter(i=>i.lane==='reach').length, reachAppr = its.filter(i=>i.lane==='reach'&&i.decision==='approve').length;
+    const stat = (n, label, cls='') => `<div class="stat ${cls}"><b>${n}</b><span>${label}</span></div>`;
+    const ph = state.phase ? stat(esc(String(state.phase.name||'')), 'Mix'+(state.phase.ratio?', target '+esc(String(state.phase.ratio)):'')) : '';
+    strip.innerHTML = stat(c.total,'Directions') + stat(c.appr,'Approved','good') + stat(c.rej,'Rejected','bad') + stat(c.undec,'Left', c.undec>0?'warn':'')
+      + (its.some(i=>i.lane) ? stat(`${reachAppr} of ${c.appr}`,'Reach, approved') + stat(`${reachAll} of ${c.total}`,'Reach, on the slate') : '') + ph;
+  }
+  const badge = $('#dirBadge');
+  if(badge){ badge.textContent = c.undec>0 ? c.undec : '✓'; badge.className = 'tcount ' + (c.undec>0?'warn':'done'); }
+  const btn = $('#submitBtn');
+  if(state.armedAt===0 || Date.now()-state.armedAt>4000) btn.textContent = 'Submit';
+  btn.disabled = c.appr===0 && c.rej===0 && !c.fix;
+  persistState();
+}
+
+// mid-meeting reload insurance: decisions survive in sessionStorage
+function persistState(){
+  if(!state.storageKey) return;
+  try{ sessionStorage.setItem(state.storageKey, JSON.stringify(state.items)); }catch(e){}
+}
+function restoreState(){
+  if(!state.storageKey) return;
+  let saved; try{ saved = JSON.parse(sessionStorage.getItem(state.storageKey)||'null'); }catch(e){ return; }
+  if(!saved) return;
+  for(const id of Object.keys(saved)){
+    if(!state.items[id]) continue;
+    state.items[id] = saved[id];
+    const it = state.items[id];
+    const card = document.getElementById('card-'+id);
+    if(card){
+      card.classList.toggle('approved', it.decision==='approve');
+      card.classList.toggle('rejected', it.decision==='reject');
+      const ap = card.querySelector('.toggle .appr'), rj = card.querySelector('.toggle .rej');
+      ap?.classList.toggle('on-approve', it.decision==='approve'); ap?.setAttribute('aria-pressed', it.decision==='approve');
+      rj?.classList.toggle('on-reject', it.decision==='reject'); rj?.setAttribute('aria-pressed', it.decision==='reject');
+      const note = card.querySelector('.note'); if(note && it.note) note.value = it.note;
+      const cap = card.querySelector('.capedit'); if(cap && it.caption!=null) cap.value = it.caption;
+      const fxn = card.querySelector('.fixnote'); if(fxn){ fxn.style.display = it.decision==='fix' ? 'block' : 'none'; const ta = fxn.querySelector('textarea'); if(ta && it.fix!=null) ta.value = it.fix; }
+      const fxb = card.querySelector('.toggle .fix'); if(fxb){ fxb.classList.toggle('on-fix', it.decision==='fix'); fxb.setAttribute('aria-pressed', it.decision==='fix'); }
+      card.classList.toggle('fixing', it.decision==='fix');
+      const chan = card.querySelector('.chan'); if(chan && it.channel) chan.value = it.channel;
+      const mg = card.querySelector('.magnet'); if(mg && it.magnet!=null) mg.value = it.magnet;
+      const pt = card.querySelector('.ptime'); if(pt && it.time) pt.value = it.time;
+      paintPick(id);
+    }
+  }
+}
+
+// the pinned tab bar gets its hairline only once the page scrolls under it; at the top of the page the same
+// line would just underline the tabs. Looks only: a class on the bar, nothing reads it
+function pinLine(){
+  const bar = document.querySelector('.tabbar'), mast = $('header.mast');
+  if(!bar || !mast || !('IntersectionObserver' in window)) return;
+  new IntersectionObserver(es=>bar.classList.toggle('stuck', !es[es.length-1].isIntersecting), {threshold:0}).observe(mast);
+}
+
+// text boxes grow to fit what is in them, so a whole caption or reply reads without scrolling inside the box.
+// A box inside a hidden tab has no height yet, so setTab() calls fitAll() again when its page shows.
+function fit(ta){ if(!ta || ta.offsetParent===null) return; ta.style.height='auto'; ta.style.height=(ta.scrollHeight+2)+'px'; }
+function fitAll(){ document.querySelectorAll('textarea').forEach(fit); }
+
+// clipboard with a fallback: writeText can be refused (no focus, old browser), and a refused promise must not throw
+function copyText(t){
+  const fallback = ()=>{ const ta=document.createElement('textarea'); ta.value=t; ta.setAttribute('readonly',''); ta.style.cssText='position:fixed;top:0;left:0;width:1px;height:1px;opacity:0';
+    document.body.appendChild(ta); ta.select(); try{ document.execCommand('copy'); }catch(e){} ta.remove(); };
+  try{ const p = navigator.clipboard && navigator.clipboard.writeText(t); if(p && p.catch) p.catch(fallback); else if(!p) fallback(); }catch(e){ fallback(); }
+}
+
+function wire(){
+  document.addEventListener('click', e=>{
+    const tab = e.target.closest('.tabs button');
+    if(tab){ setTab(tab.dataset.tab); return; }
+    const more = e.target.closest('.morebtn');
+    if(more){ const el = document.getElementById(more.dataset.more); if(el){ const clamped = el.classList.toggle('clamped'); more.textContent = clamped?'Show more':'Show less'; } return; }
+    const uj = e.target.closest('#undecJump');
+    if(uj){
+      if(document.getElementById('pane-directions')) setTab('directions');
+      const firstId = Object.keys(state.items).find(id=>state.items[id].decision===null);
+      const card = firstId && document.getElementById('card-'+CSS.escape(firstId));
+      if(card){ card.scrollIntoView({behavior:'smooth',block:'center'}); card.classList.add('pulse'); setTimeout(()=>card.classList.remove('pulse'),2200); }
+      return;
+    }
+    const yt = e.target.closest('.yt');
+    if(yt && yt.dataset.yt){ yt.innerHTML = `<iframe allow="autoplay; encrypted-media" allowfullscreen src="https://www.youtube.com/embed/${yt.dataset.yt}?autoplay=1"></iframe>`; return; }
+    const pk = e.target.closest('.pick .pick-btn');
+    if(pk){ const id=pk.parentElement.dataset.id; const it=state.items[id]; it.pick=pk.dataset.label;
+      paintPick(id); persistState();
+      return; }
+    const tog = e.target.closest('.toggle button');
+    if(tog){ const id=tog.parentElement.dataset.id; const it=state.items[id];
+      const want = tog.classList.contains('appr') ? 'approve' : tog.classList.contains('fix') ? 'fix' : 'reject';
+      it.decision = it.decision===want ? null : want;
+      const card=$('#card-'+CSS.escape(id)); card.classList.toggle('approved',it.decision==='approve'); card.classList.toggle('rejected',it.decision==='reject'); card.classList.toggle('fixing',it.decision==='fix');
+      const ap=tog.parentElement.querySelector('.appr'), rj=tog.parentElement.querySelector('.rej'), fx=tog.parentElement.querySelector('.fix');
+      ap.classList.toggle('on-approve',it.decision==='approve'); ap.setAttribute('aria-pressed',it.decision==='approve');
+      rj.classList.toggle('on-reject',it.decision==='reject'); rj.setAttribute('aria-pressed',it.decision==='reject');
+      if(fx){ fx.classList.toggle('on-fix',it.decision==='fix'); fx.setAttribute('aria-pressed',it.decision==='fix'); }
+      const note = card.querySelector('.fixnote'); if(note){ note.style.display = it.decision==='fix' ? 'block' : 'none'; if(it.decision==='fix') note.querySelector('textarea').focus(); }
+      refreshCounts(); return;
+    }
+    const cp=e.target.closest('.copy'); if(cp){ copyText(cp.dataset.copy||''); cp.textContent='Copied'; setTimeout(()=>cp.textContent=cp.dataset.label||'Copy',1200); return; }
+    const cn=e.target.closest('.cnext'), cprev=e.target.closest('.cprev');
+    if(cn||cprev){ const car=e.target.closest('.card').querySelector('.carousel'); let i=+car.dataset.i, n=+car.dataset.n; i=(i+(cn?1:-1)+n)%n; car.dataset.i=i;
+      car.querySelectorAll('img').forEach((im,k)=>im.style.display=k===i?'block':'none'); e.target.closest('.carousel-nav').querySelector('.cpos').textContent=(i+1)+' of '+n; return; }
+  });
+  document.addEventListener('input', e=>{
+    if(e.target.tagName==='TEXTAREA') fit(e.target);
+    const t=e.target, id=t.dataset.id; if(!id||!state.items[id]) return;
+    if(t.classList.contains('note')) state.items[id].note=t.value;
+    if(t.classList.contains('capedit')) state.items[id].caption=t.value;
+    if(t.classList.contains('fixedit')) state.items[id].fix=t.value;
+    if(t.classList.contains('chan')) state.items[id].channel=t.value;
+    if(t.classList.contains('magnet')) state.items[id].magnet=t.value;
+    if(t.classList.contains('ptime')) state.items[id].time=t.value;
+    persistState();
+  });
+  $('#defTime').addEventListener('change', e=>{
+    const v=e.target.value; document.querySelectorAll('.ptime').forEach(inp=>{ if(!inp.value){ inp.value=v; state.items[inp.dataset.id].time=v; }});
+  });
+  $('#submitBtn').addEventListener('click', submit);
+  // number keys 1 to 4 switch tabs (not while typing)
+  document.addEventListener('keydown', e=>{
+    if(e.target.matches('input,textarea,select') || e.metaKey || e.ctrlKey || e.altKey) return;
+    const n = Number(e.key);
+    if(n>=1 && n<=4){
+      const btn = document.querySelectorAll('.tabs button')[n-1];
+      if(btn) setTab(btn.dataset.tab);
+    }
+  });
+  // setTab() sets the hash itself, which fires this a moment later. Skip a tab that is already open:
+  // the second run used to scroll back to the top and cut off the undecided jump on its way to the card
+  window.addEventListener('hashchange', ()=>{
+    const id = location.hash.slice(1);
+    const pane = document.getElementById('pane-'+id);
+    if(pane && !pane.classList.contains('active')) setTab(id, false);
+  });
+  let rz; window.addEventListener('resize', ()=>{ clearTimeout(rz); rz = setTimeout(fitAll, 120); });
+}
+
+async function submit(){
+  // two-stage submit while directions are undecided (stops accidental early submits from another tab)
+  const c = counts();
+  if(state.mode!=='creative' && c.undec>0){
+    if(state.armedAt===0 || Date.now()-state.armedAt>4000){
+      state.armedAt = Date.now();
+      $('#submitBtn').textContent = `${c.undec} undecided. Submit anyway?`;
+      setTimeout(()=>{ if(Date.now()-state.armedAt>=4000){ state.armedAt=0; $('#submitBtn').textContent='Submit'; } }, 4200);
+      return;
+    }
+  }
+  state.armedAt = 0;
+  const approved=[], rejected=[], fixes=[];
+  for(const id of Object.keys(state.items)){
+    const it=state.items[id];
+    if(it.decision==='fix'){ fixes.push({id, note:it.fix||'', caption:it.caption, time:it.time, channel:it.channel, magnet:it.magnet||null, ...(it.pick?{pick:it.pick}:{})}); continue; }
+    if(it.decision==='approve'){
+      approved.push(state.mode==='creative'
+        ? {id, caption:it.caption, time:it.time, channel:it.channel, magnet:it.magnet||null, ...(it.pick?{pick:it.pick}:{})}
+        : {id, note:it.note||'', magnet:it.magnet||null});
+    } else if(it.decision==='reject') rejected.push(id);
+  }
+  $('#submitBtn').disabled=true; $('#submitBtn').textContent='Submitting…';
+  try{
+    await fetch('./submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode:state.mode,approved,rejected,fixes,submittedAt:new Date().toISOString()})});
+    $('#overlay').classList.add('show');
+  }catch(err){ alert('Submit failed: '+err.message); $('#submitBtn').disabled=false; $('#submitBtn').textContent='Submit'; }
+}
+
+(async function(){
+  let d;
+  try{ d=await (await fetch('./data.json',{cache:'no-store'})).json(); }
+  catch(e){ $('#root').innerHTML='<div class="loading">Could not load data.json</div>'; return; }
+  state.mode=d.mode||'research';
+  state.phase=d.phase||null;   // {name, ratio}: the reach to core mix this project asks for
+  const gateName = state.mode==='creative' ? 'The Cutting Room' : 'The Briefing';
+  const who = d.client ? String(d.client) : 'Content week';
+  $('#brand-name').textContent = gateName;
+  $('#eyebrow').textContent = who;
+  document.title = gateName + ' · ' + who;
+  // shown line: "dateline" (or "title" / "date"). The STORAGE key below reads the client and the dateline
+  $('#dateline').textContent=d.dateline||d.title||d.date||'';
+  $('#gate-kicker').textContent = state.mode==='creative' ? 'Gate 2. Approve the creatives and fix the captions.' : 'Gate 1. Read the research, then approve the directions to make.';
+  state.storageKey = 'briefing:'+state.mode+':'+(d.client||'')+':'+(d.dateline||'');
+  if(state.mode==='creative'){ $('#root').innerHTML = renderCreative(d); }
+  else buildResearch(d);
+  wire(); restoreState(); refreshCounts(); fitAll(); pinLine();
+})();
+</script>
+</body>
+</html>

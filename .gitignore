@@ -1,0 +1,47 @@
+# secrets: never in the repo
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+token*.json
+credentials*.json
+
+# dependencies and caches
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.pyc
+.cache/
+.DS_Store
+npm-debug.log*
+
+# media and render output
+*.mp4
+*.mov
+*.m4v
+*.m4a
+*.mp3
+*.wav
+*.webm
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.zip
+*.onnx
+*.rnnn
+*.pt
+*.pth
+
+# a client's working folders if someone keeps projects inside a clone
+projects/*/weeks/
+projects/*/catalogs/
+projects/*/research/
+!projects/example/research/
+!projects/example/catalogs/
+
+# review gates and scratch
+gates/
+tmp/
