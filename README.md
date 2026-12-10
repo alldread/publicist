@@ -137,7 +137,7 @@ caches live outside the plugin, so an update never touches them.
 ## Your first 10 minutes
 
 1. Run `/social-setup`. It checks your machine, interviews you about one brand, and writes its folder in
-   `~/Publicist/projects/<brand>/` (`brand.yaml`, `voice.md`, a ledger). Commands may also show as
+   `~/PublicistHome/projects/<brand>/` (`brand.yaml`, `voice.md`, a ledger). Commands may also show as
    `/publicist:social-setup`.
 2. Put an OpenAI key in `~/.config/publicist/.env` as `OPENAI_API_KEY`. Setup creates that file with every name
    empty. Keys never go in a brand folder, the repo or a chat.

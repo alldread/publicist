@@ -7,7 +7,7 @@ argument-hint: "<brand slug> [use starter <name>]"
 
 Arguments: `$ARGUMENTS` (the brand slug, optionally "use starter <name>").
 `PLUGIN` = `${CLAUDE_PLUGIN_ROOT}` (if empty, the folder holding `scripts/doctor.mjs` under `~/.claude/plugins/`).
-The brand folder is `~/Publicist/projects/<slug>/` (or `$PUBLICIST_HOME/projects/<slug>/`).
+The brand folder is `~/PublicistHome/projects/<slug>/` (or `$PUBLICIST_HOME/projects/<slug>/`).
 
 ## What a look is
 

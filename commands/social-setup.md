@@ -94,7 +94,7 @@ channels every clip goes to; what publishes by itself and what waits as a draft;
 ## Step 3: Write the brand
 
 1. `node "$PLUGIN/scripts/new-project.mjs" <slug> --name "<name>"`. It copies the sample to
-   `~/Publicist/projects/<slug>/` and renames the variable names for this brand.
+   `~/PublicistHome/projects/<slug>/` and renames the variable names for this brand.
 2. Rewrite `brand.yaml` from the interview. Set `modules:` to their answers. Delete the blocks of modules
    that are off and of sources they do not have. Keep every `_env` field a variable NAME. Keep all paths
    inside the brand folder.

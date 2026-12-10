@@ -26,7 +26,7 @@ from another client's project.**
 
 - `PLUGIN` = `${CLAUDE_PLUGIN_ROOT}`. The scripts for this command are in
   `$PLUGIN/modules/research/`; the method is `$PLUGIN/modules/research/rules.md` (its podcast topic radar part).
-- `PROJECT` = the client's folder (`~/Publicist/projects/<slug>/`, or under
+- `PROJECT` = the client's folder (`~/PublicistHome/projects/<slug>/`, or under
   `PUBLICIST_HOME`). Read `brand.yaml` (above all `audience`, `content.avoid`,
   `research.podradar`, `sources.podcast`, `sources.newsletter`) and `voice.md`.
 - `BOARD` = `paths.podradar` in brand.yaml, default `PROJECT/research/podradar/`. Written only by

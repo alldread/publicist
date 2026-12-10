@@ -27,7 +27,7 @@ Arguments: `$ARGUMENTS`
 
 - `PLUGIN` = `${CLAUDE_PLUGIN_ROOT}`. If it is not filled in, find the folder that holds
   `scripts/doctor.mjs` under `~/.claude/plugins/` and use it.
-- `PROJECT` = the client's folder (`~/Publicist/projects/<slug>/`). Read `brand.yaml`
+- `PROJECT` = the client's folder (`~/PublicistHome/projects/<slug>/`). Read `brand.yaml`
   (`brand.colors`, `brand.fonts`, `watermark`, `design:`, `text_posts:`, `channels:`) and
   `voice.md` before writing a word.
 - `BATCH` = `~/.cache/publicist/<slug>/posts/<today>/` (keep the path free of spaces).

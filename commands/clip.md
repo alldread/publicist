@@ -24,7 +24,7 @@ Arguments: `$ARGUMENTS`
 
 - `PLUGIN` = `${CLAUDE_PLUGIN_ROOT}`. If it is not filled in, find the folder that holds
   `scripts/doctor.mjs` under `~/.claude/plugins/` and use it.
-- `PROJECT` = the client's folder (`~/Publicist/projects/<slug>/`). Read `brand.yaml`
+- `PROJECT` = the client's folder (`~/PublicistHome/projects/<slug>/`). Read `brand.yaml`
   (colors, fonts, `clips.*`, `show_card.*`) and `voice.md` before writing a
   hook.
 - `OUT` = `~/.cache/publicist/<slug>/clips/<today>/` (the default). Keep the path free

@@ -24,7 +24,7 @@ answer into the project file.
 
 - `PLUGIN` = `${CLAUDE_PLUGIN_ROOT}`. Empty: use the folder holding `scripts/doctor.mjs`
   under `~/.claude/plugins/`.
-- `PROJECT` = `~/Publicist/projects/<slug>/` (or under `PUBLICIST_HOME`): `brand.yaml`,
+- `PROJECT` = `~/PublicistHome/projects/<slug>/` (or under `PUBLICIST_HOME`): `brand.yaml`,
   `voice.md`, the ledger, the research files. `$PLUGIN/projects/example/` shows every field;
   each module's extra fields are in `$PLUGIN/projects/example/brand.yaml` (one block per module).
 - `WEEK` = `node "$PLUGIN/modules/research/research-brief.mjs" where --client <slug>`

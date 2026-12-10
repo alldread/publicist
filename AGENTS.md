@@ -27,7 +27,7 @@ own tools. Connect them; do not rebuild them here.
 
 ## Settings and keys
 
-- One folder per brand: `~/Publicist/projects/<slug>/` (`PUBLICIST_HOME` moves it). It holds
+- One folder per brand: `~/PublicistHome/projects/<slug>/` (`PUBLICIST_HOME` moves it). It holds
   `brand.yaml`, `voice.md`, `ledger.md`, `research/`, `catalogs/`, `weeks/`.
 - Keys live only in `~/.config/publicist/.env` (`PUBLICIST_ENV` moves it). `.env.example` lists
   every name. A `brand.yaml` field ending `_env` holds the NAME of a variable, never a value.
