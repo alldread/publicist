@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { getKey, projectGet, wantsHelp } from '../../lib/env.mjs';
 import { maskEmail, num, funnelContext, parseFlags, proposeRound, sendApproved, newReviewDir, log as mkLog, warn as mkWarn } from './lib.mjs';
 import { openDb, eq } from './db.mjs';
+import { plugSpec, loadPlug, isCustom } from '../../lib/plugs.mjs';
 
 const log = mkLog('newsletter'), warn = mkWarn('newsletter');
 const API = 'https://api.beehiiv.com/v2';
@@ -16,6 +17,31 @@ export function beehiivKeys(project) {
   const keyName = projectGet(project, 'newsletter.api_key_env', 'BEEHIIV_API_KEY');
   const pubName = projectGet(project, 'newsletter.publication_id_env', 'BEEHIIV_PUBLICATION_ID');
   return { apiKey: getKey(keyName), pubId: getKey(pubName), keyName, pubName };
+}
+
+export async function newsletterPlug(project) {
+  const spec = plugSpec(project, 'newsletter');
+  return isCustom(spec) ? loadPlug(spec, 'newsletter') : null;
+}
+
+export function neutralSubscribe(payload, tag = null) {
+  return {
+    email: payload.email,
+    magnet: payload.utm_campaign || null,
+    source: payload.utm_source || null,
+    landing: payload.referring_site || null,
+    welcome_email: Boolean(payload.send_welcome_email),
+    double_opt: payload.double_opt_override === 'on',
+    automations: payload.automation_ids || [],
+    tags: tag ? [tag] : [],
+  };
+}
+
+export async function plugLive(plug, ids) {
+  if (!plug.has.live) return new Set(ids);
+  const r = await plug.live({ automations: ids }).catch(() => null);
+  const list = Array.isArray(r) ? r : r && Array.isArray(r.live) ? r.live : null;
+  return list ? new Set(list.map(String)) : null;
 }
 
 const headers = (apiKey) => ({ Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json', Accept: 'application/json' });
@@ -131,8 +157,16 @@ async function main() {
 
   const ctx = await funnelContext();
   const keys = beehiivKeys(ctx.project);
-  const need = () => { if (!keys.apiKey || !keys.pubId) { console.error(`${keys.keyName} / ${keys.pubName} are not set in the env file. The newsletter steps are off until they are.`); return false; } return true; };
+  const plug = await newsletterPlug(ctx.project);
+  const need = () => { if (plug) return true; if (!keys.apiKey || !keys.pubId) { console.error(`${keys.keyName} / ${keys.pubName} are not set in the env file. The newsletter steps are off until they are.`); return false; } return true; };
 
+  if (plug && cmd === 'check') {
+    if (DRY || !plug.has.check) { log(`newsletter plug: ${plug.label}${plug.has.check && DRY ? ' (check() not called in a dry run)' : ''}`); return 0; }
+    const r = await plug.check({});
+    console.log(r && r.ok !== false ? `newsletter plug ${plug.label}: works${r.name ? ` (${r.name})` : ''}` : `newsletter plug ${plug.label}: ${(r && r.why) || 'failed'}`);
+    return r && r.ok !== false ? 0 : 1;
+  }
+  if (plug && cmd === 'automations') { console.log(`automations live in your own newsletter tool (the plug ${plug.label}); list them there`); return 0; }
   if (cmd === 'check') {
     if (DRY) { log(`[dry-run] would read publication info (${keys.apiKey ? 'key set' : 'key NOT set'})`); return 0; }
     if (!need()) return 2;
@@ -156,9 +190,9 @@ async function main() {
     if (flags.review) {
       if (!DRY && !need()) return 2;
       const out = await sendApproved(path.resolve(flags.review), async (p) => {
-        const r = await subscribe({ ...keys, payload: p.request, tag: `magnet_${p.magnet}` });
+        const r = plug ? await plug.subscribe(neutralSubscribe(p.request, `magnet_${p.magnet}`)) : await subscribe({ ...keys, payload: p.request, tag: `magnet_${p.magnet}` });
         const tries = (num(p.tries) || 0) + 1;
-        const status = r.ok ? r.status : tries >= MAX_TRIES ? 'gave_up' : 'error';
+        const status = r.ok ? (r.status || 'subscribed') : tries >= MAX_TRIES ? 'gave_up' : 'error';
         await db.patch('leads', eq('id', p.leadId), { newsletter_status: status, newsletter_tries: tries, ...(r.id ? { newsletter_id: r.id } : {}) });
         return r;
       }, { dryRun: DRY, say: log });

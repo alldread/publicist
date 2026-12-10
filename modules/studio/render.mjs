@@ -26,7 +26,7 @@ const planFile = propsFile || argv.find((a) => !a.startsWith('--') && a.endsWith
 if (!planFile || !fs.existsSync(planFile)) die(USAGE);
 
 if (!fs.existsSync(path.join(STUDIO, 'node_modules', '@remotion', 'renderer'))) die(`the studio is not installed. Run: cd "${STUDIO}" && npm install`);
-const { normalizePlan, validatePlan, renderableCues, lintPalette, normalizeLong, validateLongPlan } = await import(pathToFileURL(path.join(STUDIO, 'src', 'plan-core.js')).href);
+const { normalizePlan, validatePlan, renderableCues, lintPalette, normalizeLong, validateLongPlan, registerStages } = await import(pathToFileURL(path.join(STUDIO, 'src', 'plan-core.js')).href);
 const { COLORS, applyBrand } = await import(pathToFileURL(path.join(STUDIO, 'src', 'theme.js')).href);
 
 const slugArg = clientSlug(argv);
@@ -36,6 +36,13 @@ const brandColors = pget('brand.colors', {}) || {};
 const brand = project ? { colors: brandColors, fonts: pget('brand.fonts', {}) || {} } : null;
 const never = Array.isArray(brandColors.never) ? brandColors.never.map(String) : [];
 const fromProject = (p) => (p && project && !path.isAbsolute(p) ? path.join(project.dir, p) : p);
+const { lookOf, stagePresets, studioStyle, frameBase, lookProblems } = await import(pathToFileURL(path.join(STUDIO, '..', 'design', 'look.mjs')).href);
+const look = project ? lookOf(project) : null;
+if (look) {
+  const lp = lookProblems(look);
+  if (lp.length) die(`the brand look (${look.dir || 'brand.yaml'}) has problems:\n  ${lp.join('\n  ')}`);
+  registerStages(stagePresets(look));
+}
 
 const raw = JSON.parse(fs.readFileSync(planFile, 'utf8'));
 const planDir = path.dirname(path.resolve(planFile));
@@ -76,6 +83,10 @@ if (propsFile) {
     };
   }
   if (raw.card?.logo) raw.card.logo = abs(raw.card.logo);
+  if (look && !isLong) {
+    const frameName = [process.env.PUBLICIST_FRAME, pget('clips.frame_vertical'), pget('clips.frame_16x9')].map(String).find((n) => look.frames[n] && frameBase(look, n) === raw.look) || null;
+    raw.style = { ...studioStyle(look, raw.look, frameName), ...(raw.style || {}) };
+  }
   if (brand) raw.brand = { ...brand, ...(raw.brand || {}), colors: { ...brand.colors, ...(raw.brand?.colors || {}) }, fonts: { ...brand.fonts, ...(raw.brand?.fonts || {}) } };
   if (has('debug')) raw.debug = true;
   if (has('no-sfx')) raw.sfx = false;

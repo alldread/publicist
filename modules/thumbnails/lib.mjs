@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { cacheDir, getKey } from '../../lib/env.mjs';
 import { longFormSettings } from '../long-form/lib/core.mjs';
+import { lookOf, colorOf, thumbStyles } from '../design/look.mjs';
 
 export const DEFAULT_FONTS = { display: 'Anton', marker: 'Permanent Marker', sans: 'Figtree' };
 
@@ -49,10 +50,22 @@ const DEFAULT_RESEARCH = 'On teaching channels the packaging that tends to hold 
 
 const hex = (v, d) => (/^#?[0-9a-f]{6}$/i.test(String(v || '')) ? `#${String(v).replace('#', '')}` : d);
 
-export function thumbSettings(data = {}) {
+export const RESEARCH_STYLES = ['board', 'proof', 'list'];
+export const DEFAULT_STYLES = ['scene', 'scene', 'scene', 'board', 'proof', 'list'];
+
+export function thumbSlots(styles = DEFAULT_STYLES, count = null) {
+  const list = Array.isArray(styles) && styles.length ? styles.map(String) : DEFAULT_STYLES;
+  const n = Number.isInteger(Number(count)) && Number(count) > 0 ? Math.min(12, Number(count)) : list.length;
+  return Array.from({ length: n }, (_, i) => list[i % list.length]);
+}
+
+export function thumbSettings(data = {}, look = null) {
   const lf = longFormSettings(data);
   const t = data.thumbnails || {};
   const colors = lf.colors || {};
+  const lk = look || lookOf({ dir: null, data });
+  const slots = thumbSlots(t.styles, t.count);
+  const keep = (Array.isArray(t.keep_styles) && t.keep_styles.length ? t.keep_styles : RESEARCH_STYLES).filter((s) => slots.includes(s));
   return {
     speaker: lf.speaker,
     about: lf.about,
@@ -64,15 +77,32 @@ export function thumbSettings(data = {}) {
     research: t.research || DEFAULT_RESEARCH,
     sceneTopic: t.scene_topic || 'the subject of the video',
     introSeconds: Number(t.intro_seconds) || 45,
+    payoffCheck: t.payoff_check !== false,
+    launchSwap: t.launch_swap !== false,
     launchMinutes: Number(t.launch_minutes) || Number(data.publish?.youtube?.launch_swap_minutes) || 60,
-    keepStyles: Array.isArray(t.keep_styles) && t.keep_styles.length ? t.keep_styles : ['board', 'list', 'proof'],
+    slots,
+    count: slots.length,
+    ideas: slots.filter((s) => !RESEARCH_STYLES.includes(s)).length,
+    keepStyles: keep,
+    styleDefs: thumbStyles(lk),
     colors: {
       accent: hex(t.accent, hex(colors.accent, '#FFC828')),
-      bar: hex(t.bar_color, '#C8683C'),
+      bar: hex(colorOf(lk, lk.thumbnails.bar), '#C8683C'),
     },
-    fonts: { ...DEFAULT_FONTS, ...(data.brand?.fonts?.display ? { display: data.brand.fonts.display } : {}), ...(t.fonts || {}) },
+    fonts: { ...DEFAULT_FONTS, ...(data.brand?.fonts?.display ? { display: data.brand.fonts.display } : {}), ...(lk.thumbnails.fonts || {}) },
     subject: t.subject || 'person',
   };
+}
+
+export function slotProblems(st) {
+  const out = [];
+  for (const s of new Set(st.slots)) if (!st.styleDefs[s]) out.push(`thumbnails.styles: "${s}" is neither a built in style (scene, board, proof, list) nor one in the brand look (look.yaml thumbnails.styles)`);
+  return out;
+}
+
+export function keepThumb(slots, style) {
+  const i = slots.indexOf(style);
+  return i < 0 ? null : i + 1;
 }
 
 const GLOWS = ['gold', 'orange', 'green', 'red', 'blue'];
@@ -97,7 +127,8 @@ const dashRule = (st) => (st?.noDashes === false ? '' : 'no hyphens or dashes, '
 
 export function buildPrompt({ title, description, chapters, words, emotions, logos }, st = {}) {
   const sec = st.introSeconds || INTRO_SECONDS;
-  return `Three YouTube thumbnail ideas for this video by ${who(st)}. Answer ONLY a JSON array of 3 objects.
+  const n = st.ideas || 3;
+  return `${n} YouTube thumbnail idea${n === 1 ? '' : 's'} for this video by ${who(st)}. Answer ONLY a JSON array of ${n} object${n === 1 ? '' : 's'}.
 
 Video title: ${title}
 What it is about: ${description}
@@ -119,12 +150,12 @@ Each object:
  "logo": one of the logos above or null (only a company named in the first ${sec} seconds),
  "payoff": "the exact words said in the first ${sec} seconds that pay this thumbnail off, copied from the text above, 4 to 14 words",
  "why": "one plain sentence: the question this opens with the title"}
-Rules: a stranger who reads ONLY the words, with no title beside them, must get a clear and surprising thought ("SAID NO TO $6 BILLION" works, "SAME NO OPPOSITE END" does not); prefer a concrete number, a named stake or a blunt command; ${dashRule(st)}the speaker's own plain words, never a promise the video does not keep, three different ideas with three different scenes.`;
+Rules: a stranger who reads ONLY the words, with no title beside them, must get a clear and surprising thought ("SAID NO TO $6 BILLION" works, "SAME NO OPPOSITE END" does not); prefer a concrete number, a named stake or a blunt command; ${dashRule(st)}the speaker's own plain words, never a promise the video does not keep${n > 1 ? `, ${n} different ideas with ${n} different scenes` : ''}.`;
 }
 
-export function problemsOf(arr, { title, words, emotions, logos, noDashes = true, introSeconds = INTRO_SECONDS }) {
+export function problemsOf(arr, { title, words, emotions, logos, noDashes = true, introSeconds = INTRO_SECONDS, count = 3, payoffCheck = true }) {
   const out = [];
-  if (!Array.isArray(arr) || arr.length !== 3) return ['answer with a JSON array of exactly 3 ideas'];
+  if (!Array.isArray(arr) || arr.length !== count) return [`answer with a JSON array of exactly ${count} idea${count === 1 ? '' : 's'}`];
   const titleWords = new Set(norm(title).split(' ').filter((w) => w.length > 3));
   arr.forEach((c, i) => {
     const who = `idea ${i + 1}`;
@@ -146,7 +177,7 @@ export function problemsOf(arr, { title, words, emotions, logos, noDashes = true
     else if (PEOPLE.test(c.scene)) out.push(`${who}: the scene has a person in it; scenes have no people`);
     if (!GLOWS.includes(c?.glow)) out.push(`${who}: glow must be one of ${GLOWS.join(', ')}`);
     if (c?.logo != null && !logos.includes(c.logo)) out.push(`${who}: logo "${c.logo}" is not on file`);
-    if (paidAt(c?.payoff, words, introSeconds) === null) out.push(`${who}: the payoff "${String(c?.payoff).slice(0, 60)}" is not something the speaker says, word for word, in the first ${introSeconds} seconds`);
+    if (payoffCheck && paidAt(c?.payoff, words, introSeconds) === null) out.push(`${who}: the payoff "${String(c?.payoff).slice(0, 60)}" is not something the speaker says, word for word, in the first ${introSeconds} seconds`);
   });
   const scenes = arr.map((c) => norm(c?.scene).split(' ').slice(0, 4).join(' '));
   if (new Set(scenes).size < scenes.length) out.push('two ideas share a scene; make three different scenes');
@@ -198,7 +229,7 @@ What performs: ${st.research || 'the framework itself on a whiteboard, one surpr
 Rules: every number, company and claim is something said in this video; ${dashRule(st)}plain words the audience uses; never a promise the video does not keep; the two titles are clearly different from each other.`;
 }
 
-export function lessonProblems(o, { words, transcript, noDashes = true, introSeconds = INTRO_SECONDS }) {
+export function lessonProblems(o, { words, transcript, noDashes = true, introSeconds = INTRO_SECONDS, payoffCheck = true }) {
   const out = []; const said = new Set(numbersIn(norm(transcript).replace(/ /g, ' ')).concat(numbersIn(transcript)));
   const dash = (s) => /[-–—]/.test(String(s));
   const strings = [];
@@ -206,7 +237,7 @@ export function lessonProblems(o, { words, transcript, noDashes = true, introSec
   const t = o?.titles || {};
   for (const k of ['launch', 'settle']) { need(typeof t[k] === 'string' && t[k].length >= 20 && t[k].length <= TITLE_MAX, `titles.${k}: 20 to ${TITLE_MAX} characters`); strings.push(t[k]); }
   need(t.launch !== t.settle, 'the two titles are the same');
-  need(paidAt(t.launch_payoff, words, introSeconds) !== null, `titles.launch_payoff is not something the speaker says, word for word, in the first ${introSeconds} seconds`);
+  need(!payoffCheck || paidAt(t.launch_payoff, words, introSeconds) !== null, `titles.launch_payoff is not something the speaker says, word for word, in the first ${introSeconds} seconds`);
   const b = o?.board || {};
   need(typeof b.words === 'string' && b.words.trim().split(/\s+/).length >= 2 && b.words.trim().split(/\s+/).length <= 3 && b.words.length <= 18, 'board.words: 2 or 3 words, 18 characters at most');
   need(typeof b.left_title === 'string' && b.left_title.length <= 14, 'board.left_title: 13 characters at most');
@@ -233,7 +264,6 @@ export function lessonProblems(o, { words, transcript, noDashes = true, introSec
 }
 
 export const KEEP_STYLES = ['board', 'list', 'proof'];
-export const KEEP_THUMB = { board: 4, proof: 5, list: 6 };
 export function nextKeepStyle(recent = [], styles = KEEP_STYLES) {
   const age = (st) => { const i = recent.indexOf(st); return i < 0 ? Infinity : i; };
   return [...styles].sort((a, b) => age(b) - age(a))[0];

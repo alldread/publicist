@@ -115,7 +115,7 @@ export type EditPlan = {
   look: 'fullframe' | 'coaching' | 'card' | 'bars' | 'stage' | LongLook;
   format?: 'long';
   punches?: Punch[];
-  stage?: { preset?: 'studio' | 'loft' | 'gallery'; drawn?: string | null; setPos?: string; style: 'paper' | 'ink' | 'split' | 'set' | 'room' | 'plain'; plate: string | null; set?: string | null; cards?: 'set' | 'ink' | 'split' | 'paper'; srcW?: number; faceX: number; faceY: number; zoom: number; push: number; face?: [number, number, number, number]; nudge?: number; setY?: number; setW?: number; setH?: number };
+  stage?: { preset?: string; drawn?: string | Record<string, string> | null; setPos?: string; style: 'paper' | 'ink' | 'split' | 'set' | 'room' | 'plain'; plate: string | null; set?: string | null; cards?: 'set' | 'ink' | 'split' | 'paper'; srcW?: number; faceX: number; faceY: number; zoom: number; push: number; face?: [number, number, number, number]; nudge?: number; setY?: number; setW?: number; setH?: number };
   beats?: Beat[];
   sounds?: { t: number; name: string; vol?: number }[];
   video?: { w: number; h: number } | null;

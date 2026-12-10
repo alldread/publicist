@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { clientSlug, loadProject, tool, wantsHelp } from '../../lib/env.mjs';
 import { designOf, fontRoles, LOOKS, FORMATS, KIND_OF, linesWithPayoff, payoffInside } from './lib.mjs';
 import { brandFamilies, fontCss } from './fonts.mjs';
+import { typeTokens } from './look.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const read = (p) => fs.readFileSync(path.join(HERE, p), 'utf8');
@@ -13,6 +14,7 @@ const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').
 export const DEFAULT_EMPHASIS = { poster: 'bar', sheet: 'marker', quiet: 'color', brand: 'bar' };
 export const DEFAULT_GROUND = { poster: 'dark', sheet: 'light', quiet: 'light', brand: 'dark' };
 const LAYOUTS = ['cover', 'statement', 'list', 'band', 'quote', 'split'];
+const groundOf = (look, d) => (look === 'brand' && d.look && d.look.posts.ground) || DEFAULT_GROUND[look] || 'dark';
 const MIME = { '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif' };
 
 export function loadBatch(batchDir) {
@@ -37,6 +39,8 @@ export function validate(pieces, d) {
     p.units.forEach((u, i) => {
       const at = `${who} unit ${i + 1}`;
       if (u.html) return;
+      const templates = (d.look && d.look.posts.templates) || {};
+      if (u.template && !templates[u.template]) out.push(`${at}: template "${u.template}" is not in the brand look (${Object.keys(templates).join(', ') || 'none defined'})`);
       if (!String(u.text || '').trim() && !u.graphic) out.push(`${at}: no text`);
       if (u.layout && !LAYOUTS.includes(u.layout)) out.push(`${at}: layout "${u.layout}" is not one of ${LAYOUTS.join(', ')}`);
       const onBand = u.band && String(u.payoff || '').trim() === String(u.band.figure || '').trim();
@@ -92,7 +96,7 @@ function pictureHtml(pic, ctx) {
 function stillCanvas(p, u, ctx) {
   const [w, h] = FORMATS[p.format];
   const look = p.look || ctx.d.design.looks[0];
-  const ground = u.ground || p.ground || DEFAULT_GROUND[look] || 'dark';
+  const ground = u.ground || p.ground || groundOf(look, ctx.d);
   const em = p.emphasis || ctx.d.design.emphasis || DEFAULT_EMPHASIS[look] || 'bar';
   const fmt = p.format === 'square' ? 'f-square' : 'f-portrait';
   const mark = ctx.d.watermark ? `\n    <div class="watermark">${esc(ctx.d.watermark)}</div>` : '';
@@ -113,6 +117,11 @@ function stillCanvas(p, u, ctx) {
   </div>`;
   }
   const layout = u.layout || (u.band ? 'band' : lines.some((l) => l.kind === 'item') ? 'list' : 'cover');
+  if (u.template) {
+    const parts = { kicker: kicker.trim(), lines: textBlocks(lines), band: band.trim(), picture: pic, watermark: '' };
+    const body = fs.readFileSync(ctx.d.look.posts.templates[u.template], 'utf8').replace(/\{\{\s*(\w+)\s*\}\}/g, (m, k) => parts[k] ?? '');
+    return `  <div class="${cls(picCls)} tpl-${esc(u.template)}" style="--w:${w}px;--h:${h}px">\n    ${body.trim()}${mark}\n  </div>`;
+  }
   return `  <div class="${cls(picCls)}" style="--w:${w}px;--h:${h}px">
     ${pic}
     <div class="stack lay-${layout}">
@@ -161,11 +170,12 @@ export function reelSpec(p, ctx) {
     if (u.bg) { const f = resolveFile(u.bg, ctx.batchDir, ctx.brandDir); bg = /\.(mp4|mov|webm)$/i.test(f) ? videoFor(f, ctx.batchDir, ctx.keepMp4) : dataUri(f); }
     return { blocks, bg, hold: u.hold || 0 };
   });
-  return { id: p.id, scenes, shade: scenes.some((s) => s.bg), wordMs: ctx.d.design.reels.word_ms, hookWordMs: ctx.d.design.reels.hook_word_ms };
+  const r = ctx.d.design.reels;
+  return { id: p.id, scenes, shade: scenes.some((s) => s.bg), wordMs: r.word_ms, hookWordMs: r.hook_word_ms, leadWords: Number.isFinite(Number(r.lead_words)) ? Number(r.lead_words) : 2, reveal: r.reveal === 'line' ? 'line' : 'word', flash: r.flash !== false };
 }
 function reelCanvas(p, ctx) {
   const look = p.look || ctx.d.design.looks[0];
-  const ground = p.ground || DEFAULT_GROUND[look] || 'dark';
+  const ground = p.ground || groundOf(look, ctx.d);
   const mark = ctx.d.watermark && ctx.d.design.watermark_on_reels ? `<div class="watermark">${esc(ctx.d.watermark)}</div>` : '';
   return `  <div class="canvas f-reel look-${look} g-${ground} em-color" style="--w:1080px;--h:1920px">${mark}</div>`;
 }
@@ -181,7 +191,7 @@ export function buildPage(pieces, ctx) {
   if (looksUsed.includes('brand') && d.design.custom_look) css += '\n' + fs.readFileSync(path.resolve(d.dir || '.', d.design.custom_look), 'utf8');
   const q = (f) => `"${f}"`;
   const tokens = `:root{--ink:${d.colors.ink};--paper:${d.colors.paper};--light:${d.colors.light || d.colors.paper};--accent:${d.colors.accent};--accent-soft:${d.colors.accent_soft || d.colors.accent};` +
-    `--font-display:${q(roles.display)},system-ui,sans-serif;--font-label:${q(roles.label)},system-ui,sans-serif;--font-text:${q(roles.text)},system-ui,sans-serif}`;
+    `--font-display:${q(roles.display)},system-ui,sans-serif;--font-label:${q(roles.label)},system-ui,sans-serif;--font-text:${q(roles.text)},system-ui,sans-serif;${d.look ? typeTokens(d.look) : ''}}`;
   const sections = [], reels = [];
   for (const p of pieces) {
     const kind = KIND_OF[p.format];

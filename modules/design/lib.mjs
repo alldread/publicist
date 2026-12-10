@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { lookOf } from './look.mjs';
 
 export const FORMATS = { portrait: [1080, 1350], square: [1080, 1080], carousel: [1080, 1350], reel: [1080, 1920] };
 export const KIND_OF = { portrait: 'static', square: 'static', carousel: 'carousel', reel: 'reel' };
@@ -173,6 +174,7 @@ export const DEFAULTS = {
     reels: {
       seconds: [14, 20],
       word_ms: 190, hook_word_ms: 160,
+      lead_words: 2, reveal: 'word', flash: true,
       safe_zone: { top: 0.14, bottom: 0.35, left: 60, right: 150 },
     },
     grid_crop: true,
@@ -200,7 +202,12 @@ export function designOf(project) {
   const v = data.voice || {};
   if (v.no_dashes !== undefined) design.punctuation = { ...design.punctuation, long_dash: v.no_dashes === false };
   if (v.no_hyphens !== undefined) design.punctuation = { ...design.punctuation, hyphen_between_letters: v.no_hyphens !== true };
+  const look = lookOf(project);
+  design.looks = [...look.posts.looks];
+  design.custom_look = look.posts.css || null;
+  design.emphasis = look.posts.emphasis || null;
   return {
+    look,
     name: data.name || '', slug: data.slug || (project && project.slug) || '', dir: (project && project.dir) || null,
     colors, fonts, design,
     watermark: design.watermark ? String(data.watermark || '') : '',

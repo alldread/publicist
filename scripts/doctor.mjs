@@ -197,6 +197,22 @@ if (slug) {
         }
       };
       walk(data, '');
+      const { normalizeSpec, checkPlug, CONTRACTS } = await import('../lib/plugs.mjs');
+      for (const kind of Object.keys(CONTRACTS)) {
+        if (!data.connections || data.connections[kind] == null) continue;
+        let r; try { r = await checkPlug(normalizeSpec(data.connections[kind], kind, dir), kind); } catch (e) { r = { ok: false, what: e.message }; }
+        add(r.ok ? 'ok' : 'fail', `connections.${r.what}`, 'see docs/integrate.md for the plug contracts');
+      }
+      if (data.connections && data.connections.hooks) {
+        try {
+          const { hooksOf } = await import('../modules/publish/connect.mjs');
+          const hooks = hooksOf({ data, slug, dir });
+          for (const [ev, list] of Object.entries(hooks)) for (const t of list) {
+            const missing = ['url_env', 'secret_env'].filter((k) => t[k] && !getKey(String(t[k]))).map((k) => t[k]);
+            add(missing.length ? 'warn' : 'ok', `hook ${ev} -> ${t.command ? 'command' : 'webhook'}${missing.length ? `: ${missing.join(', ')} NOT set` : ''}`, `add ${missing.join(', ')} to ${ENV_PATH}`);
+          }
+        } catch (e) { add('fail', `connections.hooks: ${e.message}`, 'see docs/integrate.md'); }
+      }
       const raw = fs.readFileSync(path.join(dir, 'brand.yaml'), 'utf8');
       if (new RegExp('(s' + 'k-[A-Za-z0-9]{20,}|ey' + 'J[A-Za-z0-9_-]{20,}|[0-9a-f]{32,})').test(raw)) add('fail', 'brand.yaml seems to contain a key or an id', 'move it to the env file and name the variable here instead');
     } catch (e) { add('fail', `project "${slug}" does not load: ${e.message}`); }

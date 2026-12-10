@@ -86,7 +86,8 @@ voice:
 
 # ---- brand look ----
 brand:
-  colors:
+  look: look                      # the look folder (look/look.yaml): type, corners, captions, hooks, stages, frames, thumbnail styles. /look writes it.
+  colors:                         # the one palette; every look and module reads it
     ink: "#14201A"                # dark ground
     paper: "#F6F3EA"              # light ground
     light: "#F6F3EA"              # text on dark
@@ -95,7 +96,7 @@ brand:
     card: "#101A14"
     alert: "#D93025"
     never: [purple, violet, pink]
-  fonts:                          # Google Fonts families only
+  fonts:                          # Google Fonts families only; the one set of families
     hook: Fraunces
     caption: Montserrat
     body: Inter
@@ -161,6 +162,7 @@ sources:
     - https://example.org/garden-retail
 
 # ---- channels (Buffer channel ids) ----
+# With a posting plug (connections.posting), channel_env names the variable holding that tool's id for the channel.
 channels:
   instagram: { buffer_channel_env: BUFFER_CH_EXAMPLE_INSTAGRAM }
   facebook: { buffer_channel_env: BUFFER_CH_EXAMPLE_FACEBOOK }
@@ -187,8 +189,8 @@ posting:
 
 # ---- clips (short form) ----
 clips:
-  frame_16x9: bars
-  frame_vertical: full
+  frame_16x9: bars                # bars, coaching, or a frame defined in the look folder
+  frame_vertical: full            # full, or a frame defined in the look folder
   target_seconds: [18, 32]
   max_seconds: 40
   hook_max_words: 6
@@ -200,10 +202,7 @@ clips:
   youtube_brands: [TED, CNBC]
 
 # ---- designed posts ----
-design:
-  looks: [poster, sheet, quiet]
-  custom_look: null
-  emphasis: null                  # bar | marker | color | underline
+design:                           # the rules; which post looks and how they mark the payoff live in look/look.yaml
   watermark: true
   watermark_on_reels: false
   allow_gradients: false
@@ -221,6 +220,9 @@ design:
     seconds: [14, 20]
     word_ms: 190
     hook_word_ms: 160
+    lead_words: 2                 # words already on screen at frame 0 (0: the hook starts empty)
+    reveal: word                  # word: one word at a time; line: a whole line at once
+    flash: true                   # each word flashes in the accent as it lands
     safe_zone: { top: 0.14, bottom: 0.35, left: 60, right: 150 }
 
 # ---- text posts ----
@@ -263,7 +265,7 @@ text_posts:
 
 # ---- long form ----
 long_form:
-  look: ink                       # studio | loft | gallery | paper | ink | split | fullframe | letterbox
+  look: ink                       # studio | loft | gallery | paper | ink | split | fullframe | letterbox, or a stage in the look folder
   shorts: 3
   gate: { c: 4, u: 4, e: 4, conf: 75 }   # short scorecard floor: curiosity, usefulness, emotion, confidence %
   cutout:
@@ -277,11 +279,13 @@ long_form:
   private_note: Never keep a private person's name, a customer's or member's details, or anything said off the record.
 
 # ---- thumbnails ----
-thumbnails:
-  intro_seconds: 45               # every thumbnail is paid off by a line said this early
-  keep_styles: [board, list, proof]
-  bar_color: "#C8683C"
-  fonts: { marker: Permanent Marker, sans: Figtree }
+thumbnails:                       # the drawings and template styles themselves live in look/look.yaml
+  count: 6                        # thumbnails per video
+  styles: [scene, scene, scene, board, proof, list]   # one per thumbnail, repeated to fill the count
+  payoff_check: true              # every thumbnail and the launch title must be paid off by a line said in the intro
+  intro_seconds: 45               # how early that line must come
+  launch_swap: true               # go live with thumbnail 1 and the launch title, swap to the kept pair later
+  keep_styles: [board, list, proof]   # the kept look rotates over these; empty: no rotation
   subject: person
   scene_topic: garden retail and money
   what_wins: >-
@@ -508,9 +512,24 @@ funnel:
     follow_ask: caption_only      # caption_only | always | never
   publish_cmd: null
 newsletter:
-  provider: beehiiv
+  provider: beehiiv               # built in; another tool plugs in under connections.newsletter
   api_key_env: BEEHIIV_API_KEY
   publication_id_env: BEEHIIV_PUBLICATION_ID
+
+# ---- connections (plugs and hooks, docs/integrate.md) ----
+# Left empty, every built in stays exactly as it is. Each plug: a built in name, { module: <file> } or { command: "<shell>" }.
+connections:
+  # posting: { module: plugs/postiz.mjs, host: true }    # buffer (default) or a plug exporting post(item)
+  # newsletter: { module: plugs/kit.mjs }                # beehiiv (default) or subscribe() and enroll()
+  # storage: { use: local, dir: ~/Sites/media, base_url: https://media.example.com }   # supabase (default), local or put()
+  # transcription: groq                                  # openai, groq, local, sidecar or transcribe()
+  # hooks:                                               # fire only for items stamped on the review page
+  #   approved: { command: "node plugs/to-notion.mjs" }
+  #   scheduled:
+  #     url_env: HOOK_URL_EXAMPLE
+  #     secret_env: HOOK_SECRET_EXAMPLE
+  #   published: { url_env: HOOK_URL_EXAMPLE }
+  #   week_done: { command: "node plugs/week-report.mjs" }
 
 # ---- publish ----
 publish:

@@ -1,0 +1,20 @@
+about: >-
+  The house look the plugin was first built with. Bold and high contrast: heavy display type, the payoff on a
+  solid accent bar, wood and window stage sets, six thumbnails (three dramatic scenes, three research boards).
+suggest:
+  brand:
+    colors: { ink: "#16181D", paper: "#F1F2F4", light: "#F7F8FA", accent: "#F2C94C", accent_soft: "#F7D774" }
+    fonts: { hook: Fraunces, caption: Montserrat, body: Inter, display: Anton, slides: Bricolage Grotesque }
+  design:
+    reels: { lead_words: 2, reveal: word, flash: true }
+  thumbnails:
+    count: 6
+    styles: [scene, scene, scene, board, proof, list]
+    keep_styles: [board, list, proof]
+    payoff_check: true
+    launch_swap: true
+type: { hook: 104, big: 200, second: 44, item: 46, weight: 800, tracking: -0.02, case: none }
+radius: 0
+posts:
+  looks: [poster, sheet, quiet]
+  ground: dark

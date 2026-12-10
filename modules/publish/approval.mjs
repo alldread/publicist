@@ -49,6 +49,8 @@ export function itemFiles(item, gateDir) {
   return [...out];
 }
 
+export const stampId = sel => (sel && sel._submitted && sel._submitted.sig ? sha256(String(sel._submitted.sig)).slice(0, 16) : null);
+
 const signed = (picks, stamp) => JSON.stringify({ picks, at: stamp.at, via: stamp.via, data: stamp.data, files: stamp.files });
 const hmac = (key, text) => crypto.createHmac('sha256', key).update(text).digest('hex');
 const withoutStamp = sel => { const { _submitted, ...rest } = sel || {}; return rest; };

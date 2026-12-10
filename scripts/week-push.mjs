@@ -9,9 +9,11 @@ import { offsetAt, todayIn, addDays, arrange } from './schedule.mjs';
 import { verifyStamp } from '../modules/publish/approval.mjs';
 import { trialBufferIds } from '../modules/loops/lib.mjs';
 import { TEXT_KINDS } from '../modules/text-posts/push.mjs';
+import { plugSpec, loadPlug, isCustom } from '../lib/plugs.mjs';
+import { buildManifest, fireHooks, hooksOf } from '../modules/publish/connect.mjs';
 
 const SELF = path.dirname(fileURLToPath(import.meta.url));
-const USAGE = 'usage: week-push.mjs <check|plan|dry|real> <gateDir> --client <slug> [--after-last] [--start YYYY-MM-DD] [--max-days N] [--allow-chat-approval]';
+const USAGE = 'usage: week-push.mjs <check|plan|dry|real|published> <gateDir> --client <slug> [--after-last] [--start YYYY-MM-DD] [--max-days N] [--allow-chat-approval]';
 export const KINDS = ['clip', 'reel', 'ig-carousel', 'ig-image'];
 export const OTHER_POSTERS = {
   'long-video': 'publish it with modules/publish/youtube.mjs upload (see docs/publish.md)',
@@ -245,6 +247,19 @@ export function bufferQueue(channelId, fromMs, toMs, statuses = ['scheduled']) {
 
 export function trialIds(slug) { return trialBufferIds(slug); }
 
+export async function postingPlug(project) {
+  const spec = plugSpec(project, 'posting');
+  return isCustom(spec) ? loadPlug(spec, 'posting') : null;
+}
+
+export async function plugQueue(plug, project, channel, fromMs, toMs, statuses = ['scheduled']) {
+  if (!plug.has.queue) throw new Error(`the posting plug ${plug.label} has no queue(), so booked days cannot be read`);
+  const r = await plug.queue({ channel, channel_id: projectKey(project, `channels.${channel}.channel_env`) || null, from: new Date(fromMs).toISOString(), to: new Date(toMs).toISOString(), statuses });
+  const list = Array.isArray(r) ? r : (r && (r.items || r.posts)) || null;
+  if (!list) throw new Error(`the posting plug ${plug.label} queue() returned ${r && r.why ? r.why : 'no list'}`);
+  return list.filter(q => q && q.dueAt && (!q.status || statuses.includes(q.status))).map(q => ({ id: String(q.id ?? ''), status: q.status || statuses[0], dueAt: q.dueAt }));
+}
+
 async function load(gateDir, argv, { needPicks = true } = {}) {
   const has = n => argv.includes(`--${n}`);
   const flag = n => { const i = argv.indexOf(`--${n}`); return i >= 0 ? argv[i + 1] : null; };
@@ -253,9 +268,10 @@ async function load(gateDir, argv, { needPicks = true } = {}) {
   const tz = posting.timezone; if (!tz) throw new Error(`project "${project.slug}" has no posting.timezone`);
   try { new Intl.DateTimeFormat('en-US', { timeZone: tz }); } catch { throw new Error(`posting.timezone "${tz}" is not a timezone name this machine knows`); }
   const channels = projectGet(project, 'channels', {});
+  const plug = await postingPlug(project);
   const data = readJson(path.join(gateDir, 'data.json')); if (!data) throw new Error(`no data.json in ${gateDir}`);
   if (data.mode !== 'creative') throw new Error('this is not the second gate: data.json must have "mode": "creative"');
-  if (!needPicks) return { project, posting, channels, data };
+  if (!needPicks) return { project, posting, channels, data, plug };
   const sel = readJson(path.join(gateDir, 'selections.json'));
   if (!sel) throw new Error(`no selections.json in ${gateDir}. Nothing is scheduled until the review page is submitted. An approval typed in chat is not a pick list: reopen the page, or ask which ones were rejected`);
   const chat = has('allow-chat-approval');
@@ -267,8 +283,7 @@ async function load(gateDir, argv, { needPicks = true } = {}) {
   const main = channels.instagram ? 'instagram' : Object.keys(channels)[0];
   const now = Date.now(); let taken = [], lastDay = null, queueNote = null;
   try {
-    const trials = trialIds(project.slug);
-    const queue = bufferQueue(projectKey(project, `channels.${main}.buffer_channel_env`), now, now + 120 * 86400e3).filter(q => !trials.has(q.id));
+    const queue = plug ? await plugQueue(plug, project, main, now, now + 120 * 86400e3) : (() => { const trials = trialIds(project.slug); return bufferQueue(projectKey(project, `channels.${main}.buffer_channel_env`), now, now + 120 * 86400e3).filter(q => !trials.has(q.id)); })();
     taken = [...new Set(queue.filter(q => Date.parse(q.dueAt) > now).map(q => todayIn(tz, new Date(q.dueAt))))].sort();
     lastDay = taken.length ? taken.at(-1) : null;
   } catch (e) { queueNote = `${e.message}. The calendar starts tomorrow and may collide with posts already scheduled.`; }
@@ -281,10 +296,11 @@ async function load(gateDir, argv, { needPicks = true } = {}) {
   guardPlan(built.plan, { skip: (posting.skip_days || []).map(s => String(s).toLowerCase()) });
   const own = (sel.approved || []).map(a => data.creatives.find(c => c.id === a.id)).filter(c => c && OTHER_POSTERS[c.kind]);
   for (const c of own) built.notes.push(`${c.id}: a ${c.kind} is not booked here; ${OTHER_POSTERS[c.kind]}`);
-  return { project, posting, channels, data, sel, chat, ...built, start, taken, lastDay, main, hash: planHash(built.plan) };
+  if (plug && chat) throw new Error('a posting plug only takes items approved on the review page; --allow-chat-approval is refused');
+  return { project, posting, channels, data, sel, chat, plug, ...built, start, taken, lastDay, main, hash: planHash(built.plan) };
 }
 
-function pushOne(p, slug, dry, { gateDir, chat = false } = {}) {
+function pushOne(p, slug, dry, { gateDir, chat = false, plugged = false } = {}) {
   const a = [path.join(SELF, 'buffer-push.mjs'), '--client', slug, '--channel', p.channel, '--text', p.text, '--when', p.when, ...p.files.flatMap(f => ['--media', f])];
   if (gateDir) a.push('--gate', gateDir, '--id', p.id);
   if (chat) a.push('--allow-chat-approval');
@@ -292,8 +308,13 @@ function pushOne(p, slug, dry, { gateDir, chat = false } = {}) {
   if (p.title) a.push('--title', p.title);
   if (p.firstComment) a.push('--first-comment', p.firstComment);
   if (p.mode === 'auto') a.push('--auto'); if (p.mode === 'notify') a.push('--notify'); if (dry) a.push('--dry-run');
+  if (plugged) a.push('--kind', p.kind);
   const r = sh(process.execPath, a);
   const tail = r.out.split('\n').pop() || '';
+  if (plugged) {
+    let j = null; if (!dry && r.code === 0) { try { j = JSON.parse(tail); } catch {} }
+    return { id: p.id, channel: p.channel, when: p.when, mode: p.mode, ok: r.code === 0 && (dry || Boolean(j)), post_id: j ? j.post_id : null, published: Boolean(j && j.published), tail: (r.code === 0 ? tail : r.err.split('\n').pop() || tail).slice(0, 240) };
+  }
   const id = dry ? null : (tail.match(/[0-9a-f]{24}/)?.[0] || null);
   return { id: p.id, channel: p.channel, when: p.when, mode: p.mode, ok: r.code === 0 && (dry || Boolean(id)), post_id: id, tail: (r.code === 0 ? tail : r.err.split('\n').pop() || tail).slice(0, 240) };
 }
@@ -304,7 +325,7 @@ async function main() {
   const VALUE_FLAGS = new Set(['client', 'start', 'max-days']);
   const pos = argv.filter((a, i) => !a.startsWith('--') && !(i > 0 && argv[i - 1].startsWith('--') && VALUE_FLAGS.has(argv[i - 1].slice(2))));
   const [cmd, dirArg] = pos;
-  if (!['check', 'plan', 'dry', 'real'].includes(cmd) || !dirArg) { console.error(USAGE); process.exit(1); }
+  if (!['check', 'plan', 'dry', 'real', 'published'].includes(cmd) || !dirArg) { console.error(USAGE); process.exit(1); }
   const gateDir = path.resolve(dirArg);
   const log = (...a) => console.log('[week-push]', ...a);
 
@@ -317,13 +338,20 @@ async function main() {
     log(`check: FAIL, ${new Set(probs).size} problem(s). Fix the data, never the check.`); process.exit(1);
   }
 
+  if (cmd === 'published') { await published(gateDir, argv, log); return; }
+
   const L = await load(gateDir, argv);
   const slug = L.project.slug;
+  const hooked = Object.keys(hooksOf(L.project)).length > 0;
+  let mf = null;
+  const hookManifest = async () => (mf ||= await buildManifest(gateDir, L.project, { plan: { calendar: L.calendar, plan: L.plan } }));
+  const hook = async (event, opts = {}) => { try { await fireHooks(event, { project: L.project, gateDir, manifest: await hookManifest(), say: m => log(`hooks: ${m}`), ...opts }); } catch (e) { log(`hooks: ${event} not fired: ${e.message}`); } };
+  if (hooked && !L.chat && (cmd === 'plan' || cmd === 'real')) await hook('approved');
   writeJson(path.join(gateDir, 'push-plan.json'), { hash: L.hash, start: L.start, calendar: L.calendar, plan: L.plan, dropped: L.dropped, notes: L.notes });
   const showExtras = () => { for (const d of L.dropped) log(`dropped keyword ${d.keyword} from ${d.id}: ${d.why}`); for (const n of L.notes) log(`note: ${n}`); };
 
   if (cmd === 'plan') {
-    console.log(`${L.project.data.name || slug}: start ${L.start}${L.lastDay ? ` (${L.main} is booked through ${L.lastDay})` : ''}. ${L.calendar.filter(c => !c.draft).length} scheduled, ${L.calendar.filter(c => c.draft).length} drafts, ${L.plan.length} Buffer posts. Plan ${L.hash}.`);
+    console.log(`${L.project.data.name || slug}: start ${L.start}${L.lastDay ? ` (${L.main} is booked through ${L.lastDay})` : ''}. ${L.calendar.filter(c => !c.draft).length} scheduled, ${L.calendar.filter(c => c.draft).length} drafts, ${L.plan.length} ${L.plug ? `posts through ${path.basename(L.plug.label)}` : 'Buffer posts'}. Plan ${L.hash}.`);
     for (const c of L.calendar) console.log(`  ${(c.draft ? 'draft, post anytime' : `${c.ymd} ${c.weekday.slice(0, 3)}`).padEnd(20)} ${c.id.padEnd(22)} ${c.kind.padEnd(12)} ${c.channels.join(' + ')}${c.magnet ? `  [${c.magnet.keyword}]` : ''}`);
     showExtras();
     const rej = (L.sel.rejected || []).length, fix = (L.sel.fixes || []).length; if (rej || fix) console.log(`  not posted: ${rej} rejected, ${fix} held for a fix`);
@@ -331,32 +359,44 @@ async function main() {
   }
   const dryFile = path.join(gateDir, 'push-results-dry.json'), realFile = path.join(gateDir, 'push-results-real.json');
   if (cmd === 'dry') {
-    const res = L.plan.map(p => { const r = pushOne(p, slug, true, { gateDir, chat: L.chat }); console.log(r.ok ? 'ok ' : 'ERR', r.id.padEnd(22), r.channel.padEnd(10), r.mode.padEnd(6), r.ok ? '' : r.tail); return r; });
+    const res = L.plan.map(p => { const r = pushOne(p, slug, true, { gateDir, chat: L.chat, plugged: Boolean(L.plug) }); console.log(r.ok ? 'ok ' : 'ERR', r.id.padEnd(22), r.channel.padEnd(10), r.mode.padEnd(6), r.ok ? '' : r.tail); return r; });
     writeJson(dryFile, { hash: L.hash, at: new Date().toISOString(), results: res });
     const bad = res.filter(r => !r.ok).length; log(`dry run: ${res.length - bad} ok, ${bad} failed (plan ${L.hash})`); showExtras(); if (bad) process.exit(1); return;
   }
 
   const dry = readJson(dryFile);
   if (!dry || dry.hash !== L.hash || dry.results.some(r => !r.ok)) throw new Error(`no clean dry run of this exact plan (${L.hash}). Run "week-push.mjs dry" with the same options first; the plan changes when the picks, the captions or the Buffer queue change`);
-  if (!getKey('BUFFER_API_KEY')) throw new Error('BUFFER_API_KEY is not set in the env file, so nothing can be booked');
+  if (!L.plug && !getKey('BUFFER_API_KEY')) throw new Error('BUFFER_API_KEY is not set in the env file, so nothing can be booked');
   const done = (readJson(realFile, []) || []).filter(r => r.ok); const have = new Set(done.map(r => `${r.id}|${r.channel}`));
   const res = [...done];
   for (const p of L.plan) {
     if (have.has(`${p.id}|${p.channel}`)) continue;
-    const r = pushOne(p, slug, false, { gateDir, chat: L.chat }); res.push(r); writeJson(realFile, res);
+    const r = pushOne(p, slug, false, { gateDir, chat: L.chat, plugged: Boolean(L.plug) }); res.push(r); writeJson(realFile, res);
     console.log(r.ok ? 'ok ' : 'ERR', r.id.padEnd(22), r.channel.padEnd(10), r.mode.padEnd(6), r.ok ? r.post_id : r.tail);
   }
   const bad = res.filter(r => !r.ok);
   const made = new Set(res.filter(r => r.ok).map(r => r.post_id)); const found = new Set(); let readBack = true;
   const span = [Date.now() - 86400e3, Date.now() + 150 * 86400e3];
-  for (const ch of new Set(L.plan.map(p => p.channel))) {
+  if (L.plug) { readBack = false; log(`read back skipped: ${L.plug.label} posts these, not Buffer`); }
+  for (const ch of L.plug ? [] : new Set(L.plan.map(p => p.channel))) {
     try { for (const q of bufferQueue(projectKey(L.project, `channels.${ch}.buffer_channel_env`), ...span, ['scheduled', 'draft', 'sent'])) found.add(q.id); }
     catch (e) { readBack = false; log(`read back skipped for ${ch}: ${e.message}`); }
   }
   const missing = readBack ? [...made].filter(id => !found.has(id)) : [];
   log(`real: ${res.length - bad.length} booked, ${bad.length} failed, ${missing.length} not found on read back (plan ${L.hash})`);
   showExtras();
-  if (!bad.length && moduleOn(L.project, 'trials', 'trials.enabled')) {
+  if (L.plug && moduleOn(L.project, 'trials', 'trials.enabled')) log('trial reels skipped: they are booked through Buffer, and a posting plug is in use');
+  if (hooked) {
+    mf = null;
+    const okIds = [...new Set(L.plan.map(p => p.id))].filter(id => L.plan.filter(p => p.id === id).every(p => res.some(r => r.ok && r.id === id && r.channel === p.channel)));
+    const posts = id => ({ posts: res.filter(r => r.ok && r.id === id).map(r => ({ channel: r.channel, post_id: r.post_id || null, when: r.when, mode: r.mode })) });
+    const extra = Object.fromEntries(okIds.map(id => [id, posts(id)]));
+    if (okIds.length) await hook('scheduled', { ids: okIds, extra });
+    const live = okIds.filter(id => res.some(r => r.id === id && r.published));
+    if (live.length) await hook('published', { ids: live, extra });
+    if (!bad.length && !missing.length) await hook('week_done');
+  }
+  if (!L.plug && !bad.length && moduleOn(L.project, 'trials', 'trials.enabled')) {
     const reg = L.calendar.filter(c => c.kind === 'clip' && !c.draft && c.channels.includes('instagram')).map(c => {
       const src = L.data.creatives.find(x => x.id === c.id);
       return { id: c.id, gateDir, mainAt: c.when, mainPostId: res.find(r => r.id === c.id && r.channel === 'instagram')?.post_id || null, file: c.files[0], caption: c.texts.instagram,
@@ -372,6 +412,29 @@ async function main() {
     for (const r of bad) log(`FAILED ${r.id} ${r.channel}: ${r.tail}`); for (const id of missing) log(`MISSING in Buffer: ${id}`);
     log('Fix the cause and run "real" again; it books only what is not booked yet.'); process.exit(1);
   }
+}
+
+async function published(gateDir, argv, log) {
+  const project = await loadProject();
+  const v = verifyStamp(gateDir);
+  if (!v.ok) throw new Error(v.why);
+  if (!hooksOf(project).published) { log('no published hook is set in connections.hooks; nothing to do'); return; }
+  const done = (readJson(path.join(gateDir, 'push-results-real.json'), []) || []).filter(r => r.ok && r.post_id);
+  if (!done.length) { log('nothing was booked from this gate yet'); return; }
+  const plug = await postingPlug(project);
+  const span = [Date.now() - 150 * 86400e3, Date.now() + 86400e3];
+  const sent = new Set();
+  for (const ch of new Set(done.map(r => r.channel))) {
+    try {
+      const list = plug ? await plugQueue(plug, project, ch, ...span, ['sent']) : bufferQueue(projectKey(project, `channels.${ch}.buffer_channel_env`), ...span, ['sent']);
+      for (const q of list) sent.add(String(q.id));
+    } catch (e) { log(`${ch}: ${e.message}`); }
+  }
+  const ids = [...new Set(done.filter(r => sent.has(String(r.post_id))).map(r => r.id))];
+  if (!ids.length) { log('none of the booked posts has gone out yet'); return; }
+  const extra = Object.fromEntries(ids.map(id => [id, { posts: done.filter(r => r.id === id && sent.has(String(r.post_id))).map(r => ({ channel: r.channel, post_id: r.post_id, when: r.when, mode: r.mode })) }]));
+  const r = await fireHooks('published', { project, gateDir, ids, extra, dryRun: argv.includes('--dry-run'), say: m => log(`hooks: ${m}`) });
+  if (r.failed) process.exit(1);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) main().catch(e => { console.error(`[week-push] ${e.message}`); process.exit(1); });

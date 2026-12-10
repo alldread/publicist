@@ -5,6 +5,10 @@ Code: `thumbs.mjs`, the checks and settings in `lib.mjs`, drawing in `thumbs.py`
 
 ## The rules
 
+These are the defaults of the `house` starter. Every number and style below is a brand setting (`thumbnails.count`,
+`styles`, `payoff_check`, `intro_seconds`, `launch_swap`, `keep_styles`), and a brand can add its own template
+styles in its look folder (`docs/looks.md`). What never changes: the person is always their real cutout.
+
 1. **Six per video, from the person's REAL cutout.** A real frame of the video, cut out. Never a generated person, never
    a face model: generated faces of a real person read as wrong to everyone who knows them.
 2. **Three scene looks and three research looks.**

@@ -6,7 +6,7 @@ import crypto from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { cacheDir, loadProject, projectGet, pythonBin, tool, wantsHelp, readJson } from '../../lib/env.mjs';
-import { ENGINES, chunkPlan, transcribeFile, toVtt as vttOf, defaultEngine } from './transcribe.mjs';
+import { ENGINES, chunkPlan, transcribeFile, toVtt as vttOf, defaultEngine, isPlugEngine } from './transcribe.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const SKIP_REASONS = ['b-roll', 'silent', 'ad', 'music', 'slate', 'housekeeping', 'not-them', 'duplicate'];
@@ -709,8 +709,8 @@ async function main() {
   const byId = new Map(items.map((f) => [f.id, f]));
 
   if (cmd === 'transcribe') {
-    const engine = String(flag('engine', defaultEngine()));
-    if (!ENGINES[engine]) throw new Error(`unknown engine "${engine}" (openai, groq, local, sidecar)`);
+    const engine = String(flag('engine', defaultEngine(project)));
+    if (!ENGINES[engine] && !isPlugEngine(engine)) throw new Error(`unknown engine "${engine}" (openai, groq, local, sidecar)`);
     const failed = readJson(ctx.failed, {}), silent = readJson(ctx.silent, {});
     const force = !!flag('force');
     let todo = items.filter((f) => f.duration_s >= Number(flag('min-seconds', ctx.minSeconds)) && (force || !hasTranscript(ctx, f.id)) && (force || !silent[f.id]) && (flag('retry-failed') || force || !failed[f.id]));
@@ -719,7 +719,7 @@ async function main() {
     if (flag('session')) todo = todo.filter((f) => f.session === flag('session'));
     if (flag('limit')) todo = todo.slice(0, Number(flag('limit')));
     const sec = todo.reduce((n, f) => n + f.duration_s, 0);
-    console.log(`transcribe with ${engine}: ${todo.length} files, ${hours(sec)} h, ${todo.reduce((n, f) => n + chunkPlan(f.duration_s).length, 0)} requests, about $${((sec / 60) * ENGINES[engine].perMin).toFixed(2)}`);
+    console.log(`transcribe with ${engine}: ${todo.length} files, ${hours(sec)} h, ${todo.reduce((n, f) => n + chunkPlan(f.duration_s).length, 0)} requests, about $${((sec / 60) * (ENGINES[engine]?.perMin || 0)).toFixed(2)}`);
     if (flag('dry-run') || !todo.length) return;
     const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'sm-footage-'));
     let i = 0, done = 0, nFail = 0;

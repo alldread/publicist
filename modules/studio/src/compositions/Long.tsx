@@ -312,7 +312,7 @@ const SetBackdrop: React.FC<{ plan: EditPlan; st: St; t: number }> = ({ plan, st
       <div style={{ position: 'absolute', left: 0, top: 0, width: LW, height: LH, transformOrigin: '50% 55%', scale: String(st.bgS), borderRadius: back ? 40 / st.bgS : 0, overflow: 'hidden', boxShadow: back ? '0 40px 120px rgba(0,0,0,.7)' : 'none' }}>
         {s.set
           ? <Img src={staticFile(s.set)} style={{ position: 'absolute', left: 0, top: 0, width: LW, height: LH, objectFit: 'cover', objectPosition: `50% ${pos}%`, transformOrigin: '50% 50%', translate: `${-st.x * 0.45}px ${-st.y * 0.1}px`, scale: String(1.08 * (1 + (st.zoom - 1) * 0.6)), filter: `blur(${1.5 + st.blur}px) brightness(${1 - st.dim})` }} />
-          : <DrawnSet name={(s as { drawn?: string }).drawn} w={LW} h={LH} style={{ transformOrigin: '50% 50%', translate: `${-st.x * 0.45}px ${-st.y * 0.1}px`, scale: String(1.08 * (1 + (st.zoom - 1) * 0.6)), filter: `blur(${1.5 + st.blur}px) brightness(${1 - st.dim})` }} />}
+          : <DrawnSet name={s.drawn} w={LW} h={LH} style={{ transformOrigin: '50% 50%', translate: `${-st.x * 0.45}px ${-st.y * 0.1}px`, scale: String(1.08 * (1 + (st.zoom - 1) * 0.6)), filter: `blur(${1.5 + st.blur}px) brightness(${1 - st.dim})` }} />}
       </div>
     </div>
   );
@@ -330,7 +330,7 @@ const RoomBackdrop: React.FC<{ plan: EditPlan; st: St }> = ({ plan, st }) => {
 
 const INTRO = { zoom: 1.55, out: 0.9, hold: 1.5, fade: 0.7 };
 const introOf = (plan: EditPlan) => (plan.intro && plan.matte && kindNeedsCutout(plan) ? { ...INTRO, ...plan.intro } : null);
-function kindNeedsCutout(plan: EditPlan) { return longKind(plan.look) !== 'plain'; }
+function kindNeedsCutout(plan: EditPlan) { return (plan.stage?.style || longKind(plan.look)) !== 'plain'; }
 export function introZoom(plan: EditPlan, t: number) {
   const it = introOf(plan);
   if (!it || t >= it.out) return 1;
@@ -482,7 +482,7 @@ export const Long: React.FC<EditPlan> = (plan) => {
   const st1 = iz === 1 ? st0 : { ...st0, s: st0.s * iz, zoom: st0.zoom * (1 + (iz - 1) * 0.6) };
   const st = hd > 0 ? { ...st1, dim: Math.max(st1.dim, hd), blur: Math.max(st1.blur, hookBlur(overlays, t)) } : st1;
   const outAt = (x: number) => (plan.beats || []).some((b) => b.layout === 'out' && x >= b.t0 && x < b.t1);
-  const kind = longKind(plan.look);
+  const kind = plan.stage?.style || longKind(plan.look);
   const fam = plan.stage!.cards || 'set';
   const layout = st.beat ? st.beat.layout : 'center';
   const picture = (

@@ -3,7 +3,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { cacheDir, clientSlug, loadProject, PLUGIN_ROOT, getKey, pythonBin, tool } from '../../../lib/env.mjs';
+import { cacheDir, clientSlug, loadProject, projectDir, PLUGIN_ROOT, getKey, pythonBin, tool } from '../../../lib/env.mjs';
+import YAML from 'yaml';
+import { lookOf, stagePresets } from '../../design/look.mjs';
 
 export { PLUGIN_ROOT };
 export const MODULE = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -38,6 +40,16 @@ export function writeJSON(file, data) {
 
 export const LOOKS = ['studio', 'loft', 'gallery', 'paper', 'ink', 'split', 'fullframe', 'letterbox'];
 export const CUTOUT_LOOKS = new Set(['studio', 'loft', 'gallery', 'paper', 'ink', 'split']);
+
+export function brandStages(slug = clientSlug()) {
+  try {
+    const dir = slug ? projectDir(slug) : null;
+    if (!dir) return {};
+    return stagePresets(lookOf({ dir, data: YAML.parse(fs.readFileSync(path.join(dir, 'brand.yaml'), 'utf8')) || {} }));
+  } catch { return {}; }
+}
+export const BRAND_STAGES = brandStages();
+for (const name of Object.keys(BRAND_STAGES)) { if (!LOOKS.includes(name)) LOOKS.push(name); CUTOUT_LOOKS.add(name); }
 
 export function readJob(id, slug) {
   const file = path.join(jobDir(id, slug), 'job.json');
@@ -253,7 +265,7 @@ export async function shakyShifts(matte, beats) {
 
 export function baseSize(look, kind) {
   if (kind === 'long') return { w: 1920, h: 1080 };
-  if (['studio', 'loft', 'gallery', 'paper', 'ink', 'split'].includes(look)) return { w: 1620, h: 1920, srcW: 1620 };
+  if (CUTOUT_LOOKS.has(look)) return { w: 1620, h: 1920, srcW: 1620 };
   if (look === 'letterbox') return { w: 1080, h: 810 };
   return { w: 1080, h: 1920 };
 }

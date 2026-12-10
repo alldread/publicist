@@ -26,10 +26,12 @@ Nothing is posted from here. Approved posts go out through the weekly run's revi
 
 ## The looks
 
-Three neutral looks ship: **poster** (heavy type, the payoff on a solid bar), **sheet** (a printed
-ledger feel, a highlighter stroke) and **quiet** (editorial, the payoff in the accent colour). A
-client can also have its own look: one small CSS file that uses the brand's tokens. How to write
-one is in `modules/design/rules.md` (Looks).
+Three built in looks ship as starters: **poster** (heavy type, the payoff on a solid bar), **sheet**
+(a printed ledger feel, a highlighter stroke) and **quiet** (editorial, the payoff in the accent
+colour). A brand picks which it uses, or has its own: a CSS file and HTML templates in its look
+folder, plus its own type scale and corners. All of it is in `<brand>/look/look.yaml` (see
+`docs/looks.md`); `/look` writes it. The reel reveal (word by word or a line at a time, the accent
+flash, the words on screen at frame 0) is a brand rule under `design.reels`.
 
 ## What it needs
 

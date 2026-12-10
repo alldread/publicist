@@ -5,6 +5,13 @@ Three scene looks (huge words, a dramatic background, the speaker large on the r
 lesson on a whiteboard, one sum on a card, a list with one line readable), plus two title and thumbnail pairs: the
 launch pair for the first hour and the pair the video keeps. The method: `modules/thumbnails/rules.md`.
 
+## Your own styles
+
+Six thumbnails in three plus three looks is the default, not a rule: `thumbnails.count` and `thumbnails.styles` set
+how many and which, `payoff_check`, `launch_swap` and `keep_styles` switch the intro payoff, the launch hour and the
+rotation. A brand style is an HTML or CSS template in the look folder, rendered with Playwright from the person's
+real cutout and the idea's words (`template.mjs`). See `docs/looks.md`.
+
 ## Setup
 
 ```bash

@@ -5,6 +5,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { PLUGIN_ROOT, cacheDir, tool, pythonBin, wantsHelp, clientSlug, loadProject, projectGet } from '../../lib/env.mjs';
 import { durationProblem, CLIP_AIM, CLIP_CEILING } from '../../scripts/caption-lint.mjs';
+import { lookOf, frameBase } from '../design/look.mjs';
 
 const SELF = path.dirname(fileURLToPath(import.meta.url));
 const SCRIPTS = path.join(PLUGIN_ROOT, 'scripts');
@@ -138,15 +139,19 @@ if (srcOffset > 0) {
 if (!hook) log('no --hook given: the clip renders without one (add --hook "<the speaker\'s words with the *aha*>")');
 const dims = probe(cutSource, 'dims').split(',').map(Number);
 const vertical = dims[1] > dims[0];
-const look = String(flag('look', vertical ? projectGet(project, 'clips.frame_vertical', 'fullframe') : projectGet(project, 'clips.frame_16x9', 'bars'))).replace(/^full$/, 'fullframe');
-if (!['fullframe', 'bars', 'bars169', 'coaching'].includes(look)) { console.error(`--look must be fullframe, bars, bars169 or coaching, not "${look}"`); process.exit(1); }
-log(`source ${dims[0]}x${dims[1]} -> ${look} look, ${cuts.length} window(s), ${cuts.reduce((s, c) => s + c[1], 0).toFixed(1)}s before the tight pass`);
+const brandLook = lookOf(project);
+const frameName = String(flag('look', vertical ? projectGet(project, 'clips.frame_vertical', 'fullframe') : projectGet(project, 'clips.frame_16x9', 'bars'))).replace(/^full$/, 'fullframe');
+const look = frameBase(brandLook, frameName);
+if (!['fullframe', 'bars', 'bars169', 'coaching'].includes(look)) { console.error(`--look must be fullframe, bars, bars169, coaching or a frame in the brand look (${Object.keys(brandLook.frames).join(', ') || 'none defined'}), not "${frameName}"`); process.exit(1); }
+process.env.PUBLICIST_FRAME = frameName;
+const perGroup = (d) => style.captionsPerGroup || Number(brandLook.frames[frameName]?.captions?.per_group) || Number(brandLook.captions.per_group) || d;
+log(`source ${dims[0]}x${dims[1]} -> ${frameName}${frameName !== look ? ` (${look})` : ''} look, ${cuts.length} window(s), ${cuts.reduce((s, c) => s + c[1], 0).toFixed(1)}s before the tight pass`);
 
 const plan = { [slug]: {
   probe: probeName, src: cutSource, hook: hook || ' ', cuts,
-  ...(look === 'fullframe' ? { frame: 'full', captionSize: 72, captionWords: style.captionsPerGroup || 3, hookPos: 'center', hookBg: 'gradient', hookHold: style.hookHoldS ?? 4, shift: flag('shift', 'max') }
-    : look === 'bars' || look === 'bars169' ? { frame: look, captionSize: 48, captionWords: style.captionsPerGroup || 4 }
-    : { captionWords: style.captionsPerGroup || 4 }),
+  ...(look === 'fullframe' ? { frame: 'full', captionSize: 72, captionWords: perGroup(3), hookPos: 'center', hookBg: 'gradient', hookHold: style.hookHoldS ?? 4, shift: flag('shift', 'max') }
+    : look === 'bars' || look === 'bars169' ? { frame: look, captionSize: 48, captionWords: perGroup(4) }
+    : { captionWords: perGroup(4) }),
   ...(has('no-tighten') ? { noTighten: true } : {}),
   ...(flag('face-zoom') ? { faceZoom: Number(flag('face-zoom')) } : {}),
   ...(flag('face-hint') ? { faceHint: String(flag('face-hint')) } : {}),

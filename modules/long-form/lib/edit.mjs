@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { MODULES, longFormSettings, houseRules, planCore } from './core.mjs';
+import { MODULES, longFormSettings, houseRules, planCore, BRAND_STAGES, CUTOUT_LOOKS } from './core.mjs';
 
 export const RULE = { GAPCUT: 0.30, LEAD: 0.08, TAIL: 0.12, TAILEND: 0.18, MINSEG: 0.5, FPS: 30 };
 export const RULE_LONG = { GAPCUT: 0.75, LEAD: 0.18, TAIL: 0.28, TAILEND: 0.35, MINSEG: 1.2, FPS: 30, SAFE_FILLERS: true,
@@ -462,7 +462,9 @@ export function buildBeats(cards, clipWords, duration, { style = 'set', openTitl
 const core = (await planCore()) || {};
 export const HAS_STUDIO = typeof core.validatePlan === 'function';
 const HAS_LONG = true;
-const CUT = new Set(['studio', 'loft', 'gallery', 'paper', 'ink', 'split']);
+const CUT = CUTOUT_LOOKS;
+if (typeof core.registerStages === 'function') core.registerStages(BRAND_STAGES);
+for (const [name, s] of Object.entries(BRAND_STAGES)) { LOOK_STAGE[name] = s.style === 'set' ? { preset: name, style: 'set' } : { style: s.style }; LONG_KIND_OF[name] = s.style === 'set' ? 'set' : s.style === 'split' ? 'split' : 'room'; }
 
 function checkPlanFor({ look, long, duration, words, beats, face }) {
   const ws = words.map(({ word, start, end, br }) => ({ word, start, end, ...(br ? { br: true } : {}) }));

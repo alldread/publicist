@@ -4,10 +4,12 @@ import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { getKey, clientSlug, loadProject, projectGet, projectKey, bufferCmd, wantsHelp } from '../lib/env.mjs';
-import { requireApproval, approvalArgs } from '../modules/publish/approval.mjs';
+import { requireApproval, approvalArgs, verifyStamp, stampId } from '../modules/publish/approval.mjs';
+import { plugSpec, loadPlug, isCustom } from '../lib/plugs.mjs';
+import { hostCustom } from '../modules/publish/connect.mjs';
 
 const execFileP = promisify(execFile);
-const USAGE = 'usage: buffer-push.mjs --client <slug> --channel <name|id> --when <ISO with offset> [--text "..."] [--media <file|url>]... [--type post|reel|carousel|story] [--title "..."] [--first-comment "..."] [--auto|--notify] [--trial [manual|automatic]] [--tag <id>]... (--gate <review dir> --id <item id> [--source <approved original>] | --dry-run)';
+const USAGE = 'usage: buffer-push.mjs --client <slug> --channel <name|id> --when <ISO with offset> [--text "..."] [--media <file|url>]... [--type post|reel|carousel|story] [--title "..."] [--first-comment "..."] [--auto|--notify] [--trial [manual|automatic]] [--tag <id>]... [--kind <kind>] (--gate <review dir> --id <item id> [--source <approved original>] | --dry-run)';
 const argv = process.argv.slice(2);
 if (wantsHelp(argv)) { console.log(USAGE); process.exit(0); }
 
@@ -43,12 +45,14 @@ function resolveChannel(name, project) {
   return id || `<channel id for ${name}: not set>`;
 }
 
+let storageSpec = null;
 async function hostMedia(src) {
   if (/^https?:\/\//.test(src)) return src;
   if (!fs.existsSync(src)) die(`media not found: ${src}`);
   const ext = path.extname(src).toLowerCase();
   if (!MIME[ext]) die(`unsupported media type "${ext}" (${path.basename(src)}); use mp4, mov, png or jpg`);
   if (dryRun) return `<would upload ${path.basename(src)}, ${(fs.statSync(src).size / 1e6).toFixed(1)} MB>${ext}`;
+  if (storageSpec && storageSpec.use !== 'supabase') { try { return await hostCustom(storageSpec, src); } catch (e) { die(`media upload failed: ${e.message}`); } }
   const supaUrl = getKey('SUPABASE_URL');
   const supaKey = getKey('SUPABASE_SERVICE_KEY');
   const bucket = getKey('SUPABASE_BUCKET', 'publicist');
@@ -67,7 +71,11 @@ async function hostMedia(src) {
   const channelName = flag('channel'); if (!channelName || channelName === true) die('need --channel');
   let project = null;
   if (clientSlug(argv)) { try { project = await loadProject(clientSlug(argv)); } catch (e) { die(e.message); } }
-  const channelId = resolveChannel(String(channelName), project);
+  let postingSpec = null;
+  try { postingSpec = project ? plugSpec(project, 'posting') : null; storageSpec = project ? plugSpec(project, 'storage') : null; } catch (e) { die(e.message); }
+  const plugged = isCustom(postingSpec);
+  if (plugged && !projectGet(project, `channels.${channelName}`)) die(`project "${project.slug}" has no channel "${channelName}" (channels in the project: ${Object.keys(projectGet(project, 'channels', {})).join(', ') || 'none'})`);
+  const channelId = plugged ? null : resolveChannel(String(channelName), project);
   const text = flag('text', ''); if (text === true) die('--text needs a value');
   const medias = flagAll('media');
   const when = flag('when');
@@ -86,6 +94,7 @@ async function hostMedia(src) {
 
   if (!dryRun) {
     const ap = approvalArgs(argv);
+    if (plugged && ap.allowChat) die('a posting plug only takes items approved on the review page; --allow-chat-approval is refused. Nothing was posted.');
     const source = flag('source'); if (source === true) die('--source needs a file');
     try {
       const { item } = requireApproval({ ...ap, source: source || null });
@@ -97,6 +106,8 @@ async function hostMedia(src) {
       }
     } catch (e) { die(`${e.message} Nothing was posted.`); }
   }
+
+  if (plugged) { await viaPlug({ project, postingSpec, channelName: String(channelName), text, medias, when, auto, notify, firstComment }); return; }
 
   const urls = [];
   for (const m of medias) urls.push(await hostMedia(m));
@@ -192,3 +203,40 @@ async function hostMedia(src) {
     die(`buffer posts create failed: ${e.stderr || e.message}`);
   }
 })();
+
+async function viaPlug({ project, postingSpec, channelName, text, medias, when, auto, notify, firstComment }) {
+  let plug;
+  try { plug = await loadPlug(postingSpec, 'posting'); } catch (e) { die(e.message); }
+  const ap = approvalArgs(argv);
+  const isUrl = m => /^https?:\/\//.test(m);
+  let type = flag('type');
+  if (type === true) die('--type needs a value');
+  if (type && !['post', 'reel', 'carousel', 'story'].includes(type)) die(`--type must be post, reel, carousel or story, not "${type}"`);
+  if (!type && channelName === 'instagram') type = medias[0] && /\.(mp4|mov)(\?|$)/i.test(medias[0]) ? 'reel' : 'post';
+  if (channelName === 'instagram' && !medias.length) die('an Instagram post needs --media');
+  const title = flag('title');
+  if (channelName === 'youtube' && (!title || title === true)) die('a YouTube post needs --title "<the title of the Short>"');
+  for (const m of medias) if (!isUrl(m) && !fs.existsSync(m)) die(`media not found: ${m}`);
+  const gate = ap.gateDir ? path.resolve(ap.gateDir) : null;
+  const v = gate ? verifyStamp(gate) : null;
+  const kind = flag('kind');
+  const item = {
+    id: ap.id || null, client: project.slug, gate, stamp_id: v && v.ok ? stampId(v.sel) : null, kind: kind && kind !== true ? String(kind) : null,
+    channel: channelName, channel_id: projectKey(project, `channels.${channelName}.channel_env`) || null, type: type || null,
+    mode: notify ? 'notify' : auto ? 'auto' : 'draft', when, text, title: title && title !== true ? String(title) : null,
+    first_comment: firstComment && firstComment !== true ? String(firstComment) : null,
+    files: medias.map(m => (isUrl(m) ? m : path.resolve(m))), media_urls: [],
+  };
+  if (dryRun) {
+    console.log(JSON.stringify({ ...item, channel_id: item.channel_id ? '<channel id: set>' : null, media_urls: postingSpec.host ? item.files.map(f => (isUrl(f) ? f : `<would host ${path.basename(f)}>`)) : item.files.filter(isUrl) }, null, 2));
+    console.log(`dry-run OK (${item.mode} @ ${when}; would hand this to the posting plug ${plug.label}, which was not called)`);
+    return;
+  }
+  for (const f of item.files) item.media_urls.push(isUrl(f) ? f : postingSpec.host ? await hostMedia(f) : null);
+  item.media_urls = item.media_urls.filter(Boolean);
+  let r;
+  try { r = await plug.post(item, { host: hostMedia }); } catch (e) { r = { ok: false, why: e.message }; }
+  if (!r || r.ok === false) die(`the posting plug ${plug.label} did not post "${item.id}" to ${channelName}: ${(r && r.why) || 'no answer'}`);
+  console.error(`handed "${item.id}" to ${plug.label} for ${channelName} @ ${when}${r.published ? ' (published now)' : ''}`);
+  console.log(JSON.stringify({ post_id: r.id || r.post_id || null, url: r.url || null, published: Boolean(r.published) }));
+}

@@ -1,0 +1,35 @@
+about: >-
+  Bright and minimal. White grounds, one strong colour, medium weight type in sentence case, soft rounded
+  corners, no bars or glows. Hooks sit in a white box; thumbnails are a clean card with the words left.
+suggest:
+  brand:
+    colors: { ink: "#14161A", paper: "#FFFFFF", light: "#FFFFFF", accent: "#1F5CFF", accent_soft: "#DCE6FF", card: "#F2F4F7" }
+    fonts: { hook: Manrope, caption: Manrope, body: Inter, display: Manrope, slides: Manrope }
+  design:
+    reels: { lead_words: 2, reveal: line, flash: false }
+  thumbnails:
+    count: 3
+    styles: [card, card, board]
+    keep_styles: [board]
+    payoff_check: true
+    launch_swap: false
+type: { hook: 84, big: 168, second: 40, item: 40, weight: 600, tracking: -0.03, case: none }
+radius: 28
+posts:
+  looks: [brand]
+  css: posts.css
+  ground: light
+  emphasis: color
+  templates:
+    note: note.html
+captions: { font: caption, weight: 700, case: none, per_group: 2 }
+hook: { font: hook, weight: 700, case: none, bg: box-paper, accent_italic: false }
+frames:
+  clean: { base: fullframe, hook: { bg: box-paper, pos: top } }
+stages:
+  daylight: { kind: set, cards: paper, drawn: { wall: paper, floor: card, light: accent_soft } }
+thumbnails:
+  fonts: { display: Manrope, sans: Inter }
+  bar: accent
+  styles:
+    card: { css: thumb-card.css, background: none, case: sentence }

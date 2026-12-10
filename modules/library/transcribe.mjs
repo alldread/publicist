@@ -5,6 +5,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { getKey, tool, wantsHelp, clientSlug, loadProject, projectGet } from '../../lib/env.mjs';
+import { plugSpec, loadPlug } from '../../lib/plugs.mjs';
 
 export const ENGINES = {
   openai: { url: 'https://api.openai.com/v1/audio/transcriptions', model: 'whisper-1', key: 'OPENAI_API_KEY', perMin: 0.006 },
@@ -14,7 +15,26 @@ export const ENGINES = {
 };
 export const CHUNK_S = 600, OVERLAP_S = 5;
 
-export function defaultEngine() {
+export const isPlugEngine = (e) => /\.(mjs|js|cjs)$/.test(String(e || '')) || String(e || '').startsWith('cmd:');
+
+export function projectEngine(project) {
+  const spec = project ? plugSpec(project, 'transcription') : null;
+  if (!spec) return null;
+  return spec.use || (spec.module ? spec.module : `cmd:${spec.command}`);
+}
+
+async function plugTranscribe(engine, wav, media, prompt) {
+  const spec = String(engine).startsWith('cmd:') ? { command: String(engine).slice(4) } : { module: path.resolve(String(engine)) };
+  const plug = await loadPlug(spec, 'transcription');
+  const r = await plug.transcribe({ file: wav, media: path.resolve(media), language: getKey('LIBRARY_LANGUAGE', 'en'), prompt: String(prompt || '').slice(0, 800) });
+  const list = Array.isArray(r) ? r : r && Array.isArray(r.segments) ? r.segments : null;
+  if (!list) throw new Error(`the transcription plug ${plug.label} returned no segments${r && r.why ? `: ${r.why}` : ''}`);
+  return list.map((x) => ({ start: +x.start, end: +x.end, text: String(x.text || '').trim() })).filter((x) => x.text && Number.isFinite(x.start) && Number.isFinite(x.end));
+}
+
+export function defaultEngine(project = null) {
+  const own = projectEngine(project);
+  if (own) return own;
   const e = getKey('LIBRARY_TRANSCRIBE_ENGINE');
   if (e) return e;
   if (getKey('OPENAI_API_KEY')) return 'openai';
@@ -121,7 +141,7 @@ export async function transcribeFile(media, { engine = defaultEngine(), prompt =
     if (!sc) throw new Error(`no transcript beside ${path.basename(media)} (.srt, .vtt or .transcript.json)`);
     return readSidecar(sc);
   }
-  if (!ENGINES[engine]) throw new Error(`unknown engine "${engine}" (openai, groq, local, sidecar)`);
+  if (!ENGINES[engine] && !isPlugEngine(engine)) throw new Error(`unknown engine "${engine}" (openai, groq, local, sidecar, a plug file ending .mjs, or cmd:<command>)`);
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sm-tx-'));
   try {
     let wav = wav16;
@@ -131,6 +151,7 @@ export async function transcribeFile(media, { engine = defaultEngine(), prompt =
       if (r.status !== 0) throw new Error(`ffmpeg could not read the audio: ${(r.stderr || '').trim().slice(0, 200)}`);
     }
     if (engine === 'local') return localOnce(wav, { prompt });
+    if (isPlugEngine(engine)) return await plugTranscribe(engine, wav, media, prompt);
     const key = getKey(ENGINES[engine].key);
     if (!key) throw new Error(`${ENGINES[engine].key} is not set (or use --engine local or sidecar)`);
     const dur = duration || probeDuration(wav);
@@ -150,11 +171,12 @@ async function main() {
   const argv = process.argv.slice(2);
   const val = (n, d) => { const a = argv.find((x) => x.startsWith(`--${n}=`)); if (a) return a.slice(n.length + 3); const i = argv.indexOf(`--${n}`); return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : d; };
   const media = argv.find((a, i) => !a.startsWith('--') && !(i > 0 && argv[i - 1].startsWith('--') && !argv[i - 1].includes('=')));
-  if (wantsHelp() || !media) { console.log('usage: transcribe.mjs <media> [--engine openai|groq|local|sidecar] [--format timed|srt|vtt|json] [--out f] [--prompt "..."] [--client slug] [--dry-run]'); process.exit(wantsHelp() ? 0 : 1); }
+  if (wantsHelp() || !media) { console.log('usage: transcribe.mjs <media> [--engine openai|groq|local|sidecar|<plug.mjs>|cmd:<command>] [--format timed|srt|vtt|json] [--out f] [--prompt "..."] [--client slug] [--dry-run]'); process.exit(wantsHelp() ? 0 : 1); }
   if (!fs.existsSync(media)) throw new Error(`no such file: ${media}`);
-  const engine = val('engine', defaultEngine());
+  const project = clientSlug() ? await loadProject() : null;
+  const engine = val('engine', defaultEngine(project));
   let prompt = val('prompt', '');
-  if (!prompt && clientSlug()) prompt = projectGet(await loadProject(), 'library.vocabulary', '');
+  if (!prompt && project) prompt = projectGet(project, 'library.vocabulary', '');
   if (argv.includes('--dry-run')) {
     const d = engine === 'sidecar' ? 0 : probeDuration(media);
     console.log(`${path.basename(media)}: ${Math.round(d / 60)} min with ${engine}, about $${((d / 60) * (ENGINES[engine]?.perMin || 0)).toFixed(3)}`);

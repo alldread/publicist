@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { getKey, cacheDir, projectGet, wantsHelp } from '../../lib/env.mjs';
 import { normEmail, maskEmail, ms, funnelContext, parseFlags, readJson, testUsers, proposeRound, sendApproved, newReviewDir, log as mkLog, warn as mkWarn } from './lib.mjs';
 import { openDb } from './db.mjs';
-import { beehiivKeys, enroll, liveAutomations } from './newsletter.mjs';
+import { beehiivKeys, enroll, liveAutomations, newsletterPlug, plugLive } from './newsletter.mjs';
 
 export { normEmail, maskEmail };
 export const QUIET_MINUTES = 30;
@@ -288,15 +288,16 @@ async function main() {
     if (!flags.review) { console.error('send needs --review <dir> (the folder the plan run made)'); return 1; }
     const dir = path.resolve(flags.review);
     const keys = beehiivKeys(project);
-    if (!DRY && (!keys.apiKey || !keys.pubId)) { warn(`${keys.keyName} / ${keys.pubName} are not set: nothing can be sent.`); return 2; }
+    const plug = await newsletterPlug(project);
+    if (!DRY && !plug && (!keys.apiKey || !keys.pubId)) { warn(`${keys.keyName} / ${keys.pubName} are not set: nothing can be sent.`); return 2; }
     const typeById = new Map(personas.types.map((t) => [t.id, t]));
     const out = await sendApproved(dir, async (p) => {
       const t = typeById.get(p.type_id);
       const automationId = t?.automationEnv ? getKey(t.automationEnv) : '';
       if (!automationId) return { ok: false, why: `the type "${p.type_id}" has no automation id (set ${t?.automationEnv || 'automation_env'} in the env file)` };
-      const live = await liveAutomations(keys, [automationId]);
-      if (!live || !live.has(automationId)) return { ok: false, why: 'its newsletter automation is not live yet (press Publish in Beehiiv)' };
-      const r = await enroll({ ...keys, email: p.email, automationId, tag: `type_${p.type_id}` });
+      const live = plug ? await plugLive(plug, [automationId]) : await liveAutomations(keys, [automationId]);
+      if (!live || !live.has(automationId)) return { ok: false, why: plug ? `the newsletter plug ${plug.label} says the automation is not live` : 'its newsletter automation is not live yet (press Publish in Beehiiv)' };
+      const r = plug ? await plug.enroll({ email: p.email, automation: automationId, tags: [`type_${p.type_id}`] }) : await enroll({ ...keys, email: p.email, automationId, tag: `type_${p.type_id}` });
       const prev = ledger.people[normEmail(p.email)];
       record({ email_norm: p.email, status: r.ok ? 'enrolled' : 'error', type_id: p.type_id, tries: (Number(prev?.tries) || 0) + 1, ...(r.ok ? {} : { reason: `${prev?.reason || ''} | ${r.why}`.slice(0, 300) }) });
       return r;

@@ -263,6 +263,7 @@ export const Hook: React.FC<{ plan: EditPlan; layout: Layout }> = ({ plan, layou
     'box-white': { fill: '#FFFFFF', text: '#111111', aha: '#111111' },
     'box-black': { fill: 'rgba(0,0,0,.9)', text: '#FFFFFF', aha: COLORS.GOLD },
     'box-gold': { fill: COLORS.GOLD, text: '#15130D', aha: '#15130D' },
+    'box-paper': { fill: COLORS.PAPER, text: COLORS.INK, aha: COLORS.GOLD },
   };
   const box = BOX[bg] || null;
 
@@ -652,8 +653,17 @@ const looks = (): Record<string, Look> => ({
   split: { card: '#ffffff', tile: '#efede7', text: COLORS.INK, icon: COLORS.INK, tileGold: COLORS.GOLD, iconOnGold: COLORS.INK, shadow: '0 18px 44px rgba(20,18,12,.16), 0 2px 6px rgba(20,18,12,.1)', radius: 30, font: FONTS.ui, weight: 800, spacing: '-0.035em', upper: false, mark: 'underline', lead: 1.02, panel: '#f1efe9' },
 });
 
-export const DrawnSet: React.FC<{ name?: string | null; w: number; h: number; style?: React.CSSProperties }> = ({ name, w, h, style }) => {
+export const DrawnSet: React.FC<{ name?: string | Record<string, string> | null; w: number; h: number; style?: React.CSSProperties }> = ({ name, w, h, style }) => {
   const base: React.CSSProperties = { position: 'absolute', left: 0, top: 0, width: w, height: h, ...style };
+  if (name && typeof name === 'object') {
+    const wall = name.wall || COLORS.PAPER, floor = name.floor || mix(wall, '#000000', 0.12), light = name.light || COLORS.GOLD2;
+    return (
+      <div style={{ ...base, background: `linear-gradient(180deg, ${wall} 0%, ${wall} 70%, ${floor} 70%, ${floor} 100%)` }}>
+        <div style={{ position: 'absolute', inset: 0, background: `radial-gradient(45% 32% at 70% 30%, ${alpha(light, 0.85)}, transparent 72%), radial-gradient(30% 24% at 22% 40%, ${alpha(light, 0.45)}, transparent 70%)` }} />
+        <div style={{ position: 'absolute', left: 0, right: 0, top: h * 0.7 - 2, height: 4, background: alpha(mix(floor, '#000000', 0.3), 0.35) }} />
+      </div>
+    );
+  }
   if (name === 'studio') {
     return (
       <div style={{ ...base, background: `repeating-linear-gradient(90deg, #2a1d14 0 ${w / 36}px, #20160f ${w / 36}px ${w / 30}px), #24180f` }}>
@@ -694,7 +704,7 @@ export const StageBase: React.FC<{ plan: EditPlan }> = ({ plan }) => {
   if (!(plan.matte && s.plate)) {
     return <div style={{ position: 'absolute', inset: 0, overflow: 'hidden', background: COLORS.YT_INK }}><Video name="Footage" src={staticFile(plan.base)} objectFit="cover" style={{ position: 'absolute', left: 0, top: 0, width: W, height: H, transformOrigin: `${s.faceX}px ${s.faceY}px`, translate: `${st.x}px ${st.y}px`, scale: String(st.s * (1 + s.push * prog)), opacity: st.hidden ? 0 : 1 }} /></div>;
   }
-  if (st.style === 'set' && (s.set || (s as { drawn?: string }).drawn)) {
+  if (st.style === 'set' && (s.set || s.drawn)) {
     const r = 44 / st.bgS;
     const ax = 30 + Math.sin(t * 0.35) * 18, ay = 20 + Math.cos(t * 0.27) * 8;
     return (
@@ -702,7 +712,7 @@ export const StageBase: React.FC<{ plan: EditPlan }> = ({ plan }) => {
         <div style={{ position: 'absolute', left: 0, top: 0, width: W, height: H, transformOrigin: '50% 64%', scale: String(st.bgS), borderRadius: st.bgS < 0.995 ? r : 0, overflow: 'hidden', boxShadow: st.bgS < 0.995 ? '0 40px 120px rgba(0,0,0,.7)' : 'none' }}>
           {s.set
             ? <Img src={staticFile(s.set)} style={{ position: 'absolute', left: 0, top: 0, width: W, height: H, objectFit: 'cover', objectPosition: (s as { setPos?: string }).setPos || '50% 50%', transformOrigin: '50% 60%', translate: `${-st.x * 0.45}px ${-st.y * 0.1}px`, scale: String(1.1 * (1 + s.push * 0.5 * prog)), filter: `blur(${st.blur}px) brightness(${1 - st.dim})` }} />
-            : <DrawnSet name={(s as { drawn?: string }).drawn} w={W} h={H} style={{ transformOrigin: '50% 60%', translate: `${-st.x * 0.45}px ${-st.y * 0.1}px`, scale: String(1.1 * (1 + s.push * 0.5 * prog)), filter: `blur(${st.blur}px) brightness(${1 - st.dim})` }} />}
+            : <DrawnSet name={s.drawn} w={W} h={H} style={{ transformOrigin: '50% 60%', translate: `${-st.x * 0.45}px ${-st.y * 0.1}px`, scale: String(1.1 * (1 + s.push * 0.5 * prog)), filter: `blur(${st.blur}px) brightness(${1 - st.dim})` }} />}
         </div>
         <Audio src={staticFile(plan.base)} />
       </div>

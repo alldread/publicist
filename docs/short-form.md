@@ -25,6 +25,13 @@ everything else, and only what you approve there is ever scheduled.
 The clips are drawn by Reel Studio, the video renderer in `modules/studio/` (see
 `docs/studio.md`). It renders on your own computer.
 
+## Your own look
+
+The frame, the caption and the hook style come from the brand look: `clips.frame_vertical` and
+`clips.frame_16x9` name a built in frame (`full`, `bars`, `coaching`) or one the brand defines in
+`look/look.yaml` (`frames:`), and `captions:` and `hook:` there set the fonts, weight, case, hook box
+and words per caption. See `docs/looks.md`.
+
 ## What it needs
 
 **On your computer**

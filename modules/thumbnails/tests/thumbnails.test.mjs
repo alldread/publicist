@@ -150,3 +150,31 @@ test('the planner prompts carry the brand: speaker, what wins, no dash rule only
   assert.doesNotMatch(loose, /no hyphens or dashes/);
   assert.match(problemsOf(three({ lines: [[['WELL-KNOWN', 'gold'], ['NO', 'white']]] }), { ...ctx, noDashes: false }).join('|') || 'none', /none/);
 });
+
+test('the count, the styles and the house rules are brand settings', async () => {
+  const { thumbSlots, keepThumb, slotProblems } = await import('../lib.mjs');
+  const house = thumbSettings({});
+  assert.deepEqual(house.slots, ['scene', 'scene', 'scene', 'board', 'proof', 'list']);
+  assert.equal(house.ideas, 3);
+  assert.equal(keepThumb(house.slots, 'proof'), 5);
+  assert.deepEqual(thumbSlots(['card', 'board'], 3), ['card', 'board', 'card']);
+  const mine = thumbSettings({ thumbnails: { count: 3, styles: ['card', 'card', 'board'], keep_styles: ['board', 'list'], payoff_check: false, launch_swap: false } });
+  assert.equal(mine.ideas, 2);
+  assert.deepEqual(mine.keepStyles, ['board']);
+  assert.equal(mine.payoffCheck, false);
+  assert.equal(mine.launchSwap, false);
+  assert.ok(slotProblems(mine).some((e) => /"card"/.test(e)));
+  const ctx = { title: 'T', words: [], emotions: ['grin'], logos: [], count: 2, payoffCheck: false };
+  const idea = { lines: [[['STOP', 'white'], ['NOW', 'gold']]], emotion: 'grin', scene: 'a quiet greenhouse at dawn with rows of empty clay pots', glow: 'gold', logo: null, payoff: 'not said' };
+  assert.deepEqual(problemsOf([idea, { ...idea, scene: 'a bright market stall with crates of tomatoes under a striped awning' }], ctx), []);
+  assert.ok(problemsOf([idea], ctx)[0].includes('exactly 2'));
+});
+
+test('a template style: sentence case, the payoff marked, the slots filled', async () => {
+  const { thumbHtml, wordsHtml } = await import('../template.mjs');
+  assert.equal(wordsHtml([[['STOP', 'white'], ['PRICING', 'white']], [['BY', 'white'], ['FEEL', 'gold']]], 'sentence'), '<span class="ln">Stop pricing</span><span class="ln">by <span class="pay">feel</span></span>');
+  const html = thumbHtml({ lines: [[['A', 'gold']]], template: '<i>{{words}}</i>{{person}}', css: '.thumb{background:var(--paper)}', colors: { accent: '#1F5CFF' }, radius: 20 });
+  assert.match(html, /<i><div class="words">/);
+  assert.match(html, /--accent:#1F5CFF/);
+  assert.match(html, /--radius:20px/);
+});

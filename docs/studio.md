@@ -129,8 +129,12 @@ fails validation is refused with the reasons listed.
 
 ### The stage look (Reel `look: "stage"`, and the set looks of Long)
 
-- **`stage.preset`** is `studio`, `loft` or `gallery`. Each one sets a style, a card family
-  and a painted set, `kit/stage/<preset>.jpg`.
+- **`stage.preset`** is `studio`, `loft`, `gallery` or a stage the brand defines in its look
+  folder (`stages:`, merged over the built in ones). Each one sets a style, a card family and a
+  set: a picture, or colours drawn in code.
+- With `--client`, the brand look (`docs/looks.md`) sets the caption and hook style (`captions:`,
+  `hook:` and the frame named in `clips.frame_vertical` or `clips.frame_16x9`); a plan's own
+  `style` keys win. A look with problems is refused with the reasons.
   - The painted set is a drop in. When the file is not there, the set is drawn in code in the
     brand colours.
   - You can also set `stage.style` (`paper|ink|split|set`) and `stage.cards` directly.

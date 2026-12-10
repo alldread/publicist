@@ -1,0 +1,15 @@
+starter: house                    # the starter look this builds on; everything below overrides it
+type: { hook: 104, big: 200, second: 44, item: 46, weight: 800, tracking: -0.02, case: none }
+radius: 0
+posts:
+  looks: [poster, sheet, quiet]   # the post looks this brand uses; add brand with css for its own
+  ground: dark
+  emphasis: null                  # bar | marker | color | underline; null: each look's own
+captions: {}                      # font, weight, case (upper | none), per_group
+hook: {}                          # font, weight, case, bg, pos, accent_italic
+frames: {}                        # name: { base: fullframe | bars | coaching | card, hook: {...}, captions: {...} }
+stages: {}                        # name: { kind: set, cards: ink, set: picture.jpg } or drawn: { wall, floor, light }
+thumbnails:
+  fonts: { marker: Permanent Marker, sans: Figtree }
+  bar: "#C8683C"                  # the bar on the research looks
+  styles: {}                      # name: { css: file.css, template: file.html, background: painted | none | picture, case: upper | sentence }

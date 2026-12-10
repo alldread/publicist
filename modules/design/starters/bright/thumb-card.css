@@ -1,0 +1,7 @@
+.thumb{background:var(--paper)}
+.thumb .panel{position:absolute;left:48px;top:48px;bottom:48px;width:660px;border-radius:var(--radius);background:var(--accent-soft)}
+.thumb .words{left:96px;top:0;bottom:0;width:580px;justify-content:center;gap:6px}
+.thumb .ln{font:700 96px/1.02 var(--font-display);letter-spacing:-.035em;color:var(--ink);text-transform:none}
+.thumb .pay{color:var(--accent)}
+.thumb .person{right:24px;height:94%}
+.thumb .logo{left:96px;bottom:84px;height:64px}

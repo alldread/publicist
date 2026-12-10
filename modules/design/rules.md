@@ -119,6 +119,10 @@ before it finishes, and nothing touches the shaded zone. The cold reader sees ea
 
 ## Looks
 
+The brand look folder (`docs/looks.md`) decides which looks a brand uses (`posts.looks`), its own CSS
+(`posts.css`), its templates, type scale and corners. The reel method above is the house default;
+`design.reels.lead_words`, `reveal` and `flash` change it per brand.
+
 A look is a type system and a way of marking the payoff. Every look reads its colours and fonts
 from the brand's tokens, so the same look in two brands is two different posts. A brand lists the
 looks it uses in `design.looks`; a piece picks one with `look:` (default: the first).
@@ -141,8 +145,8 @@ pieces, but the feed should still read as one brand: two looks per batch is plen
 
 When the three looks are not the brand, write one:
 
-1. Make a CSS file in the brand folder, for example `look.css`, and set `design.custom_look: look.css`
-   and add `brand` to `design.looks`.
+1. Make a CSS file in the look folder, for example `look/posts.css`, and set `posts.css: posts.css`
+   and `posts.looks: [brand]` in `look/look.yaml` (or run `/look`).
 2. Scope every rule under `.look-brand` and use only the tokens: `var(--ink)`, `var(--paper)`,
    `var(--light)`, `var(--accent)`, `var(--accent-soft)`, `var(--font-display)`,
    `var(--font-label)`, `var(--font-text)`. A literal colour fails the lint.

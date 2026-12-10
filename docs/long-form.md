@@ -41,7 +41,7 @@ from the finished long video, with their own graphics).
 ## Looks
 
 `studio`, `loft`, `gallery` (painted sets), `paper`, `ink`, `split` (the speaker cut out on a stage; these run the cutout
-step) and `fullframe`, `letterbox` (the footage as shot, no cutout). Default: `long_form.look`, else `ink`.
+step) and `fullframe`, `letterbox` (the footage as shot, no cutout). Default: `long_form.look`, else `ink`. A brand can add its own set looks (a picture, or colours drawn in code) as `stages:` in its look folder and name one in `long_form.look` (`docs/looks.md`).
 
 ## The method
 

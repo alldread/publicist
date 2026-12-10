@@ -134,3 +134,38 @@ test('a brand look: the brand folder CSS is used when a piece says look "brand"'
   assert.match(html, /class="canvas look-brand g-dark em-bar/);
   assert.deepEqual(lintPage(html.replace(/<style data-(fonts|chrome)>[\s\S]*?<\/style>/g, ''), mine).errors, []);
 });
+
+test('a brand look folder: a starter, overrides, the type tokens, templates and every module reading it', async () => {
+  const { lookOf, lookProblems, studioStyle, stagePresets, typeTokens, frameBase, starterNames } = await import('../look.mjs');
+  assert.ok(starterNames().includes('house') && starterNames().includes('bright'));
+  const house = lookOf(null);
+  assert.deepEqual(house.posts.looks, ['poster', 'sheet', 'quiet']);
+  assert.deepEqual(studioStyle(house, 'fullframe'), {});
+  const dir = mkdtempSync(join(tmpdir(), 'sm-brandlook-'));
+  const { mkdirSync } = await import('node:fs');
+  mkdirSync(join(dir, 'look'));
+  writeFileSync(join(dir, 'look', 'look.yaml'), 'starter: bright\nradius: 12\n');
+  const project = { dir, data: { brand: { colors: { ink: '#14161A', paper: '#FFFFFF', light: '#FFFFFF', accent: '#1F5CFF', accent_soft: '#DCE6FF', card: '#F2F4F7' }, fonts: { hook: 'Manrope', caption: 'Manrope', body: 'Inter' } } } };
+  const look = lookOf(project);
+  assert.deepEqual(lookProblems(look), []);
+  assert.equal(look.radius, 12);
+  assert.deepEqual(look.posts.looks, ['brand']);
+  assert.match(typeTokens(look), /--type-hook:84px.*--type-weight:600.*--radius:12px/);
+  assert.deepEqual(studioStyle(look, 'fullframe', 'clean'), { capFont: 'Manrope', capWeight: 700, capCase: 'none', hookFont: 'Manrope', hookWeight: 700, hookCase: 'none', hookBg: 'box-paper', hookPos: 'top', hookGoldItalic: false });
+  assert.equal(studioStyle(look, 'bars').hookBg, undefined);
+  assert.equal(frameBase(look, 'clean'), 'fullframe');
+  assert.deepEqual(stagePresets(look).daylight, { style: 'set', cards: 'paper', drawn: { wall: '#FFFFFF', floor: '#F2F4F7', light: '#DCE6FF' } });
+  const d2 = designOf(project);
+  assert.equal(d2.design.emphasis, 'color');
+  const pieces = [{ id: 's-note', format: 'portrait', look: 'brand', units: [{ text: 'A 20% sale / looks like a small cut.', payoff: 'a small cut.', template: 'note' }] }];
+  assert.deepEqual(validate(pieces, d2), []);
+  assert.ok(validate([{ ...pieces[0], units: [{ ...pieces[0].units[0], template: 'nope' }] }], d2).some((e) => /template "nope"/.test(e)));
+  const html = buildPage(pieces, { d: d2, batchDir: dir, brandDir: dir, embedFonts: false });
+  assert.match(html, /class="canvas look-brand g-light em-color f-portrait tpl-note"/);
+  assert.match(html, /<div class="note">/);
+  assert.match(html, /\.look-brand \.note\{/);
+  assert.deepEqual(lintPage(html.replace(/<style data-(fonts|chrome)>[\s\S]*?<\/style>/g, ''), d2).errors, []);
+  writeFileSync(join(dir, 'look', 'look.yaml'), 'starter: bright\nframes: { fullframe: { base: bars } }\nstages: { odd: { kind: set } }\nthumbnails: { styles: { scene: { css: x.css } } }\n');
+  const bad = lookProblems(lookOf(project));
+  assert.ok(bad.some((e) => /frames.fullframe/.test(e)) && bad.some((e) => /stages.odd needs set/.test(e)) && bad.some((e) => /thumbnails.styles.scene/.test(e)));
+});

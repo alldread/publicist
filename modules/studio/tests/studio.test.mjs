@@ -517,3 +517,16 @@ test('render.mjs answers --help with no keys, no client and no network', async (
   assert.match(out, /--composition Reel\|Long\|LongVert/);
   assert.match(out, /--props/);
 });
+
+test('a brand stage joins the built in presets and the long form looks as data', async () => {
+  const core = await import('../src/plan-core.js');
+  core.registerStages({ daylight: { style: 'set', cards: 'paper', drawn: { wall: '#FFFFFF', floor: '#F2F4F7', light: '#DCE6FF' } } });
+  assert.equal(core.STAGE_PRESETS.daylight.cards, 'paper');
+  assert.ok(core.LONG_LOOKS.includes('daylight'));
+  assert.equal(core.longKind('daylight'), 'set');
+  const p = core.normalizeLong({ slug: 's', base: 'b.mp4', look: 'daylight', duration: 2, words: [], beats: [{ t0: 0, t1: 2, layout: 'center' }], matte: 'm.webm' });
+  assert.deepEqual(p.stage.drawn, { wall: '#FFFFFF', floor: '#F2F4F7', light: '#DCE6FF' });
+  assert.equal(p.stage.cards, 'paper');
+  assert.ok(!core.validateLongPlan(p).some((e) => /stage.set/.test(e)));
+  assert.ok(core.HOOK_BGS.includes('box-paper'));
+});

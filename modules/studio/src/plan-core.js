@@ -369,7 +369,7 @@ export function fontStack(name) {
 }
 const okFontName = (n) => typeof n === 'string' && /^[A-Za-z0-9 ]{2,40}$/.test(n);
 export const HOOK_POSITIONS = ['top', 'mid', 'center'];
-export const HOOK_BGS = ['gradient', 'none', 'band', 'box-white', 'box-black', 'box-gold'];
+export const HOOK_BGS = ['gradient', 'none', 'band', 'box-white', 'box-black', 'box-gold', 'box-paper'];
 export const SFX_GAIN_DEFAULT = 0.5;
 export const CARD_TITLE_SCALE_DEFAULT = 1.2;
 
@@ -865,6 +865,18 @@ export const NUDGE_MAX = 260;
 export const LETTERBOX = { y: 113, h: 854 };
 export const CARD16 = { x: 36, y: 36, w: 1848, h: 1008, r: 40, border: 10 };
 export const longKind = (look) => LONG_KIND[look] || 'plain';
+
+export function registerStages(presets = {}) {
+  for (const [name, s] of Object.entries(presets || {})) {
+    if (!s || !STAGE_STYLES.includes(s.style)) continue;
+    STAGE_PRESETS[name] = { style: s.style, cards: s.cards || 'ink', ...(s.set ? { set: s.set } : {}), ...(s.drawn ? { drawn: s.drawn } : {}) };
+    LONG_KIND[name] = s.style === 'set' ? 'set' : s.style === 'split' ? 'split' : 'room';
+    LONG_CARDS[name] = s.cards || (s.style === 'set' ? 'ink' : s.style);
+    if (s.style === 'set') LONG_SETS[name] = { set: s.set || null, drawn: s.drawn || null, y: Number.isFinite(s.y) ? s.y : 0.45 };
+    if (!LONG_LOOKS.includes(name)) LONG_LOOKS.push(name);
+  }
+  return Object.keys(presets || {});
+}
 export const hasCutout = (look) => ['set', 'room', 'split'].includes(longKind(look));
 
 export function normalizeLong(input) {
@@ -880,7 +892,7 @@ export function normalizeLong(input) {
   p.cues = [];
   p.captions = { size: 0, perGroup: 3, none: true };
   const set = LONG_SETS[p.look] || null;
-  const st = { ...LONG_DEFAULTS, plate: null, set: set ? set.set : null, setY: set ? set.y : 0.5, setW: (set && set.w) || 1152, setH: (set && set.h) || 2048, ...(p.stage || {}) };
+  const st = { ...LONG_DEFAULTS, plate: null, set: set ? set.set : null, ...(set && set.drawn ? { drawn: set.drawn } : {}), setY: set ? set.y : 0.5, setW: (set && set.w) || 1152, setH: (set && set.h) || 2048, ...(p.stage || {}) };
   st.style = longKind(p.look);
   if (st.style === 'plain') st.plate = null;
   st.cards = LONG_CARDS[p.look] || 'set';
@@ -999,7 +1011,7 @@ function validateLong(p, errs) {
   const kind = longKind(p.look);
   if (!LONG_LOOKS.includes(p.look)) { errs.push(`look must be one of ${LONG_LOOKS.join('|')}`); return; }
   if (hasCutout(p.look) && !p.matte) errs.push(`the ${p.look} look needs his cutout (matte)`);
-  if (kind === 'set' && !p.stage.set) errs.push(`the ${p.look} look needs stage.set`);
+  if (kind === 'set' && !p.stage.set && !p.stage.drawn) errs.push(`the ${p.look} look needs stage.set`);
   if ((kind === 'room' || kind === 'split') && !p.stage.plate) errs.push(`the ${p.look} look needs the clean plate of his room (stage.plate)`);
   const n = p.stage.nudge;
   if (!(n >= 120 && n <= NUDGE_MAX)) errs.push(`stage.nudge is ${n} px; a nudge is small (120 to ${NUDGE_MAX} px of 1920)`);

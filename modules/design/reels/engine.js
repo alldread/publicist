@@ -28,6 +28,7 @@
 
   function mount(canvas, R) {
     const WORD = R.wordMs || 190, WORD_HOOK = R.hookWordMs || 160, EXIT = 260, GAP = 80, END_HOLD = 1200, FADE = 400;
+    const LEAD = Number.isFinite(R.leadWords) ? R.leadWords : 2, LINE = R.reveal === 'line', FLASH = R.flash !== false;
     const bgs = document.createElement('div'); bgs.className = 'bgwrap'; canvas.prepend(bgs);
 
     const scenes = R.scenes.map((sc) => {
@@ -61,11 +62,11 @@
       order.forEach((b, k) => {
         b.t0 = cur;
         const first = k === hookIdx;
-        b.per = first ? WORD_HOOK : WORD;
-        b.lead = first ? 2 : 0;
+        b.per = LINE ? 0 : first ? WORD_HOOK : WORD;
+        b.lead = first && !LINE ? Math.min(LEAD, b.words.length) : 0;
         const extra = b.spec.t || 0, n = b.words.length;
-        const dur = b.now ? 0 : b.graphic ? (extra || 1600) : n * b.per + Math.max(600, 350 + 60 * n) + extra;
-        b.words.forEach((w, i) => { w._t = b.t0 + (i - b.lead) * b.per; });
+        const dur = b.now ? 0 : b.graphic ? (extra || 1600) : n * (LINE ? 60 : b.per) + Math.max(600, 350 + 60 * n) + extra;
+        b.words.forEach((w, i) => { w._t = b.t0 + (i - b.lead) * b.per - (LINE && first && LEAD > 0 ? 300 : 0); });
         cur += Math.max(0, dur - b.lead * b.per);
       });
       cur += s.hold + (si === scenes.length - 1 ? END_HOLD : 0);
@@ -94,7 +95,7 @@
 
     const HI = rgb(colourOf(canvas, '--hi'));
     scenes.forEach((s) => s.blocks.forEach((b) => b.words.forEach((w) => {
-      w._flash = w.tagName !== 'IMG' && !w.closest('em, strong, b, .pay') && !w.dataset.count;
+      w._flash = FLASH && w.tagName !== 'IMG' && !w.closest('em, strong, b, .pay') && !w.dataset.count;
       if (w._flash) w._base = rgb(getComputedStyle(w).color);
     })));
 

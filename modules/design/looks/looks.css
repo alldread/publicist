@@ -18,18 +18,18 @@
 .has-pic-bottom .stack{bottom:48%}
 
 .kicker{font:600 30px/1.2 var(--font-label);letter-spacing:.12em;text-transform:uppercase;color:var(--fg2)}
-.hook{display:flex;flex-direction:column;font:800 var(--hook-size,104px)/1.02 var(--font-display);letter-spacing:-.02em}
+.hook{display:flex;flex-direction:column;font:var(--type-weight,800) var(--hook-size,var(--type-hook,104px))/1.02 var(--font-display);letter-spacing:var(--type-tracking,-.02em);text-transform:var(--type-case,none)}
 .ln{display:block;white-space:nowrap}
-.big{font:800 var(--big-size,200px)/.92 var(--font-display);letter-spacing:-.04em;font-variant-numeric:lining-nums}
-.second{font:500 var(--second-size,44px)/1.28 var(--font-text);color:var(--fg2);text-wrap:pretty;max-width:26em}
+.big{font:var(--type-weight,800) var(--big-size,var(--type-big,200px))/.92 var(--font-display);letter-spacing:-.04em;font-variant-numeric:lining-nums}
+.second{font:500 var(--second-size,var(--type-second,44px))/1.28 var(--font-text);color:var(--fg2);text-wrap:pretty;max-width:26em}
 .second .ln2{display:block}
 .items{list-style:none;display:flex;flex-direction:column}
-.items li{font:600 var(--item-size,46px)/1.18 var(--font-text);padding:26px 0;border-top:2px solid var(--rule);display:flex;gap:28px;align-items:baseline;text-wrap:pretty}
+.items li{font:600 var(--item-size,var(--type-item,46px))/1.18 var(--font-text);padding:26px 0;border-top:2px solid var(--rule);display:flex;gap:28px;align-items:baseline;text-wrap:pretty}
 .items li:last-child{border-bottom:2px solid var(--rule)}
 .items li::before{content:"";flex:none;width:18px;height:18px;background:var(--hi);transform:translateY(-.12em)}
-.band{position:relative;margin:0 calc(-1 * var(--ax));padding:34px var(--ax) 40px;background:var(--bar);color:var(--on-bar)}
+.band{position:relative;margin:0 calc(-1 * var(--ax));padding:34px var(--ax) 40px;background:var(--bar);color:var(--on-bar);border-radius:var(--radius,0)}
 .band .label{font:600 34px/1.15 var(--font-label);letter-spacing:.02em}
-.band .fig{font:800 var(--fig-size,200px)/.9 var(--font-display);letter-spacing:-.045em;margin-top:10px;white-space:nowrap}
+.band .fig{font:var(--type-weight,800) var(--fig-size,var(--type-big,200px))/.9 var(--font-display);letter-spacing:-.045em;margin-top:10px;white-space:nowrap}
 .rule{height:2px;background:var(--rule)}
 
 .pay{position:relative}
@@ -45,7 +45,7 @@
 .half.top{top:0;height:var(--horizon,50%);padding-top:var(--top)}
 .half.bottom{top:var(--horizon,50%);bottom:0;justify-content:flex-start;padding-top:44px;padding-bottom:var(--foot)}
 .half.bottom{background:var(--accent);color:var(--ink);--fg:var(--ink);--fg2:color-mix(in oklab,var(--ink) 74%,var(--accent));--bar:var(--ink);--on-bar:var(--light);--hi:var(--ink)}
-.half .hook{font-size:var(--hook-size,96px)}
+.half .hook{font-size:var(--hook-size,var(--type-hook,96px))}
 
 img.obj{position:absolute;display:block;z-index:1;object-fit:contain}
 .place-right img.obj,img.obj.place-right{right:-6%;bottom:6%;width:54%;height:64%;object-position:right bottom}

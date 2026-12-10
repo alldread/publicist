@@ -36,8 +36,9 @@ of them.
 never say, banned phrases, off limits topics. Dashes: none (default) or allowed; hyphens inside words
 allowed (default) or not. Offer, for later, a writing model trained on their own words (needs a GPU box; module `voice_model`).
 
-**Round 3, look.** Colors as hex (dark, light, accent, a softer accent) and colors that must never appear.
-Google Fonts for headlines, captions and body. Two sentences on the look, or accounts whose look they like.
+**Round 3, look.** Ask only: their own look now, a starter look, or later. Now: run `/look <slug>` (its
+interview, samples and revisions) right after this folder is written. A starter: run `/look <slug> use starter
+<name>`. Later: write `brand.look: starter:house` and tell them `/look <slug>` changes it any time.
 
 **Round 4, sources.** A podcast (name, host, Riverside or not, where it is published). Recorded calls or
 workshops (name, Vimeo folder or not, members on camera means private: no member names ever). Footage
