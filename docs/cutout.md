@@ -29,13 +29,13 @@ node "$PLUGIN/modules/cutout/source-matte.mjs" recipe.json --out base.alpha.mp4 
 
 | | With a GPU box (`GPU_HOST` or `COMFY_URL`) | Without one |
 |---|---|---|
-| Video matte | SAM 3 in ComfyUI, cleaned; optional CorridorKey 2 for the hair | MediaPipe on this computer |
+| Video matte | SAM 3 in ComfyUI, cleaned | MediaPipe on this computer |
 | Still | SAM 3 | rembg |
 | Room plate | Qwen image edit | `cutout.py plate` (fills from around the person) |
 | Painting | Z-Image | your own picture (`--image`), else the brand gradient |
 
 `--engine auto` (the default) uses the box when ComfyUI answers and says why when it falls back. All box work goes
-through `lib/gpu.mjs`. CorridorKey is a licensed product: bring your own licence and set `CORRIDORKEY_PYTHON`.
+through `lib/gpu.mjs`.
 Keys: `.env.example`. The method and its gotchas: `modules/cutout/rules.md`.
 
 ## Tests

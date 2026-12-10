@@ -2,7 +2,7 @@
 import argparse, glob, json, os, shutil, subprocess, sys
 os.environ.setdefault('OPENCV_IO_ENABLE_OPENEXR', '1')
 
-COMMANDS = ('matte', 'plate', 'proof', 'layers', 'mask-clean', 'mask-fix', 'ck-chunk', 'ck-render', 'ck-compose')
+COMMANDS = ('matte', 'plate', 'proof', 'layers', 'mask-clean', 'mask-fix')
 
 
 def matte(argv):
@@ -243,109 +243,6 @@ def mask_fix(argv):
         cv2.imwrite(mpath, out)
         changed += 1
     print(f'repaired {changed} frames')
-
-
-def ck_chunk(argv):
-    ap = argparse.ArgumentParser(prog='cutout.py ck-chunk')
-    ap.add_argument('chunk'); ap.add_argument('alpha'); ap.add_argument('out')
-    ap.add_argument('--window', type=int, default=40); ap.add_argument('--ffmpeg', default=os.environ.get('GPU_FFMPEG', 'ffmpeg'))
-    a = ap.parse_args(argv)
-    me = os.path.abspath(__file__)
-    work = a.out + '.work'
-    frames, sam, exr, rgba = (os.path.join(work, d) for d in ('frames', 'sam', 'exr', 'rgba'))
-    for d in (frames, sam, exr, rgba): os.makedirs(d, exist_ok=True)
-    ff = lambda *args: subprocess.run([a.ffmpeg, '-v', 'error', '-y', *args], check=True)
-    VP9 = ['-c:v', 'libvpx-vp9', '-pix_fmt', 'yuva420p', '-b:v', '0', '-crf', '28', '-row-mt', '1', '-auto-alt-ref', '0', '-deadline', 'good', '-cpu-used', '4']
-    ff('-i', a.chunk, '-start_number', '1', os.path.join(frames, 'f_%04d.png'))
-    ff('-i', a.alpha, '-vf', 'format=gray', '-start_number', '1', os.path.join(sam, '%04d.png'))
-    n = len(glob.glob(os.path.join(frames, '*.png')))
-    print(f'PROGRESS 0.1 {n} frames', flush=True)
-    ok = subprocess.run([sys.executable, me, 'ck-render', frames, exr, '--hint', a.alpha, '--window', str(a.window)]).returncode == 0
-    ok = ok and len(glob.glob(os.path.join(exr, '*.exr'))) >= n
-    if ok:
-        subprocess.run([sys.executable, me, 'ck-compose', frames, exr, sam, rgba], check=True)
-        ff('-framerate', '30', '-start_number', '1', '-i', os.path.join(rgba, 'f_%04d.png'), *VP9, a.out + '.tmp.webm')
-    else:
-        print('FALLBACK CorridorKey did not finish; the SAM matte alone is used for this chunk', flush=True)
-        ff('-i', a.chunk, '-i', a.alpha, '-filter_complex', '[1:v]format=gray[a0];[a0][0:v]scale2ref[al][v];[v][al]alphamerge,format=yuva420p', '-an', *VP9, a.out + '.tmp.webm')
-    os.replace(a.out + '.tmp.webm', a.out)
-    shutil.rmtree(work, ignore_errors=True)
-    print('DONE', flush=True)
-
-
-def ck_render(argv):
-    import time, uuid, tempfile
-    from pathlib import Path
-    from ck_runtime import render_shot as rs
-    from ck_runtime.shot_folder import scan_shot_folder, media_job_payload
-    from ck_runtime.protocol import MODEL_ID
-    ap = argparse.ArgumentParser(prog='cutout.py ck-render')
-    ap.add_argument('frames'); ap.add_argument('out'); ap.add_argument('--hint'); ap.add_argument('--hint-start', type=int, default=0); ap.add_argument('--window', type=int); ap.add_argument('--models', default=os.environ.get('CORRIDORKEY_MODELS'))
-    a = ap.parse_args(argv)
-    if not a.models: print("CORRIDORKEY_MODELS is not set (CorridorKey's models folder)"); sys.exit(4)
-    root = Path(a.models)
-    shot = scan_shot_folder(Path(a.frames)); out = Path(a.out); out.parent.mkdir(parents=True, exist_ok=True)
-    print(f"shot: {shot.frame_count} frames")
-    d = rs._local_dispatcher(root)
-    ok = rs._call(d, "PrepareSession", {"model_id": MODEL_ID, "device": "cuda:0"})
-    if not ok.get("ok"): print("prepare refused:", rs._reason(ok)); sys.exit(3)
-    with tempfile.TemporaryDirectory(prefix="ck2-hint-") as scratch:
-        p = media_job_payload(shot, output_directory=out, working_directory=Path(scratch) / "straight", job_id=f"job-{uuid.uuid4().hex[:8]}", model_id=MODEL_ID, device="cuda:0", colour_encoding="srgb", window=a.window, fps_numerator=30, fps_denominator=1)
-        if a.hint: p.update({"hint_video": a.hint, "hint_video_start": a.hint_start})
-        t = time.monotonic()
-        r = rs._call(d, "ProcessTemporalMedia", {**p, "progress": True}, send=rs._terminal_progress(lambda s: print(s, end="", flush=True)))
-        rs._call(d, "ReleaseSession", {"model_id": MODEL_ID})
-        print()
-        if not r.get("ok"): print("pass failed:", rs._reason(r)); sys.exit(1)
-        print(f"done in {time.monotonic() - t:.1f} s")
-
-
-def to_srgb(x):
-    import numpy as np
-    x = np.clip(x, 0, 1)
-    return np.where(x <= 0.0031308, 12.92 * x, 1.055 * np.power(x, 1 / 2.4) - 0.055)
-
-
-def compose_one(job):
-    import numpy as np
-    import cv2
-    i, n, a = job
-    dst = os.path.join(a['out'], n)
-    if os.path.exists(dst):
-        return
-    base = cv2.imread(os.path.join(a['frames'], n), cv2.IMREAD_COLOR).astype(np.float32) / 255.0
-    H = base.shape[0]
-    rows = np.clip((np.arange(H) - a['seam'] * H) / max(1.0, a['blend'] * H), 0, 1)[:, None]
-    e = cv2.imread(os.path.join(a['exr'], n[:-4] + '.exr'), cv2.IMREAD_UNCHANGED)
-    s = cv2.imread(os.path.join(a['sam'], f'{i + 1:04d}.png'), cv2.IMREAD_GRAYSCALE).astype(np.float32) / 255.0
-    if e is None:
-        rgba = np.dstack([base, s]) * 255 + 0.5
-    else:
-        a_ck = np.clip(e[..., 3], 0, 1)
-        fg = to_srgb(e[..., :3] / np.maximum(a_ck[..., None], 1e-4))
-        a_top = np.clip((a_ck - 0.22) / 0.70, 0, 1)
-        al = a_top * (1 - rows) + s * rows
-        edge = np.clip((0.97 - a_ck) / 0.35, 0, 1) * (1 - rows[:, 0])[:, None]
-        col = base * (1 - edge[..., None]) + fg * edge[..., None]
-        rgba = np.dstack([col, al]) * 255 + 0.5
-    tmp = dst[:-4] + '.tmp.png'
-    cv2.imwrite(tmp, rgba.astype(np.uint8))
-    os.replace(tmp, dst)
-
-
-def ck_compose(argv):
-    from multiprocessing import Pool
-    ap = argparse.ArgumentParser(prog='cutout.py ck-compose')
-    ap.add_argument('frames'); ap.add_argument('exr'); ap.add_argument('sam'); ap.add_argument('out')
-    ap.add_argument('--seam', type=float, default=900 / 1920); ap.add_argument('--blend', type=float, default=160 / 1920)
-    a = ap.parse_args(argv)
-    os.makedirs(a.out, exist_ok=True)
-    names = sorted(os.path.basename(p) for p in glob.glob(os.path.join(a.frames, '*.png')))
-    shared = {'frames': a.frames, 'exr': a.exr, 'sam': a.sam, 'out': a.out, 'seam': a.seam, 'blend': a.blend}
-    with Pool(max(2, min(16, (os.cpu_count() or 4) - 2))) as pool:
-        for _ in pool.imap_unordered(compose_one, [(i, n, shared) for i, n in enumerate(names)], chunksize=4):
-            pass
-    print(len(names), 'frames', flush=True)
 
 
 if __name__ == '__main__':

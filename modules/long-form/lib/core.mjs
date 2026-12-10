@@ -148,7 +148,7 @@ export function longFormSettings(data = {}) {
     shortSeconds: lf.short_seconds || get(data, 'clips.target_seconds') || [18, 32],
     shortCeiling: lf.short_ceiling || get(data, 'clips.max_seconds') || 40,
     gate: { c: 4, u: 4, e: 4, conf: 75, ...(lf.gate || {}) },
-    cutout: { engine: 'auto', subject: 'person, microphone, microphone stand', corridorkey: 'intro', ...(lf.cutout || {}) },
+    cutout: { engine: 'auto', subject: 'person, microphone, microphone stand', ...(lf.cutout || {}) },
     intro: lf.intro ?? true,
     overlays: lf.overlays || 'auto',
     dropCardKinds: lf.drop_card_kinds || ['type'],

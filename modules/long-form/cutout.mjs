@@ -4,10 +4,9 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync, execFileSync } from 'node:child_process';
 import { jobDir, workDir, readJob, readJSON, writeJSON, SCRIPTS, MODULES, CUTOUT_LOOKS, progress, phase, note, main, projectId, media, mkdirs, rmPaths, baseSize, cropFor, faceInFrame, loadSettings } from './lib/core.mjs';
-import { withGpu, comfyFree } from './lib/gpu-lock.mjs';
+import { withGpu } from './lib/gpu-lock.mjs';
 import { assignCameras, chunkFrames } from './lib/edit.mjs';
 import { getKey, pythonBin, tool } from '../../lib/env.mjs';
-import { hasGpuHost, gpuSsh, gpuOs, gpuWorkdir, gpuCopyTo, gpuCopyFrom } from '../../lib/gpu.mjs';
 
 const { matteVideo, roomPlate, comfyProblem } = await import(path.join(MODULES, 'cutout', 'lib.mjs'));
 
@@ -115,15 +114,13 @@ await main(async () => {
   const comfyIssue = await comfyProblem();
   const useSam = engine === 'sam' || (engine === 'auto' && !comfyIssue);
   if (engine === 'sam' && comfyIssue) throw new Error(`the SAM cutout needs ComfyUI: ${comfyIssue}`);
-  const ckMode = getKey('LONG_FORM_CK', settings.cutout.corridorkey || 'intro');
-  const useCk = ckMode !== 'off' && hasGpuHost() && Boolean(getKey('CORRIDORKEY_PYTHON')) && Boolean(gpuWorkdir());
-  note(`cutout: ${useSam ? 'SAM 3 on the GPU box' : 'MediaPipe on this computer'}${useCk ? `, CorridorKey (${ckMode})` : ''}`);
+  note(`cutout: ${useSam ? 'SAM 3 on the GPU box' : 'MediaPipe on this computer'}`);
 
   phase(0.25, 0.32);
   const pdir = path.join(W, 'plates'); fs.mkdirSync(pdir, { recursive: true });
   const cutFile = path.join(dir, 'cutout.json');
   const cut = readJSON(cutFile, { look: proj.look, cutout: true, plates: {}, mattes: {} });
-  cut.look = proj.look; cut.cutout = true; cut.engine = useSam ? 'sam' : 'local'; cut.corridorkey = useCk ? ckMode : 'off';
+  cut.look = proj.look; cut.cutout = true; cut.engine = useSam ? 'sam' : 'local';
   const plateCams = [...new Set(Object.values(bases).map((b) => b.crop.src))];
   for (const [i, cam] of plateCams.entries()) {
     const full = path.join(pdir, `room.${cam}.png`);
@@ -161,7 +158,7 @@ await main(async () => {
 
   phase(0.32, 1);
   const total = Object.values(bases).reduce((s, b) => s + b.frames, 0);
-  let doneF = 0, ckReady = false;
+  let doneF = 0;
   for (const [name, b] of Object.entries(bases)) {
     const webm = b.file.replace(/\.mp4$/, '.cutout.webm');
     if (cut.mattes[name]?.file === webm && exists(webm)) { doneF += b.frames; continue; }
@@ -183,14 +180,7 @@ await main(async () => {
         if (r.empty) note(`${label} part ${k + 1}: ${r.empty} frame(s) with nobody found`);
       }
       at(0.3);
-      const ckHere = useCk && (ckMode === 'all' || (name === 'long' && k === 0));
-      if (ckHere) {
-        if (!ckReady) { await ckSetup(); ckReady = true; }
-        await withGpu(`CorridorKey (${label})`, async () => { await comfyFree(); await ckChunk(clip, alpha, part, (l) => note(`CorridorKey: ${l}`)); }, { pct: doneF / total, needMiB: 16000 });
-        if (fs.existsSync(`${part}.fallback`)) { cut.fallback = [...new Set([...(cut.fallback || []), `${stem}.c${k}`])]; rmPaths(`${part}.fallback`); }
-      } else {
-        await media(['merge', clip, alpha, part]);
-      }
+      await media(['merge', clip, alpha, part]);
       if (!exists(part)) throw new Error(`the cutout of ${label} part ${k + 1} was not made`);
       rmPaths(clip, alpha);
       doneF += n;
@@ -203,35 +193,3 @@ await main(async () => {
   }
   progress(1, 'The speaker is cut out');
 });
-
-const boxDir = () => `${gpuWorkdir().replace(/\\/g, '/').replace(/\/$/, '')}/long-form/ck`;
-const q = (s) => `'${String(s).replace(/'/g, "''")}'`;
-
-async function ckSetup() {
-  const D = boxDir();
-  const r0 = await gpuSsh(gpuOs() === 'windows' ? `New-Item -ItemType Directory -Force -Path ${q(D)} | Out-Null` : `mkdir -p ${q(D)}`);
-  if (r0.code !== 0) throw new Error(`could not reach the GPU box for CorridorKey: ${r0.stderr.split('\n').pop()}`);
-  const r = await gpuCopyTo(path.join(MODULES, 'cutout', 'cutout.py'), `${D}/cutout.py`);
-  if (r.code !== 0) throw new Error(`could not copy cutout.py to the GPU box: ${r.stderr.split('\n').pop()}`);
-}
-
-async function ckChunk(clip, alpha, out, log) {
-  const D = boxDir(), stem = path.basename(clip, '.mp4');
-  for (const [from, to] of [[clip, `${D}/${stem}.mp4`], [alpha, `${D}/${stem}.alpha.mp4`]]) {
-    const r = await gpuCopyTo(from, to);
-    if (r.code !== 0) throw new Error(`could not copy a chunk to the GPU box: ${r.stderr.split('\n').pop()}`);
-  }
-  const py = getKey('CORRIDORKEY_PYTHON'), models = getKey('CORRIDORKEY_MODELS');
-  const args = `${q(`${D}/cutout.py`)} ck-chunk ${q(`${D}/${stem}.mp4`)} ${q(`${D}/${stem}.alpha.mp4`)} ${q(`${D}/${stem}.webm`)}`;
-  const cmd = gpuOs() === 'windows'
-    ? `${models ? `$env:CORRIDORKEY_MODELS=${q(models)}; ` : ''}& ${q(py)} ${args} 2>&1 | ForEach-Object { "$_" }`
-    : `${models ? `CORRIDORKEY_MODELS=${q(models)} ` : ''}${q(py)} ${args} 2>&1`;
-  const r = await gpuSsh(cmd, { timeout: 3 * 3600 * 1000 });
-  for (const l of String(r.stdout).split('\n')) if (/FALLBACK|Error|Traceback|failed/i.test(l)) log(l.slice(0, 200));
-  if (r.code !== 0) throw new Error(`CorridorKey on the GPU box stopped: ${(r.stderr || r.stdout).trim().split('\n').pop()}`);
-  const back = await gpuCopyFrom(`${D}/${stem}.webm`, out);
-  if (back.code !== 0) throw new Error(`could not copy the CorridorKey cutout back: ${back.stderr.split('\n').pop()}`);
-  if (/FALLBACK/.test(r.stdout)) fs.writeFileSync(`${out}.fallback`, '1');
-  const files = [`${D}/${stem}.mp4`, `${D}/${stem}.alpha.mp4`, `${D}/${stem}.webm`];
-  await gpuSsh(gpuOs() === 'windows' ? `Remove-Item -Force ${files.map(q).join(', ')}` : `rm -f ${files.map(q).join(' ')}`);
-}

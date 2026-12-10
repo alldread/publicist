@@ -271,7 +271,6 @@ long_form:
   cutout:
     engine: auto                  # auto | sam | local
     subject: person, microphone, microphone stand
-    corridorkey: intro            # intro | all | off
   intro: true
   overlays: auto
   drop_card_kinds: [type]

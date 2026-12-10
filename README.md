@@ -236,7 +236,7 @@ prices change, so check each provider.
 
 **Remotion's license:** every video renders through [Remotion](https://www.remotion.dev). It is free for
 individuals, nonprofits and companies of up to 3 people; larger companies that run for profit need a Remotion Company
-License. SAM 3 and CorridorKey, used only on an optional GPU box, carry their own terms. Details in
+License. SAM 3, used only on an optional GPU box, carries its own terms. Details in
 [CREDITS.md](CREDITS.md).
 
 ## FAQ

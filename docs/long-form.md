@@ -56,8 +56,8 @@ step) and `fullframe`, `letterbox` (the footage as shot, no cutout). Default: `l
 ## Without a GPU box
 
 Everything runs on this computer: transcription through an API or local faster-whisper, the MediaPipe matte instead of
-SAM 3 (softer at the hair; check the proof picture), the local room plate, the studio render here. CorridorKey is
-skipped. The GPU box only ever runs ComfyUI, optional CorridorKey and optional Whisper, always through `lib/gpu.mjs`,
+SAM 3 (softer at the hair; check the proof picture), the local room plate, the studio render here. The GPU box only
+ever runs ComfyUI and optional Whisper, always through `lib/gpu.mjs`,
 one heavy job at a time.
 
 ## The mock video (animatic)

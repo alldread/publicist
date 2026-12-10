@@ -11,10 +11,9 @@ person. Never a generated person.
 
 ## The engines, best first
 
-| Layer | GPU box (ComfyUI, optional CorridorKey) | No GPU box (this computer) |
+| Layer | GPU box (ComfyUI) | No GPU box (this computer) |
 |---|---|---|
 | Video matte | SAM 3 tracks "person, microphone, microphone stand" (`trackWorkflow` in `lib.mjs`), the mask is cleaned (`cutout.py mask-clean`) | MediaPipe selfie segmenter (`cutout.py matte`), softened over three frames |
-| Hair edge | CorridorKey 2 with SAM's matte as its hint, above the shoulders (`cutout.py ck-chunk`, `cutout.py ck-compose`) | the matte as is (softer at the hair) |
 | Still cutout | SAM 3 on the one picture (`lib.mjs samStill`) | rembg (`lib.mjs rembg`) |
 | Room plate (the empty room) | Qwen image edit removes the person (`lib.mjs roomPlate`) | `cutout.py plate` fills the masked area from around it |
 | Painted picture | Z-Image (`lib.mjs paintPicture`) | your own picture (`--image`), else the brand gradient |
@@ -33,9 +32,6 @@ and a card busy with someone else's work means wait, never fight.
 - **Keep what touches the bottom.** SAM also finds people in paintings on the wall. `cutout.py mask-clean` keeps every region
   that reaches the bottom part of the frame (the person, their arms, the microphone) and drops what floats higher, fills
   holes up to 4% of the frame (a lost microphone capsule) and seals narrow leaks beside a stand.
-- **CorridorKey costs time.** About 0.9 s a frame on a 24 GB card, so a 10 minute video needs hours. Brand setting
-  `long_form.cutout.corridorkey`: `intro` (only the opening chunk, the default), `all`, or `off`. It is a licensed
-  product: bring your own licence and set `CORRIDORKEY_PYTHON`; without it the SAM matte is merged directly.
 - **Fast hands.** A fast hand leaves a half transparent trail in the mask and can drag a thin room object along.
   Centred over the room plate neither shows; slid sideways it reads as a ghost hand. The long form render scores every
   sideways beat (`shakyShifts` in `modules/long-form/lib/core.mjs`) and keeps the speaker centred where it fails;

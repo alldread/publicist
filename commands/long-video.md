@@ -37,8 +37,7 @@ Arguments: `$ARGUMENTS`
    and read `edit.long.json`: the title, the description, the chapters, how much was kept. Tell the owner in a few
    lines what the video will be.
 3. **The rest.** `node "$PLUGIN/modules/long-form/run.mjs" --job <id> --client <slug>` runs cutout, render and extras.
-   It prints `PROGRESS` lines and resumes where it stopped. A cutout look on a long video can take hours with
-   CorridorKey on; `long_form.cutout.corridorkey: intro` (the default) keeps that to the opening.
+   It prints `PROGRESS` lines and resumes where it stopped.
 4. **Show the result.** The previews in `out/preview/`, the frame sheet, `meta.json` and `thumbs/thumb-1..6.jpg`. Look
    at the frame sheet and the thumbnails yourself before showing them; say what the voice and filler checks reported.
 5. **A note from the owner** ("shorter intro", "drop the part about X"):

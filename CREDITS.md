@@ -64,19 +64,12 @@ Only when you train or serve the writing model, or transcribe on your own GPU bo
 | [SAM 3](https://github.com/facebookresearch/sam3) (Meta) | the video and still matte on a GPU box | brought by you into your own ComfyUI | [SAM License](https://github.com/facebookresearch/sam3/blob/main/LICENSE), see below |
 | [Z-Image Turbo](https://huggingface.co/Tongyi-MAI/Z-Image-Turbo) and its Qwen3 4B text encoder | painted backgrounds | brought by you into ComfyUI | Apache 2.0 |
 | [Qwen-Image-Edit](https://huggingface.co/Qwen/Qwen-Image-Edit) | the empty room plate | brought by you into ComfyUI | Apache 2.0 (check the card of the exact checkpoint you load) |
-| [CorridorKey](https://github.com/nikopueringer/CorridorKey) (Corridor Digital) | optional cleaner hair edges | brought by you | see below |
 
 **SAM 3 is not open source in the usual sense.** Meta's SAM License is royalty free but carries conditions: access to
 the checkpoints is requested on Hugging Face, uses such as military, weapons and other trade controlled end uses are
 prohibited, anyone redistributing it must include the agreement, and Meta can change the terms. Publicist never
 downloads or ships SAM 3; it only calls the ComfyUI you point it at. Read the license before you load it. Without a
 GPU box, MediaPipe and rembg do the cutouts instead.
-
-**CorridorKey: bring your own, never bundled.** The open CorridorKey model is under Corridor Digital's own license, a
-variation of CC BY-NC-SA 4.0: you may use what it produces in commercial work, but you may not resell the tool or
-offer it as a paid API, and building it into a commercial product needs an agreement with Corridor. CorridorKey 2 is
-sold by Corridor separately. Publicist only runs a CorridorKey you installed (`CORRIDORKEY_PYTHON`,
-`CORRIDORKEY_MODELS`); it is off unless you set those.
 
 ## Fonts
 
