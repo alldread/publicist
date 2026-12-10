@@ -1,9 +1,8 @@
 # Publishing
 
 Publishing takes what you approved on the review page and puts it out: short clips and posts
-through Buffer, long videos and comment replies on YouTube, reels straight to Instagram when you
-want trial reels, podcast episodes to your podcast host and YouTube, and, if you like, a reel from a
-spare iPhone with a trending song on it.
+through Buffer, long videos on YouTube, reels straight to Instagram when you want trial reels, and
+podcast episodes to your podcast host and YouTube.
 
 Every way of posting in this plugin follows one rule, and it is checked in code, not by trust:
 
@@ -45,17 +44,21 @@ node $PLUGIN/modules/publish/approval.mjs check <gate folder> [<item id>]
 
 ## What can be on the review page
 
-Besides the usual clips, reels, carousels and images, the page shows four more kinds, each with
-its own poster:
+Besides the usual clips, reels, carousels and images, the page shows three more kinds, each with
+its own poster, plus the LinkedIn, X and Threads text posts (`li-*`, `x-*`, `th-*`, booked by
+`modules/text-posts/push.mjs`):
 
 | Kind | What it is | Posted by |
 |---|---|---|
 | `long-video` | a long YouTube video with its title, description and thumbnail | `youtube.mjs schedule` |
 | `episode` | a podcast episode (the audio plays on the page) | `/podcast` |
 | `recut` | a new cut of a clip, made by the clip loop | the clip loop |
-| `reply` | a reply to a comment, shown under the comment it answers | `replies.mjs` |
 
 The weekly push (`week-push.mjs`) leaves these to their own posters and says so.
+
+A page made only of things that leave your computer (an article, an email, a direct message, a
+podcast episode) opens in its third look, **The Outbox** (`"mode": "send"` in its `data.json`). It
+says "Approve what can go out" instead of the weekly wording, and the same signed stamp guards it.
 
 ## Buffer (the usual way)
 
@@ -64,13 +67,13 @@ changes except that `buffer-push.mjs` now needs `--gate` and `--id` for a real s
 stamp and the file. `week-push.mjs` passes them for you.
 
 **Reminders.** Some posts have to be finished by hand (a Buffer reminder post). With
-`publish.reminders.enabled: true`, you get a phone note ten minutes before each one is due, with the
+`modules.reminders: true`, you get a notification ten minutes before each one is due, with the
 caption and the first comment, once.
 
 ## YouTube
 
 `modules/publish/youtube.mjs` talks to the YouTube Data API directly. It uploads, schedules,
-swaps a launch title and thumbnail, sets thumbnails, reads comments and posts replies.
+swaps a launch title and thumbnail, sets thumbnails and reads comments.
 
 **Setup, once:**
 
@@ -99,9 +102,6 @@ thumbnail for the first hour), it goes up with those, and the `yt-swap` job chan
 pair `launch_swap_minutes` after it is public. Both pairs are on the review page, so both were
 approved.
 
-**Replies** are posted only when the item is a `reply` you approved, to the comment it answers,
-with exactly the words you approved.
-
 **YouTube Studio clicker (optional).** `youtube-studio.mjs` signs into YouTube Studio in its own
 browser and presses Visibility, Public, Save for one approved video, then asks the API whether it
 really is public. It only ever changes visibility. Run `login` once; it uses real Google Chrome.
@@ -119,19 +119,9 @@ whether it can post.
 `--trial manual` means Instagram never shares the trial to your followers by itself;
 `--trial automatic` lets it share a trial that does well.
 
-## A spare iPhone (optional, Mac only)
-
-Some reels need something only the Instagram app adds, like a trending song. With
-`publish.phone.enabled: true`, a reel you approved is made into an Instagram draft on a spare
-iPhone (named like `0114 pricing`), `phone.mjs add` records it, and on the day the `phone` job opens
-it through iPhone Mirroring, checks the caption, checks the approval again, and shares it.
-
-It needs iPhone Mirroring set up with the phone, and Node allowed Screen Recording and
-Accessibility in System Settings.
-
 ## Recordings coming in (optional)
 
-With `intake.enabled: true`, the `intake` job watches the folder your recorder saves to. It waits
+With `modules.intake: true`, the `intake` job watches the folder your recorder saves to. It waits
 until a recording is finished, skips short tests, copies each new one (overnight, inside
 `intake.window`), checks the copy, and can run a command of yours on it (`intake.on_new`).
 
@@ -144,7 +134,7 @@ before the video is public.
 
 ## The daily check (optional)
 
-With `publish.watch.enabled: true`, the `watch` job looks once a day for dropped balls and sends one
+With `modules.watch: true`, the `watch` job looks once a day for dropped balls and sends one
 note per problem, never the same one twice:
 
 - a Buffer post that failed or is late,
@@ -162,7 +152,7 @@ folder), writes the title, show notes and chapters from a fresh transcript, puts
 page, stages it as a draft and as a Private video once approved, and a timer releases it on the
 brand's release day. A Captivate account costs from about $19 a month; YouTube is free. The full
 method is in `modules/publish/rules/podcast.md`, the settings are the `podcast:` block in
-`modules/publish/brand.fields.yaml`.
+`projects/example/brand.yaml`.
 
 ## The timed jobs
 
@@ -171,5 +161,5 @@ Everything that runs by itself is listed, installed and removed with one script.
 
 ## Settings and keys
 
-- Settings: `modules/publish/brand.fields.yaml` (merge into your `brand.yaml`).
-- Key names: `modules/publish/env.example` (values go in your own `.env`, never in the repo).
+- Settings: `projects/example/brand.yaml` (copy the blocks you need into your `brand.yaml`).
+- Key names: `.env.example` (values go in your own `.env`, never in the repo).

@@ -35,11 +35,11 @@ approves nothing.
 - `PLUGIN` = `${CLAUDE_PLUGIN_ROOT}`. The scripts are in `$PLUGIN/modules/funnel/`; every
   one takes `--client <slug>`, `--dry-run` and `--help`.
 - `PROJECT` = the client's folder. `brand.yaml` holds `site`, `lead_magnets:`, `funnel:`
-  and `newsletter:` (every field is explained in `$PLUGIN/modules/funnel/brand.fields.yaml`).
+  and `newsletter:` (every field is explained in `$PLUGIN/projects/example/brand.yaml`).
   `PROJECT/funnel/flows.json` holds the ManyChat flow ids (written by `manychat.mjs flows`).
 - `CACHE` = `~/.cache/publicist/<slug>/funnel/`: `slice.json`, `report.md`,
   `history/`, `reviews/` (one folder per review page), run state.
-- Keys live in `~/.config/publicist/.env` (names in `$PLUGIN/modules/funnel/env.example`).
+- Keys live in `~/.config/publicist/.env` (names in `$PLUGIN/.env.example`).
   **Never print a key or an id.** The brand file names variables; the scripts read the values.
 - The data lives in Supabase when it is set up (tables from `modules/funnel/schema.sql`),
   otherwise in local files under the cache. Say which: `node "$PLUGIN/modules/funnel/db.mjs" where --client <slug>`.

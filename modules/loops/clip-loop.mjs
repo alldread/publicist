@@ -31,13 +31,13 @@
  * --dry-run (or CLIPLOOP_DRY=1): reads happen, nothing is written, rendered, posted or published, and no approval is
  * needed because nothing is sent. CLIPLOOP_OFF=1 turns tick off.
  * Exit codes: 0 ok · 1 error · 2 config missing · 3 partial.
- * Settings: loops.clip_loop in brand.yaml (modules/loops/brand.fields.yaml). Method: modules/loops/rules/clip-loop.md.
+ * Settings: loops.clip_loop in brand.yaml (projects/example/brand.yaml). Method: modules/loops/rules/clip-loop.md.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
-import { getKey, cacheDir, clientSlug, loadProject, projectGet, projectKey, bufferCmd, tool, PLUGIN_ROOT } from '../../lib/env.mjs';
+import { getKey, cacheDir, clientSlug, loadProject, projectGet, projectKey, moduleOn, bufferCmd, tool, PLUGIN_ROOT } from '../../lib/env.mjs';
 import { makeClock, defaultZone, ymdShift } from '../../lib/clock.mjs';
 import { notify } from '../../lib/notify.mjs';
 import { loopStore } from './loop-store.mjs';
@@ -106,7 +106,7 @@ export function loopConfig(project) {
   const start = raw.start_date ? String(raw.start_date).slice(0, 10) : null;
   if (start && !/^\d{4}-\d{2}-\d{2}$/.test(start)) throw new Error('loops.clip_loop.start_date must look like 2030-01-31');
   return {
-    enabled: raw.enabled === true, startDate: start,
+    enabled: project ? moduleOn(project, 'clip_loop', 'loops.clip_loop.enabled') : false, startDate: start,
     slots: (raw.slots || []).map(parseClockTime), days: parseDays(raw.days), targetHold: num(raw.target_hold, DEFAULTS.target_hold),
     maxRounds: num(raw.max_rounds, DEFAULTS.max_rounds), minViews: num(raw.min_views, MIN_VIEWS), minAgeH: num(raw.min_age_hours, MIN_AGE_H),
     maxPerDay: num(raw.max_per_day, DEFAULTS.max_per_day), winnerAt: parseClockTime(raw.winner_time), winnerChannels: [].concat(raw.winner_channels || []).map(String),
@@ -1115,7 +1115,7 @@ async function main({ project, slug, flags, args }) {
 
   async function cmdStatus(L) {
     if (flags.json) { console.log(JSON.stringify(L.lineages, null, 1)); return; }
-    log(`settings: ${cfg.enabled ? 'on' : 'OFF (loops.clip_loop.enabled is false)'} · zone ${cfg.tz} · target ${pct(cfg.targetHold)} at 3 s · up to ${cfg.maxRounds} rounds · judged at ${cfg.minViews} views and ${cfg.minAgeH} h · store ${db.kind}`);
+    log(`settings: ${cfg.enabled ? 'on' : 'OFF (modules.clip_loop is false)'} · zone ${cfg.tz} · target ${pct(cfg.targetHold)} at 3 s · up to ${cfg.maxRounds} rounds · judged at ${cfg.minViews} views and ${cfg.minAgeH} h · store ${db.kind}`);
     if (!L.lineages.length) { console.log('No lineages yet. A clip joins once it is on TikTok and matched (tiktok-metrics.mjs match).'); return; }
     for (const l of L.lineages) {
       const ev = L.evById.get(l.best_id);
@@ -1129,7 +1129,7 @@ async function main({ project, slug, flags, args }) {
   // --- tick (the scheduled job) ---------------------------------------------------------------------------------
   async function cmdTick() {
     if (getKey('CLIPLOOP_OFF')) { log('CLIPLOOP_OFF is set; nothing runs'); return 0; }
-    if (!cfg.enabled) { log(`the clip loop is off for ${slug} (set loops.clip_loop.enabled: true in brand.yaml)`); return 0; }
+    if (!cfg.enabled) { log(`the clip loop is off for ${slug} (set modules.clip_loop: true in brand.yaml)`); return 0; }
     const CRON = path.join(LOOP_DIR, 'cron-state.json');
     const LOCK = path.join(LOOP_DIR, 'cron.lock');
     const cron = readJson(CRON) || {};

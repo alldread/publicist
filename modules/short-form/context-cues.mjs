@@ -302,7 +302,7 @@ const wantsBehind = !has('no-behind') && base && fs.existsSync(base) && cues.som
 if (wantsBehind) {
   const alpha = base.replace(/\.mp4$/i, '') + '.alpha.mp4';
   const webm = base.replace(/\.mp4$/i, '') + '.person.webm';
-  const MATTE_WEBM = path.join(SELF, 'matte-webm.mjs');
+  const MATTE_WEBM = path.join(PLUGIN_ROOT, 'modules', 'cutout', 'cutout-video.mjs');
   const CUTOUT_MATTE = path.join(PLUGIN_ROOT, 'modules', 'cutout', 'matte.mjs');   // the cutout module: SAM 3 on a GPU box when one is set up, else MediaPipe
   if (fs.existsSync(alpha)) log(`matte: using ${path.basename(alpha)} as given`);
   else if (fs.existsSync(CUTOUT_MATTE)) {

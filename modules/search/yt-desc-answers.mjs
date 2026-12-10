@@ -63,7 +63,7 @@ export function useStyle({ author, noDashes = true, noHyphens = false, noSearchT
 /** Everything the brand file decides for this script: the style and the cleaner's rules. */
 export function brandSetup(project) {
   const d = project.data, s = d.search || {}, wm = d.voice?.writing_model || {}, yt = s.youtube || {};
-  useStyle({ author: d.name, noDashes: wm.strip_dashes !== false, noHyphens: wm.unhyphenate === true, noSearchTalk: s.style?.no_search_talk !== false,
+  useStyle({ author: d.name, noDashes: (d.voice?.no_dashes ?? wm.strip_dashes) !== false, noHyphens: (d.voice?.no_hyphens ?? wm.unhyphenate) === true, noSearchTalk: s.style?.no_search_talk !== false,
     never: (s.title_never || []).map((t) => (typeof t === 'string' ? t : t.pattern)) });
   const tplFile = path.resolve(project.dir, yt.boilerplate || 'search/yt-boilerplate.json');
   const template = fs.existsSync(tplFile) ? loadBoilerplate(tplFile) : {};
@@ -445,12 +445,8 @@ ${feedback ? `\nYour last attempt was rejected by the checker for these reasons.
 TRANSCRIPT
 ${lines}`;
 }
-export function parseModelJson(text) {
-  const clean = String(text).trim().replace(/^```(?:json)?\s*/, '').replace(/\s*```$/, '');
-  const a = clean.indexOf('{'), b = clean.lastIndexOf('}');
-  if (a === -1 || b <= a) throw new Error('no JSON object in the reply');
-  return JSON.parse(clean.slice(a, b + 1));
-}
+import { parseModelJson } from '../research/lib/claude.mjs';
+export { parseModelJson };
 // Turns the model's reply into checked data. Returns { answer, chapters, errors }.
 export function checkGenerated(raw, { duration, blocks }) {
   const text = blocks.map((b) => b.text).join(' ');

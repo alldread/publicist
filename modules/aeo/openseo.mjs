@@ -14,11 +14,12 @@
  * Settings:
  *   OPENSEO_MCP_URL     the OpenSEO MCP address (default http://localhost:3001/mcp, a self hosted copy)
  *   OPENSEO_MCP_TOKEN   only if your OpenSEO asks for a bearer token
- *   brand.yaml aeo.openseo.project_env   the NAME of the env variable holding the OpenSEO project id
+ *   brand.yaml search.openseo.project_env   the NAME of the env variable holding the OpenSEO project id (aeo.openseo.project_env overrides it)
  *
  * Nothing set up, or OpenSEO not running: every function returns null and says why once.
  */
-import { getKey, projectKey } from '../../lib/env.mjs';
+import { projectKey } from '../../lib/env.mjs';
+import { openseoCall, parseMcpBody } from '../search/openseo.mjs';
 import { brandIdentity, judgeObservations, competitorNames, watchList, nameMatcher, bareDomain, domainMatcher } from './ai-share.mjs';
 
 const TIMEOUT_MS = 20_000;
@@ -28,36 +29,15 @@ const ANSWER_BATCH = 6;
 export const unreachable = (e) => /fetch failed|ECONNREFUSED|abort|timeout|ENOTFOUND/i.test(String(e && (e.cause?.code || e.message || e)));
 
 export function openseoProject(project) {
-  try { return projectKey(project, 'aeo.openseo.project_env') || ''; } catch { return ''; }
+  try { return projectKey(project, 'aeo.openseo.project_env') || projectKey(project, 'search.openseo.project_env') || ''; } catch { return ''; }
 }
 
 export async function mcpCall(name, args) {
-  const url = getKey('OPENSEO_MCP_URL', 'http://localhost:3001/mcp');
-  const token = getKey('OPENSEO_MCP_TOKEN');
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-    body: JSON.stringify({ jsonrpc: '2.0', id: Date.now(), method: 'tools/call', params: { name, arguments: args } }),
-    signal: AbortSignal.timeout(TIMEOUT_MS),
-  });
-  const text = await res.text();
-  if (!res.ok) throw new Error(`OpenSEO ${name} HTTP ${res.status}`);
-  const body = parseMcpBody(text);
-  if (!body) throw new Error(`OpenSEO ${name} answered something that is not JSON`);
-  if (body.error) throw new Error(`OpenSEO ${name}: ${String(body.error.message || 'error').slice(0, 160)}`);
-  const r = body.result || {};
-  if (r.isError) throw new Error(`OpenSEO ${name}: ${String((r.content && r.content[0] && r.content[0].text) || 'tool error').slice(0, 160)}`);
-  const sc = r.structuredContent || {};
-  return sc.data || sc;
+  const sc = await openseoCall(name, args, { timeoutMs: TIMEOUT_MS });
+  return (sc && sc.data) || sc;
 }
 
-/** Plain JSON, or a server sent event stream whose data: lines carry the JSON (the last one that parses). */
-export function parseMcpBody(text) {
-  try { return JSON.parse(text); } catch { /* an event stream */ }
-  const data = String(text).split('\n').filter((l) => l.startsWith('data:')).map((l) => l.slice(5).trim()).filter(Boolean);
-  for (const d of data.reverse()) { try { return JSON.parse(d); } catch { /* next */ } }
-  return null;
-}
+export { parseMcpBody };
 
 /** Every observation of the newest run and every readable answer. Throws when there is nothing yet. */
 export async function readTrackerRun(projectId) {
@@ -89,7 +69,7 @@ export async function readTrackerRun(projectId) {
  */
 export async function openseoSection(project, { log = (m) => console.error(m) } = {}) {
   const P = openseoProject(project);
-  if (!P) { log('[aeo] OpenSEO is not set up for this brand (aeo.openseo.project_env); the real app section is left out'); return null; }
+  if (!P) { log('[aeo] OpenSEO is not set up for this brand (search.openseo.project_env); the real app section is left out'); return null; }
   try {
     const data = project.data || {};
     const brand = brandIdentity(data);

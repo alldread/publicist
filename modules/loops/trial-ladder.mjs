@@ -2,7 +2,7 @@
 /**
  * trial-ladder.mjs: every approved clip gets up to three more shots at people who do not follow the account, as
  * Instagram TRIAL reels, and the numbers come back so you can see what each change did. Off unless the brand says
- * `trials.enabled: true`. Method: modules/loops/rules/trials.md.
+ * `modules.trials: true`. Method: modules/loops/rules/trials.md.
  *
  * The ladder for one clip, built around the main feed post the weekly run booked:
  *
@@ -42,7 +42,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { PLUGIN_ROOT, loadProject, projectGet, projectKey, getKey, bufferCmd, tool, wantsHelp } from '../../lib/env.mjs';
+import { PLUGIN_ROOT, loadProject, projectGet, projectKey, moduleOn, getKey, bufferCmd, tool, wantsHelp } from '../../lib/env.mjs';
 import { offsetAt, todayIn, addDays } from '../../scripts/schedule.mjs';
 import { trialDir, loadTrialState, saveTrialState } from './trial-ids.mjs';
 
@@ -70,11 +70,11 @@ export function trialConfig(project) {
   if (!['manual', 'automatic'].includes(graduation)) throw new Error('trials.graduation must be manual or automatic');
   const metrics = t.metrics || {};
   return {
-    enabled: !!t.enabled, graduation, times, firstExtra,
+    enabled: moduleOn(project, 'trials', 'trials.enabled'), graduation, times, firstExtra,
     zoomAfter: Number(t.zoom_after_days ?? DEFAULTS.zoomAfter), hookAfter: Number(t.hook_after_days ?? DEFAULTS.hookAfter),
     stepGap: Number(t.step_gap_days ?? DEFAULTS.stepGap), refeedAfter: Number(t.refeed_after_days ?? DEFAULTS.refeedAfter),
     lookahead: Number(t.lookahead_days ?? DEFAULTS.lookahead),
-    metrics: { source: metrics.source || 'manual', tokenEnv: metrics.token_env || null, userEnv: metrics.user_env || null },
+    metrics: { source: metrics.source || 'manual', tokenEnv: metrics.token_env || projectGet(project, 'publish.instagram.token_env') || null, userEnv: metrics.user_env || projectGet(project, 'publish.instagram.user_id_env') || null },
     tz: projectGet(project, 'posting.timezone'), skip: (projectGet(project, 'posting.skip_days', []) || []).map(s => String(s).toLowerCase()),
   };
 }
@@ -299,7 +299,7 @@ function igQueue(project, fromMs, toMs) {
  * Read the numbers back. Two parts, each optional:
  *   1. Buffer: each booked trial's state and its Instagram link (the newer Buffer tool; needs BUFFER_API_KEY).
  *   2. Instagram: when trials.metrics.source is "graph", the Graph API (the token and account id named by
- *      trials.metrics.token_env / user_env) gives each post's views, reach, likes, saves and shares.
+ *      publish.instagram.token_env / user_id_env) gives each post's views, reach, likes, saves and shares.
  * Otherwise numbers come in by hand with `record`. Returns how many numbers were read.
  */
 async function measure(project, cfg, state, log) {
@@ -315,7 +315,7 @@ async function measure(project, cfg, state, log) {
   } else log('post links not read: BUFFER_API_KEY or the newer Buffer tool is missing');
   if (cfg.metrics.source !== 'graph') return 0;
   const token = cfg.metrics.tokenEnv ? getKey(cfg.metrics.tokenEnv) : '', user = cfg.metrics.userEnv ? getKey(cfg.metrics.userEnv) : '';
-  if (!token || !user) { log(`numbers not read: trials.metrics.token_env and user_env must name variables that are set`); return 0; }
+  if (!token || !user) { log(`numbers not read: publish.instagram.token_env and user_id_env must name variables that are set`); return 0; }
   const G = 'https://graph.facebook.com/v21.0';
   const media = [];
   let url = `${G}/${encodeURIComponent(user)}/media?fields=id,permalink&limit=100&access_token=${encodeURIComponent(token)}`;
@@ -389,7 +389,7 @@ export async function main(argv = process.argv.slice(2)) {
   if (cmd === 'refeed') { console.log(JSON.stringify(refeedPicks({ clips: state.clips, results: state.results, offered: state.refeedOffered, n: Number(flag('n') || 2), afterDays: cfg.refeedAfter }), null, 1)); return; }
   if (cmd === 'offered') { state.refeedOffered = [...new Set([...(state.refeedOffered || []), ...pos.slice(1)])]; saveTrialState(slug, state); log(`marked as offered: ${pos.slice(1).join(', ')}`); return; }
   if (cmd === 'status') {
-    if (!cfg.enabled) console.log(`trial reels are OFF for ${slug} (set trials.enabled: true in brand.yaml)`);
+    if (!cfg.enabled) console.log(`trial reels are OFF for ${slug} (set modules.trials: true in brand.yaml)`);
     const keys = Object.keys(state.clips).sort((a, b) => Date.parse(state.clips[a].mainAt) - Date.parse(state.clips[b].mainAt));
     if (!keys.length) { console.log('no clips on the ladder yet'); return; }
     const num = r => (r && r.views != null ? `  ${Number(r.views).toLocaleString('en-US')} views` : '');
@@ -406,7 +406,7 @@ export async function main(argv = process.argv.slice(2)) {
     if (!key || step !== 'zoom') throw new Error('make needs <clip id> zoom');
     console.log(zoomFile(state.clips[key].file, path.join(trialDir(slug), 'media'), key)); return;
   }
-  if (!cfg.enabled) { log(`off for ${slug}: nothing booked (set trials.enabled: true in brand.yaml to turn trial reels on)`); return; }
+  if (!cfg.enabled) { log(`off for ${slug}: nothing booked (set modules.trials: true in brand.yaml to turn trial reels on)`); return; }
   if (!cfg.tz) throw new Error(`project "${slug}" has no posting.timezone`);
   if (!projectGet(project, 'channels.instagram')) { log('the project has no Instagram channel; trial reels are an Instagram feature'); return; }
   if (cmd === 'measure') { const n = await measure(project, cfg, state, log); saveTrialState(slug, state); log(`numbers read for ${n} posts`); return; }

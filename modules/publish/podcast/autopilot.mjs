@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * autopilot.mjs: the podcast runs itself, up to the one step that is always yours: the review.
- * Off unless brand.yaml says `podcast.autopilot.enabled: true` and the timer is installed
+ * Off unless brand.yaml says `modules.podcast_autopilot: true` and the timer is installed
  * (node modules/loops/schedule-jobs.mjs install --client <slug>).
  *
  * Each tick (the timer runs one a day, and you can run one by hand):
@@ -29,7 +29,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { PLUGIN_ROOT, getKey, loadProject, projectGet, clientSlug, cacheDir, wantsHelp } from '../../../lib/env.mjs';
+import { PLUGIN_ROOT, getKey, loadProject, projectGet, moduleOn, clientSlug, cacheDir, wantsHelp } from '../../../lib/env.mjs';
 import { makeClock, defaultZone } from '../../../lib/clock.mjs';
 import { jsonStore } from '../../../lib/store.mjs';
 import { notify } from '../../../lib/notify.mjs';
@@ -105,7 +105,7 @@ async function tick(project, argv) {
   const slug = project.slug;
   const log = (...a) => console.log(`[podcast autopilot] ${a.join(' ')}`);
   const ap = projectGet(project, 'podcast.autopilot', {}) || {};
-  if (!ap.enabled) { console.log(`[podcast autopilot] off for ${slug} (set podcast.autopilot.enabled: true in brand.yaml)`); return; }
+  if (!moduleOn(project, 'podcast_autopilot', 'podcast.autopilot.enabled')) { console.log(`[podcast autopilot] off for ${slug} (set modules.podcast_autopilot: true in brand.yaml)`); return; }
   const store = jsonStore('podcast-autopilot', { slug });
   const state = store.read({ phase: 'idle' });
   const now = Date.now();
@@ -170,7 +170,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   try {
     const project = await loadProject(clientSlug(argv));
     if (cmd === 'tick') await tick(project, argv);
-    else if (cmd === 'status') console.log(JSON.stringify({ enabled: !!projectGet(project, 'podcast.autopilot.enabled'), ...jsonStore('podcast-autopilot', { slug: project.slug }).read({ phase: 'idle' }) }, null, 2));
+    else if (cmd === 'status') console.log(JSON.stringify({ enabled: moduleOn(project, 'podcast_autopilot', 'podcast.autopilot.enabled'), ...jsonStore('podcast-autopilot', { slug: project.slug }).read({ phase: 'idle' }) }, null, 2));
     else { console.error(USAGE); process.exit(1); }
   } catch (e) { console.error(`[podcast autopilot] ${e.message}`); process.exit(1); }
 }

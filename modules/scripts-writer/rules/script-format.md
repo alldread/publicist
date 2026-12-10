@@ -108,7 +108,7 @@ These are hard rules because a tool depends on each one:
 - **Numbers are written the way people write them** ("$18,000", "18%", "the end of 2019"),
   never spelled out for a voice. Voice tools read digits fine.
 - **House style comes from brand.yaml**: `voice.no_dashes` (default on: no em dashes, en dashes
-  or hyphens used as dashes), `scripts.no_hyphens` (default off: hyphens inside words are fine),
+  or hyphens used as dashes), `voice.no_hyphens` (default off: hyphens inside words are fine),
   `voice.never_words`, `voice.banned_phrases` and `scripts.banned_patterns`.
 
 ## Length

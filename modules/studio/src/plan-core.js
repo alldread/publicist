@@ -40,7 +40,7 @@ export function normalizePlan(input) {
   p.video = p.video && p.video.w > 0 && p.video.h > 0 ? { w: Number(p.video.w), h: Number(p.video.h) } : null;   // the base's own size, for a look that places it (bars)
   p.captions = { seamSpans: [], ...DEFAULTS.captions[p.look], ...(p.captions || {}) };   // seamSpans: [[s,e]] when a split layout puts a second face below (captions move to the seam)
   p.words = (p.words || []).map((w) => ({ word: String(w.word ?? ''), start: Number(w.start), end: Number(w.end), ...(w.br ? { br: true } : {}) }));
-  p.matte = p.matte || null;   // the speaker as a transparent layer (matte-webm.mjs); lets a picture sit BEHIND him
+  p.matte = p.matte || null;   // the speaker as a transparent layer (modules/cutout/cutout-video.mjs); lets a picture sit BEHIND him
   p.sfx = p.sfx !== false;     // a light swish when a card comes in and goes out (sfx/swish-in.wav, swish-out.wav, drawn by make-sfx.mjs)
   p.avoid = Array.isArray(p.avoid) ? p.avoid : [];   // boxes a card never covers (a whiteboard set by hand); the track adds its own
   // placement: a web page or a photo goes behind him when there is a matte; a logo stays a pill in front

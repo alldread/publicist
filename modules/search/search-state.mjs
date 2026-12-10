@@ -489,7 +489,7 @@ async function init() {
 }
 
 async function posthogQuery(sql) {
-  const key = getKey('POSTHOG_API_KEY'), id = getKey('POSTHOG_PROJECT_ID'), host = getKey('POSTHOG_HOST', 'https://us.posthog.com').replace(/\/$/, '');
+  const key = getKey('POSTHOG_PERSONAL_API_KEY'), id = getKey('POSTHOG_PROJECT_ID'), host = getKey('POSTHOG_HOST', 'https://us.posthog.com').replace(/\/$/, '');
   const res = await fetch(`${host}/api/projects/${encodeURIComponent(id)}/query/`, {
     method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ query: { kind: 'HogQLQuery', query: sql } }), signal: AbortSignal.timeout(60000),
@@ -501,7 +501,7 @@ async function posthogQuery(sql) {
 async function loadSiteRows() {
   const source = projectGet(P, 'search.state.visits.source', '');
   const since = CFG.dataStart;
-  if (source === 'posthog' && getKey('POSTHOG_API_KEY') && getKey('POSTHOG_PROJECT_ID')) {
+  if (source === 'posthog' && getKey('POSTHOG_PERSONAL_API_KEY') && getKey('POSTHOG_PROJECT_ID')) {
     const pv = await posthogQuery(`select timestamp, properties.$pathname, properties.$referrer, distinct_id from events where event = '$pageview' and timestamp >= toDateTime('${since} 00:00:00') order by timestamp limit 200000`);
     const leadEvent = String(projectGet(P, 'search.state.visits.lead_event', '') || '').replace(/[^A-Za-z0-9_$ .-]/g, '');
     const leads = leadEvent ? await posthogQuery(`select timestamp, distinct_id, properties.stage, properties.qualified, properties.$initial_referrer from events where event = '${leadEvent}' and timestamp >= toDateTime('${since} 00:00:00') limit 5000`) : [];

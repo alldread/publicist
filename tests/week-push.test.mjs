@@ -225,7 +225,7 @@ test('buffer-push --trial: an Instagram reel that publishes by itself, and nothi
 });
 
 test('trial ladder: first the day before, zoom a week after, hook only with a second version, never two in one slot', async () => {
-  const { planLadder } = await import(S('trial-ladder.mjs'));
+  const { planLadder } = await import(path.join(ROOT, 'modules', 'loops', 'trial-ladder.mjs'));
   const cfg = { tz: 'America/Chicago', skip: ['sunday'], times: ['12:00', '18:00'], zoomAfter: 7, hookAfter: 14 };
   const now = Date.parse('2030-01-10T10:00:00-06:00');                              // a Thursday
   const clips = {
@@ -250,7 +250,7 @@ test('trial ladder: first the day before, zoom a week after, hook only with a se
 
 test('trial ladder does nothing while the project has it off', () => {
   const home = tmp();
-  const r = run('trial-ladder.mjs', ['tick', '--client', 'example'], { PUBLICIST_CACHE_DIR: path.join(home, 'cache') });
+  const r = run('../modules/loops/trial-ladder.mjs', ['tick', '--client', 'example'], { PUBLICIST_CACHE_DIR: path.join(home, 'cache') });
   assert.equal(r.status, 0, r.stderr); assert.match(r.stdout, /off for example: nothing booked/);
 });
 
@@ -295,7 +295,7 @@ test('auto start is off for a project that has not turned it on, and install ref
   assert.ok(!fs.existsSync(path.join(home, 'cache', 'example', 'auto', 'state.json')), 'a tick that is off writes nothing');
   if (process.platform === 'darwin') {
     const i = run('week-auto.mjs', ['install', '--client', 'example'], env);
-    assert.equal(i.status, 1); assert.match(i.stderr, /auto\.enabled is not true/);
+    assert.equal(i.status, 1); assert.match(i.stderr, /modules\.auto is not true/);
   }
   assert.match(run('week-auto.mjs', ['install', '--client', 'example', '--print'], env).stdout, /com\.publicist\.example\.auto/);
 });

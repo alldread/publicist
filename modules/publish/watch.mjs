@@ -21,7 +21,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { getKey, loadProject, projectGet, projectKey, clientSlug, bufferCmd, cacheDir, wantsHelp } from '../../lib/env.mjs';
+import { getKey, loadProject, projectGet, projectKey, moduleOn, clientSlug, bufferCmd, cacheDir, wantsHelp } from '../../lib/env.mjs';
 import { makeClock, defaultZone } from '../../lib/clock.mjs';
 import { jsonStore } from '../../lib/store.mjs';
 import { notify } from '../../lib/notify.mjs';
@@ -101,7 +101,7 @@ async function main() {
   }
   // 3: the intake folder
   const intake = projectGet(project, 'intake', {}) || {};
-  if (intake.enabled && intake.folder) {
+  if (moduleOn(project, 'intake', 'intake.enabled') && intake.folder) {
     const dir = String(intake.folder).replace(/^~(?=\/|$)/, process.env.HOME);
     try {
       const newest = Math.max(...fs.readdirSync(dir).filter(f => /\.(mp4|mov|mkv)$/i.test(f)).map(f => fs.statSync(path.join(dir, f)).mtimeMs));

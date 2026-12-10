@@ -21,7 +21,7 @@ Arguments: `$ARGUMENTS`
 - `PLUGIN` = `${CLAUDE_PLUGIN_ROOT}`. If it is not filled in, find the folder that holds `scripts/doctor.mjs` under
   `~/.claude/plugins/` and use it.
 - The method, read first: `$PLUGIN/modules/thumbnails/rules/thumbnails.md`. Setup and options: `$PLUGIN/docs/thumbnails.md`.
-- Brand settings: `thumbnails.*` in the client's `brand.yaml` (`$PLUGIN/modules/thumbnails/brand.fields.yaml`).
+- Brand settings: `thumbnails.*` in the client's `brand.yaml` (`$PLUGIN/projects/example/brand.yaml`).
 
 ## Steps
 

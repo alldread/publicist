@@ -9,14 +9,15 @@ import YAML from 'yaml';
 
 const P = name => `modules/publish/podcast/${name}`;
 
-/** A throwaway brand "acme": the example brand plus the podcast fields this module adds. */
+/** A throwaway brand "acme": the example brand, its podcast block changed by extra. */
 function brandHome(extra = {}) {
   const home = tmp('sm-pod-home-');
   const dir = path.join(home, 'projects', 'acme'); fs.mkdirSync(dir, { recursive: true });
   const data = YAML.parse(fs.readFileSync(path.join(ROOT, 'projects', 'example', 'brand.yaml'), 'utf8'));
-  const fields = YAML.parse(fs.readFileSync(path.join(ROOT, 'modules', 'publish', 'brand.fields.yaml'), 'utf8'));
   data.slug = 'acme';
-  data.podcast = { ...fields.podcast, ...extra, autopilot: { ...fields.podcast.autopilot, ...(extra.autopilot || {}) } };
+  const { enabled: autopilotOn, ...autopilot } = extra.autopilot || {};
+  data.podcast = { ...data.podcast, ...extra, autopilot: { ...data.podcast.autopilot, ...autopilot } };
+  if (autopilotOn !== undefined) data.modules = { ...data.modules, podcast_autopilot: autopilotOn };
   fs.writeFileSync(path.join(dir, 'brand.yaml'), YAML.stringify(data));
   const cache = path.join(home, 'cache');
   return { home, dir, cache, env: { PUBLICIST_HOME: home, PUBLICIST_CACHE_DIR: cache } };

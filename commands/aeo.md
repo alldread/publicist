@@ -26,7 +26,7 @@ Arguments: `$ARGUMENTS`
 
 - `PLUGIN` = `${CLAUDE_PLUGIN_ROOT}`. The scripts are in `$PLUGIN/modules/aeo/`.
 - The questions, the names that count as the brand, its own sites and the competitors are
-  in the client's `brand.yaml` under `aeo:` (see `$PLUGIN/modules/aeo/brand.fields.yaml`).
+  in the client's `brand.yaml` under `aeo:` (see `$PLUGIN/projects/example/brand.yaml`).
 - Answers, grades and reports: `~/.cache/publicist/<slug>/aeo/YYYY-MM-DD/`.
 - The race log (one table per graded run): the client folder's `paths.aeo_log`, by default
   `research/aeo-race-log.md`.

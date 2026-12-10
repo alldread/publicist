@@ -6,11 +6,11 @@
       "look": "poster",
       "ground": "dark",
       "label": "Carousel: the May discount",
-      "aha": "A spring discount buys a full lot with the margin you needed in summer.",
+      "aha": "A 20% spring sale sold 100 more flats but cut May profit from $9,000 to $5,500.",
       "units": [
         {
-          "text": "My May discount / filled the lot. / Profit fell by a quarter.",
-          "payoff": "Profit fell by a quarter.",
+          "text": "My May sale / filled the lot. / ~ May profit fell from $9,000 to $5,500.",
+          "payoff": "May profit fell from $9,000 to $5,500.",
           "picture": {
             "src": "art/seedling.svg",
             "place": "bottom",
@@ -18,13 +18,13 @@
           }
         },
         {
-          "text": "We ran 18% off / every flat last spring. / ~ We sold 9 percent more flats.",
+          "text": "We took 20% off / every $20 flat. / ~ We sold 1,100 flats instead of 1,000.",
           "layout": "band",
           "band": {
-            "label": "Profit on each flat, against last year",
-            "figure": "down a third"
+            "label": "Profit on each $20 flat, before and during the sale",
+            "figure": "$9 to $5"
           },
-          "payoff": "down a third"
+          "payoff": "$9 to $5"
         },
         {
           "text": "Now I discount only / the plants that would / not last the season.",
@@ -32,7 +32,7 @@
           "layout": "statement"
         }
       ],
-      "caption": "Our busiest spring weekends were the worst money we made all year. The flats flew out at 18% off, and every one of them took a slice of the margin that carries us through August. Now the only stock that gets a discount is stock that would not make it to the next season anyway.",
+      "caption": "Our busiest spring weekends were the worst money we made all year. We took 20% off every $20 flat and sold 1,100 flats instead of 1,000, but each one made $5 instead of $9, so May profit fell from $9,000 to $5,500. Now the only stock that gets a discount is stock that would not make it to the next season anyway.",
       "captionShape": "explain",
       "hashtags": [
         "#gardencenter"
@@ -44,7 +44,7 @@
       "look": "sheet",
       "ground": "dark",
       "label": "Reel: my busiest May",
-      "aha": "The busiest month can be the least profitable when a discount drives it.",
+      "aha": "A 20% sale made May the busiest month and the least profitable: 100 more flats, $3,500 less profit.",
       "units": [
         {
           "text": "# My busiest May made the least money all year.",
@@ -54,34 +54,42 @@
             "rows": [
               {
                 "label": "Flats sold",
-                "value": "up 9%"
+                "value": "1,000 to 1,100"
               },
               {
-                "label": "Money kept",
-                "value": "down a third",
+                "label": "May profit",
+                "value": "$9,000 to $5,500",
                 "hit": true
               }
             ]
           }
         },
         {
-          "text": "I took 18% off every flat.",
+          "text": "I took 20% off every $20 flat.",
           "graphic": {
-            "kind": "count",
-            "label": "Gross margin, before and after the sale",
-            "from": "46%",
-            "to": "31%",
-            "dur": 1300
+            "kind": "rows",
+            "rows": [
+              {
+                "label": "Flat price",
+                "value": "$20 to $16"
+              },
+              {
+                "label": "Profit per flat",
+                "value": "$9 to $5",
+                "hit": true
+              }
+            ]
           }
         },
         {
-          "text": "The lot was full every weekend. / ~ My margin was not.",
-          "payoff": "My margin was not.",
+          "text": "The lot was full every weekend. / ~ My profit was not.",
+          "payoff": "My profit was not.",
           "graphic": {
-            "kind": "bar",
-            "to": 67,
-            "goal": 100,
-            "label": "31% is two thirds of the 46% I planned on"
+            "kind": "count",
+            "label": "Profit for May",
+            "from": "$9,000",
+            "to": "$5,500",
+            "dur": 1300
           }
         },
         {
@@ -89,7 +97,7 @@
           "payoff": "only the stock I would lose anyway.",
           "graphic": {
             "kind": "versus",
-            "left": "Everything 18% off",
+            "left": "Everything 20% off",
             "right": "Only plants that will not last",
             "pick": "right"
           }

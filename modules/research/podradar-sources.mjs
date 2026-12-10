@@ -65,6 +65,7 @@ import { fileURLToPath } from 'node:url';
 import { cacheDir, getKey, projectGet, wantsHelp } from '../../lib/env.mjs';
 import { openState, arg, has, positionals, readJson, writeJsonAtomic, nowMs } from './lib/state.mjs';
 import { askClaude } from './lib/claude.mjs';
+import { ENGINES as WHISPER_ENGINES } from '../library/transcribe.mjs';
 import { publicFeed, publicThread, stats as redditStats } from './reddit-read.mjs';
 
 const execFileP = promisify(execFile);
@@ -514,8 +515,7 @@ async function captionTrack(info) {
 
 /** which paid transcription service the --whisper window uses, or null */
 export function whisperService() {
-  if (getKey('OPENAI_API_KEY')) return { name: 'OpenAI', url: 'https://api.openai.com/v1/audio/transcriptions', model: 'whisper-1', key: 'OPENAI_API_KEY' };
-  if (getKey('GROQ_API_KEY')) return { name: 'Groq', url: 'https://api.groq.com/openai/v1/audio/transcriptions', model: 'whisper-large-v3-turbo', key: 'GROQ_API_KEY' };
+  for (const [id, name] of [['openai', 'OpenAI'], ['groq', 'Groq']]) { const e = WHISPER_ENGINES[id]; if (getKey(e.key)) return { name, url: e.url, model: e.model, key: e.key }; }
   return null;
 }
 
@@ -597,7 +597,7 @@ export async function main(argv = process.argv.slice(2)) {
     const days = Number(arg(argv, 'days', 7)) || 7;
     const bank = bankFrom(project);
     if (bank.error) { console.error(`[podradar] ${bank.error}`); return 1; }
-    if (!bank.shows.length) { console.error('[podradar] no shows to sweep. Add research.podradar.shows to brand.yaml (see modules/research/brand.fields.yaml).'); return 1; }
+    if (!bank.shows.length) { console.error('[podradar] no shows to sweep. Add research.podradar.shows to brand.yaml (see projects/example/brand.yaml).'); return 1; }
     const rings = String(arg(argv, 'ring', '1,2,3')).split(',').map(Number);
     const only = arg(argv, 'show');
     const muted = mutedShows(st.read('killed.json', { killed: [] }).killed, today());

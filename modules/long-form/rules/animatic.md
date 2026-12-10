@@ -1,7 +1,7 @@
 # The mock video (animatic): the runbook
 
 Code: `animatic/` (`art.mjs`, `voice-video.mjs`, `yt-animatic.mjs`, `yt-graphics.mjs`, `yt-kit-map.mjs`,
-`spoken-numbers.mjs`). Drawn by the studio's `Animatic` composition (`modules/studio/render.mjs --props`).
+`modules/voice/spoken.mjs`). Drawn by the studio's `Animatic` composition (`modules/studio/render.mjs --props`).
 
 A mock YouTube video from a script, before anyone records: sketched poses of the speaker over a painted room, a voice
 reading the script, and every graphic landing on the second its words are spoken. After the take, the same tool re-times
@@ -12,12 +12,12 @@ the same graphics onto the real recording.
 1. **Script.** A markdown script with one cue line before each line a graphic lands on, for example
    `[EDITOR: G07 · number · on "eighteen grand" · $18,000 | first consult, wired the same day]` (`yt-graphics-core.mjs`).
    `node animatic/yt-graphics.mjs check <script.md>` reports the pace against `rules/youtube-visuals.md`.
-2. **Money as words.** `spoken-numbers.mjs` turns "$4.2M" and "3x" into what a voice should say.
+2. **Money as words.** `modules/voice/spoken.mjs` turns "$4.2M" and "3x" into what a voice should say.
 3. **Art.** `node animatic/art.mjs sketch <videoDir> <photo...>`: each REAL photo or frame of the speaker becomes a
    pencil sketch (ComfyUI image edit on the GPU box), cut out. `node animatic/art.mjs room <videoDir> <photo>`: the room
    as a watercolor painting. Never a generated person: every pose is a redrawing of a real picture.
 4. **Voice.** The brand's cloned voice: `node animatic/voice-video.mjs <videoDir> --client <slug>` (ElevenLabs,
-   `ELEVENLABS_API_KEY`, the voice id from `voice.elevenlabs_voice_env`). A stock preview voice:
+   `ELEVENLABS_API_KEY`, the voice id from `voice.elevenlabs.voice_id_env`). A stock preview voice:
    `yt-animatic.mjs voice` (OpenAI TTS). Both have `--dry-run` (prints the text and its length, calls nothing). These
    are paid APIs: run them only when the owner asked for the preview.
 5. **Word timing.** `yt-animatic.mjs words` (Whisper API, the script's capitalised names as the prompt).

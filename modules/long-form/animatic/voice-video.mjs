@@ -1,17 +1,17 @@
 #!/usr/bin/env node
-// voice-video.mjs: a video's full read in the brand's own ElevenLabs voice. Money as words (spoken-numbers.mjs),
+// voice-video.mjs: a video's full read in the brand's own ElevenLabs voice. Money as words (modules/voice/spoken.mjs),
 // chunks under 4,500 characters at paragraph breaks, stitched with previous_request_ids so the delivery carries across
 // chunks.
 //   node voice-video.mjs <videoDir> --client <slug> [--script <file>] [--voice-id <id>] [--model eleven_v3]
 //        [--settings '<json>'] [--dry-run]                                            -> <videoDir>/animatic/voice.mp3
-// The voice: --voice-id, else the env variable that brand.yaml voice.elevenlabs_voice_env names (a voice id is not a
+// The voice: --voice-id, else the env variable that brand.yaml voice.elevenlabs.voice_id_env names (a voice id is not a
 // secret, but it stays out of brand.yaml like every id). The key: ELEVENLABS_API_KEY. --dry-run prints what would be
 // read and its length, and calls nothing (ElevenLabs charges by the character).
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { spokenParagraphs } from './yt-animatic.mjs';
-import { speakable } from './spoken-numbers.mjs';
+import { speakable } from '../../voice/spoken.mjs';
 import { requireKey, getKey, tool, wantsHelp, clientSlug, loadProject, projectKey } from '../../../lib/env.mjs';
 
 const argv = process.argv.slice(2);
@@ -35,8 +35,8 @@ if (argv.includes('--dry-run')) { console.log(`would read ${chars} characters in
 
 const slug = clientSlug(argv);
 const project = slug ? await loadProject(slug) : null;
-const vid = flag('voice-id') || (project ? projectKey(project, 'voice.elevenlabs_voice_env') : '') || getKey('ELEVENLABS_VOICE_ID');
-if (!vid) die('no voice: pass --voice-id, or set brand.yaml voice.elevenlabs_voice_env to the name of the env variable holding the voice id');
+const vid = flag('voice-id') || (project ? projectKey(project, 'voice.elevenlabs.voice_id_env') : '') || getKey('ELEVENLABS_VOICE_ID');
+if (!vid) die('no voice: pass --voice-id, or set brand.yaml voice.elevenlabs.voice_id_env to the name of the env variable holding the voice id');
 const K = requireKey('ELEVENLABS_API_KEY');
 const model = flag('model', getKey('ELEVENLABS_MODEL', 'eleven_v3'));
 const vs = JSON.parse(flag('settings', '{"stability":0.3,"similarity_boost":0.9,"style":0.2,"use_speaker_boost":true}'));

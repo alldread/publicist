@@ -71,7 +71,7 @@ editing pass.
 
 ## 6. The trial ladder as a test bench
 
-With `trials.enabled: true`, each clip goes out to non followers up to three times
+With `modules.trials: true`, each clip goes out to non followers up to three times
 (timing in `rules/posting.md`, section 7):
 
 - **first:** the clip as shipped. This is the control.

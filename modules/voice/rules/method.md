@@ -58,5 +58,5 @@ back the ear up; they never replace it.
 ## 7. The house rules are brand settings
 
 Dashes, hyphens, banned phrases, first person: these are the brand's taste, set in `brand.yaml`
-(`voice.house_rules`, `voice.banned_phrases`, `voice.writing_model.strip_dashes`, `voice.writing_model.unhyphenate`),
+(`voice.house_rules`, `voice.banned_phrases`, `voice.no_dashes`, `voice.no_hyphens`),
 with plain defaults. The checker enforces whatever the brand sets.

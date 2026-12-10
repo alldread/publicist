@@ -26,7 +26,7 @@ import { jsonStore } from '../../lib/store.mjs';
 import { jobDir, footageDir, readJSON, writeJSON, logosDir, checkId } from '../long-form/lib/job.mjs';
 import { progress, note, main, projectId } from '../long-form/lib/progress.mjs';
 import { withGpu } from '../long-form/lib/gpu-lock.mjs';
-import { claude } from '../long-form/lib/claude.mjs';
+import { claude } from '../research/lib/claude.mjs';
 import { py } from '../cutout/lib/py.mjs';
 import { ensureModel } from '../cutout/lib/models.mjs';
 import { cutoutStill } from '../cutout/lib/still.mjs';

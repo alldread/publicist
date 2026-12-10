@@ -14,7 +14,6 @@ import { loadProject, projectGet, cacheDir } from '../../lib/env.mjs';
 import { makeClock, defaultZone } from '../../lib/clock.mjs';
 import { buildRegistry } from './lib.mjs';
 import { openReview, readApproval, requireApproved, markUsed, serveHint } from './approval.mjs';
-import { verifyStamp } from '../publish/approval.mjs';
 
 export const readJson = (f, fallback = null) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return fallback; } };
 export function writeJsonAtomic(file, obj) {
@@ -82,11 +81,7 @@ export async function sendApproved(dir, send, { dryRun = false, say = console.lo
   if (!payloads) throw new Error(`no payloads.json in ${dir}: this folder was not made by a funnel script`);
   const r = readApproval(dir);
   if (!r.submitted) throw new Error(`nothing was submitted on the review page in ${dir} yet. Open it (${serveHint(dir)}), decide, press Submit, then run this again`);
-  if (!r.stamped) throw new Error(`the choices in ${dir} carry no review page stamp, so nothing counts as approved. Submit them from the page itself`);
-  // the review page signs what it writes with this computer's stamp key: a selections.json typed or
-  // edited by hand, or a page whose cards changed after the submit, approves nothing
-  const v = verifyStamp(dir);
-  if (!v.ok) throw new Error(v.why);
+  if (!r.stamped) throw new Error(r.why);
   const out = { sent: [], refused: [], failed: [], rejected: [...r.rejected] };
   for (const [id, payload] of Object.entries(payloads)) {
     if (!r.approved.has(id)) continue;

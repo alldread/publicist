@@ -36,7 +36,7 @@ node "$PLUGIN/modules/cutout/source-matte.mjs" recipe.json --out base.alpha.mp4 
 
 `--engine auto` (the default) uses the box when ComfyUI answers and says why when it falls back. All box work goes
 through `lib/gpu.mjs`. CorridorKey is a licensed product: bring your own licence and set `CORRIDORKEY_PYTHON`.
-Keys: `modules/cutout/env.example`. The method and its gotchas: `modules/cutout/rules/cutout.md`.
+Keys: `.env.example`. The method and its gotchas: `modules/cutout/rules/cutout.md`.
 
 ## Tests
 

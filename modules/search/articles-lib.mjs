@@ -22,8 +22,8 @@ const DEFAULT_SITE = Object.freeze({
   titleNever: [],                // search.title_never: [{ pattern, except_hubs }] words a title or excerpt may not carry
   bannedPhrases: [],             // brand voice.banned_phrases plus filler words
   noSearchTalk: true,            // search.style.no_search_talk: never talk about SEO or AEO unless that is the subject
-  stripDashes: true,             // voice.writing_model.strip_dashes
-  unhyphenate: false,            // voice.writing_model.unhyphenate
+  stripDashes: true,             // voice.no_dashes
+  unhyphenate: false,            // voice.no_hyphens
   answerFrom: '2000-01-01',      // articles dated on or after this need an answer block
   everyday: [],                  // extra sentence starters that are never names
 });
@@ -50,7 +50,7 @@ export function siteFromProject(project, map = null) {
     titleNever: (s.title_never || []).map((t) => (typeof t === 'string' ? { pattern: t, except_hubs: [] } : t)),
     bannedPhrases: [...(d.voice?.banned_phrases || []), ...(s.banned_phrases || [])],
     noSearchTalk: s.style?.no_search_talk !== false,
-    stripDashes: wm.strip_dashes !== false, unhyphenate: wm.unhyphenate === true,
+    stripDashes: (d.voice?.no_dashes ?? wm.strip_dashes) !== false, unhyphenate: (d.voice?.no_hyphens ?? wm.unhyphenate) === true,
     everyday: s.everyday_words || [],
   };
 }

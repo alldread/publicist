@@ -18,7 +18,8 @@
 import { getKey, projectKey } from '../../lib/env.mjs';
 
 export const FREE_TOOLS = Object.freeze(['list_saved_keywords', 'get_search_console_performance', 'get_rank_tracker',
-  'get_rank_history', 'submit_indexnow_urls', 'estimate_rank_tracker_cost', 'whoami', 'list_projects']);
+  'get_rank_history', 'submit_indexnow_urls', 'estimate_rank_tracker_cost', 'whoami', 'list_projects',
+  'get_ai_visibility_results', 'get_ai_visibility_answer', 'get_ai_visibility_sources', 'get_ai_visibility_trend']);
 export const PAID_TOOLS = Object.freeze(['get_serp_results', 'run_rank_tracker']);
 
 export const mcpUrl = () => getKey('OPENSEO_MCP_URL', 'http://localhost:3001/mcp');

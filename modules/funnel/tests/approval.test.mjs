@@ -5,19 +5,21 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { openReview, readApproval, requireApproved, markUsed, fingerprint, cardFor } from '../approval.mjs';
+import { makeStamp } from '../../publish/approval.mjs';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'sm-approval-'));
+process.env.PUBLICIST_STAMP_KEY_FILE = path.join(tmp(), 'stamp.key');
 const items = [
   { id: 'a1', title: 'First thing', format: 'Article', payload: { body: 'hello' } },
   { id: 'a2', title: 'Second thing', format: 'Email', payload: { body: 'world' } },
 ];
 const submit = (dir, sel) => fs.writeFileSync(path.join(dir, 'selections.json'), JSON.stringify(sel));
 
-test('openReview writes a research mode page the plugin gate accepts', () => {
+test('openReview writes a send mode page the plugin gate accepts', () => {
   const dir = tmp();
   openReview(dir, { client: 'Example Garden Co', dateline: 'Review 2026-12-09', items });
   const d = JSON.parse(fs.readFileSync(path.join(dir, 'data.json'), 'utf8'));
-  assert.equal(d.mode, 'research');
+  assert.equal(d.mode, 'send');
   assert.deepEqual(d.directions.map((x) => [x.id, x.hook, x.lane, x.format]), [['a1', 'First thing', 'core', 'Article'], ['a2', 'Second thing', 'core', 'Email']]);
   assert.ok(fs.existsSync(path.join(dir, 'index.html')));
   assert.throws(() => cardFor({ id: 'bad id', title: 'x' }), /letters, digits/);
@@ -36,7 +38,9 @@ test('nothing is approved until the stamped page is submitted', () => {
 test('a stamped approval sends exactly what was shown, once', () => {
   const dir = tmp();
   openReview(dir, { client: 'Example Garden Co', dateline: 'R', items });
-  submit(dir, { approved: [{ id: 'a1', note: 'fine' }], rejected: ['a2'], _submitted: { via: 'review-server', at: 'now' } });
+  submit(dir, { approved: [{ id: 'a1' }], rejected: ['a2'], _submitted: { via: 'review-server', at: 'now' } });
+  assert.equal(readApproval(dir).stamped, false);
+  submit(dir, makeStamp(dir, { approved: [{ id: 'a1', note: 'fine' }], rejected: ['a2'] }));
   const r = readApproval(dir);
   assert.deepEqual([...r.approved], ['a1']);
   assert.deepEqual([...r.rejected], ['a2']);

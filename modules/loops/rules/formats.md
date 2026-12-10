@@ -2,7 +2,7 @@
 
 Engine: `modules/loops/format-lab.mjs` (tests: `modules/loops/tests/format-lab.test.mjs`). The looks and the tests
 live in `modules/loops/format-lab/formats.json` (or the brand's own file, `loops.formats.config`). Settings: the
-`loops.formats:` block in brand.yaml. Off until `loops.formats.enabled: true`.
+`loops.formats:` block in brand.yaml. Off until `modules.formats: true`.
 
 ## Why
 

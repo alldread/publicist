@@ -47,15 +47,21 @@ try {
 if (!fs.existsSync(listFile)) {
   console.log(`identifiers: no list at ${listFile}. Nothing to check (write one name per line to turn this on).`);
 } else {
+  // A line may end with "| allow: README.md, LICENSE" to permit that term in those files only
+  // (for example a public credit line). Everywhere else it still fails.
   const terms = fs.readFileSync(listFile, 'utf8').split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
   const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const res = terms.map((t, i) => ({ i, re: new RegExp(`(?<![A-Za-z0-9])${esc(t)}(?![A-Za-z0-9])`, 'i') }));
+  const res = terms.map((line, i) => {
+    const [t, allowPart] = line.split(/\s*\|\s*allow:\s*/);
+    const allow = new Set((allowPart || '').split(',').map((x) => x.trim()).filter(Boolean));
+    return { i, allow, re: new RegExp(`(?<![A-Za-z0-9])${esc(t.trim())}(?![A-Za-z0-9])`, 'i') };
+  });
   const hits = [];
   for (const file of walk(PLUGIN_ROOT)) {
     const rel = path.relative(PLUGIN_ROOT, file);
     const hay = [rel];
     if (!BINARY.test(file) && fs.statSync(file).size < 5e6) hay.push(...fs.readFileSync(file, 'utf8').split('\n'));
-    hay.forEach((line, n) => { for (const { i, re } of res) if (re.test(line)) hits.push({ rel, n, term: i, line }); });
+    hay.forEach((line, n) => { for (const { i, re, allow } of res) if (!allow.has(rel) && re.test(line)) hits.push({ rel, n, term: i, line }); });
   }
   if (!hits.length) console.log(`identifiers: none of the ${terms.length} listed identifiers appear anywhere`);
   else {

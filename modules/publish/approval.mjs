@@ -9,8 +9,8 @@
  *      the time, a fingerprint of data.json, a fingerprint of every file of every approved item,
  *      and a signature made with a secret that only this computer holds (the stamp key, made on
  *      first use, never printed). A file typed by hand, or by Claude, cannot carry a valid signature.
- *   3. Every poster (Buffer, YouTube, Instagram, the phone, the podcast host, trial reels, the clip
- *      loop, comment replies) calls requireApproval({ gateDir, id, file }) before a real send. It
+ *   3. Every poster (Buffer, YouTube, Instagram, the podcast host, trial reels, the clip loop)
+ *      calls requireApproval({ gateDir, id, file }) before a real send. It
  *      refuses when:
  *        - there is no selections.json (nothing was submitted on the page);
  *        - the stamp is missing or its signature does not match (written or edited by hand);
@@ -86,6 +86,7 @@ export function itemFiles(item, gateDir) {
   for (const v of item.variants || []) { add(v.file); add(v.fullFile); }
   add(item.hookAltFile);
   add(item.thumbnail);
+  add(item.launch && item.launch.thumbnail);
   for (const f of item.files || []) add(f);
   return [...out];
 }

@@ -137,7 +137,7 @@ function brandHome() {
   const home = tmp('sm-trials-home-');
   const proj = path.join(home, 'projects', 'acme'); fs.mkdirSync(proj, { recursive: true });
   const y = YAML.parse(fs.readFileSync(path.join(ROOT, 'projects', 'example', 'brand.yaml'), 'utf8'));
-  y.slug = 'acme'; y.trials = { ...(y.trials || {}), enabled: true };
+  y.slug = 'acme'; y.modules = { ...(y.modules || {}), trials: true };
   fs.writeFileSync(path.join(proj, 'brand.yaml'), YAML.stringify(y));
   return { home, env: { PUBLICIST_HOME: home, PUBLICIST_CACHE_DIR: path.join(home, 'cache'), PUBLICIST_NOTIFY_CMD: 'true' } };
 }
@@ -190,5 +190,4 @@ test('tick --dry-run works offline with no keys, and needs no approval because i
   assert.equal(rec.status, 0, rec.stderr);
   assert.match(runNode('modules/loops/trial-ladder.mjs', ['status', '--client', 'acme'], b.env).stdout, /main .*\n\s+first\s+not yet/);
   assert.match(runNode('modules/loops/trial-ladder.mjs', ['--help']).stdout, /usage/);
-  assert.match(runNode('scripts/trial-ladder.mjs', ['--help']).stdout, /usage/);
 });

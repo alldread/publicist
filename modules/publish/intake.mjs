@@ -2,7 +2,7 @@
 /**
  * intake.mjs: notice a new recording in the brand's recordings folder, wait until it is finished, then
  * hand it on: copy it to where the edit runs (this computer, or the GPU box) and start the edit command the
- * brand names. Off unless the brand says intake.enabled: true. It never posts anything.
+ * brand names. Off unless the brand says modules.intake: true. It never posts anything.
  *
  *   intake.mjs scan   --client <slug>                 the takes newer than the high water mark: ready, skipped, recording
  *   intake.mjs run    --client <slug> [--dry-run] [--now] [--only "<file>"]
@@ -25,7 +25,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { loadProject, projectGet, clientSlug, cacheDir, tool, wantsHelp } from '../../lib/env.mjs';
+import { loadProject, projectGet, moduleOn, clientSlug, cacheDir, tool, wantsHelp } from '../../lib/env.mjs';
 import { defaultZone } from '../../lib/clock.mjs';
 import { jsonStore } from '../../lib/store.mjs';
 import { notify } from '../../lib/notify.mjs';
@@ -58,7 +58,7 @@ async function main() {
   const store = jsonStore('intake', { slug: project.slug });
   const state = store.read({ highWater: null, takes: {} });
   if (cmd === 'status') { for (const [n, t] of Object.entries(state.takes)) console.log(`${n.padEnd(32)} ${t.status}${t.error ? `  (${t.error})` : ''}`); if (!Object.keys(state.takes).length) console.log('nothing handed on yet'); return; }
-  if (!cfg.enabled) { console.log(`intake is off for ${project.slug} (set intake.enabled: true and intake.folder in brand.yaml)`); return; }
+  if (!moduleOn(project, 'intake', 'intake.enabled')) { console.log(`intake is off for ${project.slug} (set modules.intake: true and intake.folder in brand.yaml)`); return; }
   const folder = String(cfg.folder || '').replace(/^~(?=\/|$)/, process.env.HOME);
   if (!folder || !fs.existsSync(folder)) throw new Error(`the recordings folder ${folder || '(intake.folder is empty)'} does not exist`);
   const now = Date.now() / 1000;

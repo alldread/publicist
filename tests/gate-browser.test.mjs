@@ -117,39 +117,99 @@ test('Gate 2: creatives render, a caption is edited, one is sent to fix, one is 
   assert.equal(sel.fromPage, true, 'the page signed the submit');
 });
 
-test('A gate of replies, an episode and a recut: each card shows what is judged, and only the approved one passes the posting check', { skip }, async () => {
+test('The Outbox: an episode and a long video in a send gate, worded for going out, and only the approved one passes the posting check', { skip }, async () => {
   const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'cw-gate-')), 'own');
   assert.equal(gate('init', dir).status, 0);
-  fs.writeFileSync(path.join(dir, 'e1.mp3'), 'x'); fs.writeFileSync(path.join(dir, 'r2.mp4'), 'y');
+  fs.writeFileSync(path.join(dir, 'e1.mp3'), 'x'); fs.writeFileSync(path.join(dir, 'v2.mp4'), 'y');
   fs.writeFileSync(path.join(dir, 'data.json'), JSON.stringify({
-    mode: 'creative', client: 'Alex Sample', dateline: 'Replies and the episode',
+    mode: 'send', client: 'Alex Sample', dateline: 'Episode 12 and the long video',
+    note: 'Approving the episode stages it for release on Tuesday.',
     creatives: [
-      { id: 'q1', kind: 'reply', caption: 'Start with the cost of the slow month, then set the price.', context: { platform: 'YouTube', comment: 'How do you price for the slow season?', author: 'A viewer', videoTitle: 'Pricing in January', url: 'https://example.com/v/1' } },
       { id: 'e1', kind: 'episode', title: 'Episode 12: the January problem', caption: 'Show notes.', assets: ['e1.mp3'] },
-      { id: 'r2', kind: 'recut', title: 'New hook', caption: 'A caption.', assets: ['r2.mp4'], duration: 21 },
+      { id: 'v2', kind: 'long-video', title: 'How to price for the slow season', caption: 'A description.', assets: ['v2.mp4'] },
     ],
   }));
   assert.equal(gate('check', dir).status, 0, gate('check', dir).stderr);
-  const proc = await serve(dir, 7914);
+  for (const width of [390, 1280]) {
+    const proc = await serve(dir, 7914);
+    const page = await browser.newPage({ viewport: { width, height: 900 } });
+    const errors = []; page.on('pageerror', e => errors.push(e.message));
+    try {
+      await page.goto('http://127.0.0.1:7914/');
+      await page.waitForSelector('#card-e1');
+      assert.match(await page.title(), /The Outbox · Alex Sample/);
+      assert.match(await page.textContent('#gate-kicker'), /Approve what can go out/);
+      const body = await page.innerText('body');
+      for (const gone of ['Gate 1', 'Gate 2', 'directions to make', 'undefined']) assert.ok(!body.includes(gone), `page does not show "${gone}"`);
+      assert.match(body, /Ready to go out/);
+      assert.equal(await page.$$eval('#card-e1 audio', a => a.length), 1);
+      assert.equal(await page.$$eval('.toggle .fix', a => a.length), 0);
+      assert.equal(await page.$$eval('select.chan', a => a.length), 0);
+      if (process.env.SM_SHOTS) await page.screenshot({ path: path.join(process.env.SM_SHOTS, `outbox-${width}.png`), fullPage: true });
+      if (width === 1280) {
+        await page.fill('#card-e1 textarea.capedit', 'Show notes, edited.');
+        await page.click('#card-e1 .toggle .appr');
+        await page.click('#card-v2 .toggle .rej');
+        await page.click('#submitBtn');
+        await page.waitForSelector('#overlay.show');
+      }
+      assert.deepEqual(errors, []);
+    } finally { await page.close(); proc.kill(); }
+  }
+  const sel = JSON.parse(gate('read', dir, '--json').stdout);
+  assert.equal(sel.approved[0].caption, 'Show notes, edited.');
+  const check = (...a) => spawnSync(process.execPath, [path.join(ROOT, 'modules', 'publish', 'approval.mjs'), 'check', dir, ...a], { encoding: 'utf8' });
+  assert.equal(check('e1').status, 0, check('e1').stderr);
+  assert.match(check('v2').stderr, /it was rejected/);
+});
+
+test('The Outbox with one card per outbound item (articles, emails, messages): no lanes, no magnets', { skip }, async () => {
+  const { openReview } = await import(path.join(ROOT, 'modules', 'funnel', 'approval.mjs'));
+  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'cw-gate-')), 'send');
+  openReview(dir, { client: 'Example Garden Co', dateline: 'Outbound 2030-01-07', note: 'Two things are ready to go out.', items: [
+    { id: 'a1', title: 'How to price for the slow season', format: 'Article, 1,400 words', summary: 'The pricing hub article.', link: { label: 'Read it', url: 'https://example.com/drafts/a1' } },
+    { id: 'm1', title: 'Follow up to a visitor who read the pricing page twice', format: 'Email', detail: 'Hi, you looked at the worksheet twice.' },
+  ] });
+  assert.equal(gate('check', dir).status, 0, gate('check', dir).stderr);
+  const proc = await serve(dir, 7915);
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   try {
-    await page.goto('http://127.0.0.1:7914/');
-    await page.waitForSelector('#card-q1');
-    assert.match(await page.textContent('#card-q1'), /How do you price for the slow season\?/);
-    assert.match(await page.textContent('#card-q1'), /Comment reply/);
-    assert.equal(await page.$$eval('#card-e1 audio', a => a.length), 1);
-    if (process.env.SM_SHOTS) await page.screenshot({ path: path.join(process.env.SM_SHOTS, 'own-kinds-phone.png'), fullPage: true });
-    await page.click('#card-q1 .toggle .appr');
-    await page.click('#card-e1 .toggle .rej');
+    await page.goto('http://127.0.0.1:7915/');
+    await page.waitForSelector('#card-a1');
+    assert.match(await page.title(), /The Outbox/);
+    const body = await page.innerText('body');
+    for (const gone of ['Gate 1', 'Direction 1', 'Core', 'Magnet', 'undefined']) assert.ok(!body.includes(gone), `page does not show "${gone}"`);
+    assert.match(body, /Item 1/);
+    if (process.env.SM_SHOTS) await page.screenshot({ path: path.join(process.env.SM_SHOTS, 'outbox-items-390.png'), fullPage: true });
+    await page.click('#card-a1 .toggle .appr');
+    await page.click('#card-m1 .toggle .rej');
     await page.click('#submitBtn');
     await page.waitForSelector('#overlay.show');
     assert.deepEqual(errors, []);
   } finally { await page.close(); proc.kill(); }
-  const check = (...a) => spawnSync(process.execPath, [path.join(ROOT, 'modules', 'publish', 'approval.mjs'), 'check', dir, ...a], { encoding: 'utf8' });
-  assert.equal(check('q1').status, 0, check('q1').stderr);
-  assert.match(check('e1').stderr, /it was rejected/);
-  assert.match(check('r2').stderr, /nobody approved it/);
+  const sel = JSON.parse(gate('read', dir, '--json').stdout);
+  assert.equal(sel.fromPage, true);
+  assert.deepEqual(sel.approved.map(a => a.id), ['a1']);
+  assert.deepEqual(sel.rejected, ['m1']);
+});
+
+test('gate check takes text post cards next to the usual creatives', () => {
+  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'cw-gate-')), 'text');
+  assert.equal(gate('init', dir).status, 0);
+  const data = cards => fs.writeFileSync(path.join(dir, 'data.json'), JSON.stringify({ mode: 'creative', client: 'Alex Sample', dateline: 'Text posts', creatives: cards }));
+  data([
+    { id: 'l1', kind: 'li-text', caption: 'A long LinkedIn post.', source: { label: 'Episode 12' }, voice: 'transcript' },
+    { id: 'x1', kind: 'x-thread', thread: ['First.', 'Second.'], source: { label: 'Episode 12' }, voice: 'model' },
+    { id: 't1', kind: 'th-text', caption: 'A Threads post.', source: { label: 'Episode 12' }, voice: 'owner' },
+  ]);
+  const ok = gate('check', dir);
+  assert.equal(ok.status, 0, ok.stderr);
+  data([{ id: 'x2', kind: 'x-image', caption: 'A picture.' }, { id: 'l2', kind: 'li-text', caption: '' }]);
+  const bad = gate('check', dir);
+  assert.equal(bad.status, 1);
+  assert.match(bad.stderr, /x2: a x-image needs fullFile/);
+  assert.match(bad.stderr, /l2: the text is empty/);
 });
 
 test('the server only serves its own folder', { skip }, async () => {

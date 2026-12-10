@@ -11,7 +11,7 @@
  *           channel_id_env: YOUTUBE_CHANNEL_ID_EXAMPLE      # the UC... id
  *           token_file_env: YOUTUBE_TOKEN_FILE_EXAMPLE      # path to an OAuth token json with youtube.force-ssl
  * The OAuth client is the file named by YOUTUBE_CLIENT_SECRET_FILE in the env file.
- * googleapis is an optional dependency (modules/search/package.json); it is loaded only when YouTube is called.
+ * googleapis is an optional dependency (the root package.json); it is loaded only when YouTube is called.
  *
  * Writes: planChanges() opens a review folder (one card per video, a before and after page per video).
  * applyApproved() writes only the approved cards whose live description is still exactly the "before"
@@ -21,7 +21,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { getKey, projectGet } from '../../lib/env.mjs';
 import { openReview, readApproval, requireApproved, markUsed } from '../funnel/approval.mjs';
-import { verifyStamp } from '../publish/approval.mjs';
 import { escapeHtml } from './articles-lib.mjs';
 
 export const MAX_DESC_BYTES = 5000;
@@ -29,7 +28,11 @@ export const MAX_DESC_BYTES = 5000;
 /** { key: { key, name, id, token } } for the brand's channels. Ids and token paths are read from the env file. */
 export function channelsFor(project) {
   const out = {};
-  for (const c of projectGet(project, 'search.youtube.channels', []) || []) {
+  // default: the one channel publish.youtube names; search.youtube.channels lists more than one
+  const yt = projectGet(project, 'publish.youtube', {}) || {};
+  const list = projectGet(project, 'search.youtube.channels', null) || (yt.channel_id_env || yt.token_file_env
+    ? [{ key: 'main', name: projectGet(project, 'name', 'main'), channel_id_env: yt.channel_id_env, token_file_env: yt.token_file_env }] : []);
+  for (const c of list) {
     if (!c?.key) continue;
     for (const k of ['channel_id_env', 'token_file_env']) if (c[k] && !/^[A-Z][A-Z0-9_]*$/.test(c[k])) throw new Error(`search.youtube.channels[${c.key}].${k} must be the NAME of an env variable`);
     out[c.key] = { key: c.key, name: c.name || c.key, id: c.channel_id_env ? getKey(c.channel_id_env) : '', token: c.token_file_env ? getKey(c.token_file_env).replace(/^~(?=\/|$)/, process.env.HOME) : '' };
@@ -41,7 +44,7 @@ let googleMod;
 async function google() {
   if (googleMod) return googleMod;
   try { googleMod = (await import('googleapis')).google; }
-  catch { throw new Error('the "googleapis" package is not installed. Run: npm install --prefix modules/search (it is an optional dependency, only needed for YouTube descriptions)'); }
+  catch { throw new Error('the "googleapis" package is not installed. Run: node scripts/doctor.mjs --install (it is an optional dependency, only needed for YouTube descriptions)'); }
   return googleMod;
 }
 /** A YouTube client acting as one channel. Refreshed access tokens are saved without ever dropping the refresh token. */
@@ -148,8 +151,7 @@ export async function applyApproved({ dir, getLive, write, journal, undone, limi
   const decision = readApproval(dir);
   const out = { written: [], refused: [], stoppedForQuota: false };
   if (!decision.submitted) { log('nothing submitted on the review page yet; nothing written'); return out; }
-  const v = verifyStamp(dir); // signed by the review page: a hand written or edited selections.json approves nothing
-  if (!v.ok) { log(v.why); for (const r of plan.rows) if (decision.approved.has(r.id)) out.refused.push({ id: r.id, reason: v.why }); return out; }
+  if (!decision.stamped) { log(decision.why); for (const id of decision.picked) if (plan.rows.some((r) => r.id === id)) out.refused.push({ id, reason: decision.why }); return out; }
   for (const r of plan.rows) {
     if (out.written.length >= limit) break;
     if (!decision.approved.has(r.id)) continue;

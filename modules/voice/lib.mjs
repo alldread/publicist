@@ -187,10 +187,10 @@ export function houseRules(text, { stripDashes = true, unhyphenate = false } = {
     .trim();
 }
 
-/** The houseRules options a project sets (voice.writing_model.strip_dashes / unhyphenate). */
+/** The houseRules options a project sets (voice.no_dashes / voice.no_hyphens). */
 export function houseOptions(project) {
-  const wm = (project && project.data && project.data.voice && project.data.voice.writing_model) || {};
-  return { stripDashes: wm.strip_dashes !== false, unhyphenate: wm.unhyphenate === true };
+  const v = (project && project.data && project.data.voice) || {}, wm = v.writing_model || {};
+  return { stripDashes: (v.no_dashes ?? wm.strip_dashes) !== false, unhyphenate: (v.no_hyphens ?? wm.unhyphenate) === true };
 }
 
 // ------------------------------------------------------------------ scripts

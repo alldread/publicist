@@ -31,6 +31,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { PLUGIN_ROOT } from '../../lib/env.mjs';
+import { verifyStamp } from '../publish/approval.mjs';
 
 const DASHBOARD = path.join(PLUGIN_ROOT, 'scripts', 'review-dashboard.html');
 const ID_RE = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
@@ -76,7 +77,7 @@ export function openReview(dir, { client, dateline, note = '', items = [] } = {}
   fs.mkdirSync(dir, { recursive: true });
   if (fs.existsSync(DASHBOARD)) fs.copyFileSync(DASHBOARD, path.join(dir, 'index.html'));
   fs.rmSync(path.join(dir, 'selections.json'), { force: true });
-  fs.writeFileSync(path.join(dir, 'data.json'), JSON.stringify({ mode: 'research', client, dateline, note, directions: cards }, null, 2));
+  fs.writeFileSync(path.join(dir, 'data.json'), JSON.stringify({ mode: 'send', client, dateline, note, directions: cards }, null, 2));
   const prints = Object.fromEntries(items.map((it) => [String(it.id), fingerprint(it.payload ?? it)]));
   fs.writeFileSync(path.join(dir, 'approval-items.json'), JSON.stringify({ openedAt: new Date().toISOString(), items: prints }, null, 2));
   return { dir, count: cards.length };
@@ -98,14 +99,15 @@ export function readApproval(dir) {
   const opened = readJson(path.join(dir, 'approval-items.json')) || { items: {} };
   const used = readJson(path.join(dir, 'approval-used.json')) || {};
   const all = Object.keys(opened.items || {});
-  if (!sel) return { submitted: false, stamped: false, approved: new Set(), rejected: new Set(), undecided: all, notes: {}, used };
-  const stamped = Boolean(sel._submitted && sel._submitted.via === 'review-server');
+  if (!sel) return { submitted: false, stamped: false, why: 'nothing was submitted on the review page', picked: [], approved: new Set(), rejected: new Set(), undecided: all, notes: {}, used };
+  const stamp = verifyStamp(dir, { sel });
+  const stamped = stamp.ok;
   const approvedList = (sel.approved || []).map((a) => (typeof a === 'string' ? { id: a } : a)).filter((a) => a && a.id);
   const notes = Object.fromEntries(approvedList.filter((a) => a.note).map((a) => [a.id, a.note]));
   const approved = new Set(stamped ? approvedList.map((a) => String(a.id)) : []);
   const rejected = new Set((sel.rejected || []).map(String));
   const undecided = all.filter((id) => !approved.has(id) && !rejected.has(id) && !approvedList.some((a) => a.id === id));
-  return { submitted: true, stamped, approved, rejected, undecided, notes, used };
+  return { submitted: true, stamped, why: stamp.why || '', picked: approvedList.map((a) => String(a.id)), approved, rejected, undecided, notes, used };
 }
 
 /**
@@ -117,7 +119,7 @@ export function requireApproved(dir, id, payload) {
   if (!opened) throw new Error(`no review was opened in ${dir}. Open one with openReview() and have the owner submit the page first`);
   const r = readApproval(dir);
   if (!r.submitted) throw new Error(`nothing was submitted on the review page in ${dir}. An approval typed in chat does not count: open the page and press Submit`);
-  if (!r.stamped) throw new Error(`the choices in ${dir} were not submitted from the review page (no stamp). Only the page's own Submit counts`);
+  if (!r.stamped) throw new Error(`the choices in ${dir} do not carry a valid review page stamp (${r.why}). Only the page's own Submit counts`);
   if (!r.approved.has(String(id))) throw new Error(`"${id}" was not approved on the review page`);
   const want = opened.items && opened.items[String(id)];
   if (!want) throw new Error(`"${id}" was not on the review page that was opened`);

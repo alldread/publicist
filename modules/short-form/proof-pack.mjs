@@ -171,7 +171,7 @@ async function bing(q) {
 // the searches a person would run, in a REAL Chrome (web-search.mjs): one browser for a whole batch of queries
 async function realSearch(qs) {
   if (!qs.length) return {};
-  const r = spawnSync(process.execPath, [path.join(SELF, 'web-search.mjs'), '--queries', JSON.stringify(qs), '--max', '8'], { encoding: 'utf8', timeout: 60000 + 20000 * qs.length, maxBuffer: 1 << 24 });
+  const r = spawnSync(process.execPath, [path.join(SELF, '..', 'research', 'web-search.mjs'), '--queries', JSON.stringify(qs), '--max', '8'], { encoding: 'utf8', timeout: 60000 + 20000 * qs.length, maxBuffer: 1 << 24 });
   if (r.status !== 0) { log(`real search failed (${(r.stderr || '').trim().split('\n').pop()?.slice(0, 90)})`); return {}; }
   try { return JSON.parse(r.stdout.trim().split('\n').pop()); } catch { return {}; }
 }

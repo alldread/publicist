@@ -29,7 +29,7 @@
  * A card may carry notBefore (ISO time): it is never booked earlier (a link to a video that is not out yet).
  *
  * The calendar, the limits and the taste rules come from brand.yaml `text_posts:` (defaults in
- * modules/text-posts/brand.fields.yaml). Channel ids come from brand.yaml channels.<linkedin|twitter|threads>.
+ * projects/example/brand.yaml). Channel ids come from brand.yaml channels.<linkedin|twitter|threads>.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -51,7 +51,7 @@ export const KINDS = {
 export const TEXT_KINDS = Object.values(KINDS).flat();
 export const isTextPost = (c) => TEXT_KINDS.includes(c && c.kind);
 export const channelOf = (kind) => Object.keys(KINDS).find((ch) => KINDS[ch].includes(kind)) || null;
-const NEEDS_FILE = ['li-image', 'li-doc', 'li-video', 'x-image', 'x-video', 'th-image'];
+export const NEEDS_FILE = ['li-image', 'li-doc', 'li-video', 'x-image', 'x-video', 'th-image'];
 
 // ---- settings: every taste is a brand setting with a default ---------------------------------------------
 export const DEFAULTS = {
@@ -71,7 +71,7 @@ export function settingsOf(project) {
   let host = null; try { host = data.site ? new URL(data.site).host.replace(/^www\./, '') : null; } catch {}
   s.site = host;
   s.banned = ((data.voice && data.voice.banned_phrases) || []).map(String);
-  s.longDash = !!(data.design && data.design.punctuation && data.design.punctuation.long_dash);
+  s.longDash = data.voice && data.voice.no_dashes !== undefined ? data.voice.no_dashes === false : !!(data.design && data.design.punctuation && data.design.punctuation.long_dash);
   return s;
 }
 

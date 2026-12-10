@@ -429,12 +429,7 @@ export function priorityOrder(episodes, { hasLabelled = () => false, hasTranscri
     .sort((a, b) => rank(a) - rank(b) || String(b.published_at || '').localeCompare(String(a.published_at || '')));
 }
 
-export function parseModelJson(text) {
-  const clean = String(text).trim().replace(/^```(?:json)?\s*/, '').replace(/\s*```$/, '');
-  try { return JSON.parse(clean); } catch {}
-  const start = clean.search(/[[{]/), end = Math.max(clean.lastIndexOf('}'), clean.lastIndexOf(']'));
-  if (start < 0 || end <= start) throw new Error('Model answer was not JSON');
-  return JSON.parse(clean.slice(start, end + 1));
-}
+import { parseModelJson } from '../research/lib/claude.mjs';
+export { parseModelJson };
 
 export { slugify, wordCount, overlapScore, visibleText };

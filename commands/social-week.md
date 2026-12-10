@@ -1,494 +1,456 @@
 ---
-description: Run one client's whole week of content. Research, approve directions in the browser, cut clips and make designed posts, approve the creatives in the browser, then schedule the approved ones to Buffer.
+description: Run one brand's whole week of social media. Research, approve directions in the browser, make clips, designed posts, text posts and the long video with its thumbnails, approve every creative in the browser, then schedule only the approved ones and record them.
 argument-hint: "<client slug> [straight] [test]"
 ---
 
 # /social-week
 
-Run a client's entire week of content in one pass: research competitors, trends and news;
-pull the client's own newsletter, podcast and recorded calls; get the directions approved
-at **Gate 1**; cut short vertical clips and build designed posts; write the captions; get
-the finished creatives approved at **Gate 2**; then schedule only what was approved to
-Buffer and archive it. The goal is a surplus of ready to post options, not a bare minimum.
+One pass through every module: research, **Gate 1** (directions), make the creatives,
+**Gate 2** (every creative), schedule what was approved, archive and record it. The goal is
+a surplus of ready to post options, not a bare minimum.
 
 Arguments: `$ARGUMENTS`
 
-- The first word is the client's slug (the name of their project folder). If it is
-  missing, list the folders in the projects home and ask which one. Never guess.
+- First word: the client's slug (their project folder). Missing: list the folders in the
+  projects home and ask. Never guess.
 - `straight` skips Gate 1 (see "Straight through"). Gate 2 is never skipped.
-- `test` is a dry run that touches nothing outside this machine (see "Test mode").
+- `test` touches nothing outside this machine (see "Test mode").
 
 Everything about the client comes from their project folder. **Never fill a gap from
-memory or from another client's project.** If a field the run needs is missing, ask once,
-then write the answer into the project file so the next run has it.
+memory or from another client's project.** A missing field: ask once, then write the
+answer into the project file.
 
 ## Where things are
 
-- `PLUGIN` = `${CLAUDE_PLUGIN_ROOT}` (this plugin's folder; the scripts are in
-  `$PLUGIN/scripts`, the method in `$PLUGIN/rules`, the page template in
-  `$PLUGIN/templates`). If that variable is not filled in, find the folder that holds
-  `scripts/doctor.mjs` under `~/.claude/plugins/` and use it.
-- `PROJECT` = the client's folder: `~/Publicist/projects/<slug>/` (or under
-  `PUBLICIST_HOME` if that is set). It holds `brand.yaml`, `voice.md`, the ledger and
-  the research files. The sample in `$PLUGIN/projects/example/` shows every field.
-- `WEEK` = `PROJECT/<paths.output>/YYYY-MM-DD/` for today's date: the research brief, the
-  idea slate, the scorecards, the batch page for designed posts, the hub note.
-- `CACHE` = `~/.cache/publicist/<slug>/`: transcripts, word timings, rendered clips
-  (`CACHE/clips/YYYY-MM-DD/`) and the two gate folders (`CACHE/gates/YYYY-MM-DD-gate1`,
-  `-gate2`). Heavy video never goes in the project folder.
-- Keys live in `~/.config/publicist/.env`. **Never print a key or an id, never write
-  one into the project folder or the chat.** The project file names variables; the scripts
-  read the values.
+- `PLUGIN` = `${CLAUDE_PLUGIN_ROOT}`. Empty: use the folder holding `scripts/doctor.mjs`
+  under `~/.claude/plugins/`.
+- `PROJECT` = `~/Publicist/projects/<slug>/` (or under `PUBLICIST_HOME`): `brand.yaml`,
+  `voice.md`, the ledger, the research files. `$PLUGIN/projects/example/` shows every field;
+  each module's extra fields are in `$PLUGIN/projects/example/brand.yaml` (one block per module).
+- `WEEK` = `node "$PLUGIN/modules/research/research-brief.mjs" where --client <slug>`
+  (`PROJECT/<paths.output>/YYYY-MM-DD/`): the brief, the slate, scorecards, the hub note.
+- `CACHE` = `~/.cache/publicist/<slug>/`: transcripts, clips (`CACHE/clips/YYYY-MM-DD/`),
+  designed posts (`CACHE/posts/YYYY-MM-DD/`), long form jobs (`CACHE/long-form/<job>/`),
+  the gates (`CACHE/gates/YYYY-MM-DD-gate1`, `-gate2`). Heavy files never go in `PROJECT`.
+- Keys live in `~/.config/publicist/.env`. **Never print a key or an id, never write one
+  into the project folder or the chat.**
+- Every script takes `--client <slug>` and `--help`. The method for each step is in the
+  doc named beside it; read it before that step's first use in a session.
 
-Every script takes `--client <slug>` and has `--help`. The scripts:
+## Every module is optional
 
-| Script | What it does |
-|---|---|
-| `doctor.mjs` | Checks the machine, the keys (names only) and the project. `--install` sets up what is missing. |
-| `riverside.mjs` | Riverside: `list`, `get`, `transcript`, `signed-url`, `download`. |
-| `vimeo.mjs` | Vimeo: `list`, `get`, `transcript`, `signed-url`, `download`. |
-| `catalog-episodes.mjs` | `build`, `ready`, `stats`: the searchable catalog of every podcast episode that can be clipped. |
-| `catalog-coaching.mjs` | `build`, `ready`, `whisper-backfill`, `stats`: the same for recorded calls. |
-| `transcribe-words.mjs` | Word level timing for a piece of audio. |
-| `tight-edl.mjs` | The tight pass: finds and cuts fillers and pauses, writes the render script. |
-| `coaching-clip.mjs` | Renders a clip from any source: crop, hook, word by word captions. |
-| `clip-master.mjs` | The sound pass every clip gets. |
-| `podcast-clip.mjs` | A plain vertical cut with sentence captions (the fallback). |
-| `ig-render.mjs` | Checks a batch page of designed posts and writes the PNGs and reel MP4s. |
-| `gate.mjs` | `init`, `check`, `read` a review gate. `check` enforces the clip length and score gates and every caption rule. |
-| `caption-lint.mjs` | The caption rules as a check (shape bands, hashtags, long dashes, links, banned phrases, the mix). Run it on a caption while you write: `--text "..." --shape line --client <slug>`. |
-| `review-server.mjs` | Serves a gate in the browser and catches the submit. |
-| `week-push.mjs` | **All of scheduling**: `check`, `plan`, `dry`, `real`. Calendar, keyword rules, each channel's text, the booking and a read back. Refuses picks that were not submitted from the review page. |
-| `schedule.mjs` | Prints the calendar order for a count of clips and text posts, without reading Buffer (a quick look). |
-| `buffer-push.mjs` | Creates one Buffer post on one channel. `week-push.mjs` calls it; use it by hand only for a single one off post. |
-| `trial-ladder.mjs` | Trial reels for each scheduled clip (`status`, `plan`, `tick`). Does nothing unless the project has `trials.enabled: true`. |
-| `week-auto.mjs` | Starts the next week by itself when the schedule runs low (`status`, `tick`, `install`). Does nothing unless the project has `auto.enabled: true`. |
-| `buffer-cli.mjs` | Runs the Buffer tool with the key from the env file: read the queue, look up channel ids. |
-| `new-project.mjs` | Starts a new client's folder from the sample (used by `/social-setup`). |
-| `drive-archive.mjs` | Puts a finished file in the client's Google Drive archive folder. |
-| `supabase-gc.mjs` | Removes hosted media that is past its time to live. |
+Run a step only when the brand has it on and what it needs is there. Otherwise skip it in
+one line, carry on, and list it in the final report with its one line fix. Never stop the
+whole run for one missing piece.
+
+| Step | On when | Without it |
+|---|---|---|
+| Podcast clips | `sources.podcast` and `RIVERSIDE_API_KEY` | no podcast clips |
+| Call clips | `sources.coaching` and `VIMEO_ACCESS_TOKEN` | no call clips |
+| Footage clips | `library.roots` and a built catalog (`footage.mjs stats`) | catalogs only |
+| Word timing (all clips) | `OPENAI_API_KEY` or `GROQ_API_KEY` | no captioned clips: skip 3a |
+| Designed posts | always (no keys) | |
+| Text posts | `channels.linkedin`, `twitter` or `threads` and `text_posts.<platform>.enabled` | none |
+| Long video and thumbnails | a long recording this week (3d) | none |
+| Voice pass | `voice.md`, or a served model (`voice.mjs status`) | captions written by the rules only |
+| Podcast radar cards | a podradar board exists | none |
+| Trial reels | `modules.trials: true` and the Instagram keys | none |
+| YouTube publish | `publish.youtube` and a saved sign in (`youtube.mjs whoami`) | the long video stays approved and unposted |
+| Funnel record | `lead_magnets` | none |
+| Hosting (Supabase storage) | the storage keys | only text posts reach Buffer |
+| Buffer | `BUFFER_API_KEY` | finish Gate 2, print the calendar, book nothing |
+| Drive archive | `archive.drive_folder_env` | files stay in `CACHE` |
+| GPU box | `GPU_HOST` (`lib/gpu.mjs`) | the modules use their own fallbacks; say which ran |
 
 ---
 
 ## Phase 0: Setup and context
 
-1. **Check the machine.** `node "$PLUGIN/scripts/doctor.mjs" --client <slug>`. If Node
-   packages are missing (this happens after every plugin update), run it with `--install`
-   yourself and carry on. If a required key is not set, tell the user which NAME is missing
-   and what it is for, and stop that part of the run only (see "When something is not set
-   up"). Do not ask the user to run commands.
-2. **Read the project, once.** `brand.yaml` in full, then `voice.md`. Then the method:
-   `$PLUGIN/rules/content-direction.md`, `outlier-remix.md`, `captions.md`, `clips.md`,
-   `designed-posts.md`, `posting.md`. These are the rules for this run; where the project file sets a number or
-   a name, the project wins.
-3. **Read the memory.** The ledger (`paths.ledger`): every watched video, every angle
-   covered, every moment clipped, everything posted. Do not watch, research or clip any of
-   it again. Clip repeats are judged per MOMENT (`source id @ timestamp`), never per
-   recording. The ledger is incomplete by nature: when the owner says something was
-   already used, believe them and log it. Then the research archive, the competitor watch
-   and the caption swipe file (read at least ten swipe rows before writing any caption).
-   Read the ledger's "What worked" section so real results shape what gets made.
-4. **Make the week's folder** (`WEEK`) and the clips folder in the cache.
-5. **Clean up old hosted media:** `node "$PLUGIN/scripts/supabase-gc.mjs"` (skip in test
-   mode and when the storage keys are not set).
-6. **Trial reels that have come due:** `node "$PLUGIN/scripts/trial-ladder.mjs" tick --client <slug>`
-   (skip in test mode). It books nothing unless the project has `trials.enabled: true`, so
-   it is safe to run every time. Put its last line in the final report.
-7. **Carry the client's constraints through everything:** the house rules and banned
-   phrases in `voice`, `audience.never`, `content.avoid`, `brand.colors.never`, the one
-   watermark, real events only.
+1. `node "$PLUGIN/scripts/doctor.mjs" --client <slug>`. Missing Node packages: run it with
+   `--install` yourself. Note every missing key NAME and the GPU box state for the table
+   above. Never ask the user to run a command.
+2. Read `brand.yaml` in full, then `voice.md`, then `$PLUGIN/rules/`: `content-direction.md`,
+   `outlier-remix.md`, `captions.md`, `clips.md`, `designed-posts.md`, `posting.md`. Where
+   the project sets a number or a name, the project wins.
+3. Read the memory: the ledger (`paths.ledger`; never watch, research or clip any of it
+   again; clip repeats are judged per MOMENT, `source id @ timestamp`; when the owner says
+   something was used, believe them and log it), its "What worked" section, the research
+   archive, the competitor watch, and at least ten rows of the caption swipe file.
+4. Make `WEEK` and the cache folders.
+5. Not in test mode: `node "$PLUGIN/scripts/supabase-gc.mjs"` (when storage is set) and
+   `node "$PLUGIN/modules/loops/trial-ladder.mjs" tick --client <slug>` (books nothing
+   unless trials are on; put its last line in the final report).
+6. Carry through everything: the house rules and banned phrases in `voice`,
+   `audience.never`, `content.avoid`, `brand.colors.never`, the one watermark, real events
+   only.
 
-## Phase 1: Research (run the parts in parallel, write `WEEK/research-brief.md`)
+## Phase 1: Research
 
-Use the research tools this session has. WebSearch and WebFetch always work. If a tool for
-YouTube or Instagram data is connected, use it for real numbers; if not, say in the brief
-which numbers are missing. Never pass off a guess as a measurement.
+**Reuse a fresh brief first.**
+`node "$PLUGIN/modules/research/research-brief.mjs" status --client <slug> --max-age-days 3`.
+Exit 0: read the brief it names, skip to "Add to the brief". Exit 2: research now.
 
-**1a. Competitors: the real people, across platforms.** For each entry in
-`sources.competitors`, pull their ACTUAL recent posts (their own channel and profile,
-never generic search results): this week's uploads, what is winning for them by plays, and
-the format and the HOW (talking head, split screen, a prop, an aphorism). Record each
-competitor's top three captions word for word, with plays and length, as new rows in the
-caption swipe file, and write a two line "Caption read" into the brief. Per competitor:
-their theme this week, what is working and how, and the gap the client can own. Say which
-you actually watched and which you only skimmed.
+**Research now** by `$PLUGIN/commands/research.md` step 2, method
+`$PLUGIN/modules/research/rules/research-method.md`, in parallel where the session can:
 
-**1a2. Outliers: what is winning at 5 times the usual.** Follow `rules/outlier-remix.md`.
-Find short videos in the client's field, from the last 30 days, at 5 times or more their
-own creator's median views. Use a connected tool for the numbers when there is one;
-otherwise read each competitor's profile and compare this month's posts with their usual
-views. If the session cannot read view counts at all, write "outliers skipped: no view
-data" in the brief and go on. Keep about six the client could honestly say, mixing
-shapes, and break each into topic, format, text hook, verbal hook, visual hook and loop.
-Mark a shape or topic seen twice as a pattern. Then for each one search the catalogs for
-a moment the client has said on camera and add the best match to the clip candidates
-with its `outlierRef`. Write them in the brief under `## Outliers` with what each one
-borrows, the match or "no on camera match". When the project banks short scripts, the
-top three become `shortsScripts[]` built on something the client has really said.
-Also write down the client's OWN outliers (the ledger's "What worked" plus any numbers
-you can read): each gets one remake in this batch, in a different format.
+- **1a** competitors (`/research` 2a); **1a2** outliers by `rules/outlier-remix.md` (2b);
+  **1b** trends (2c) with the boards:
+  `node "$PLUGIN/modules/research/research-brief.mjs" boards --client <slug>`, pasted into
+  the brief's "Boards" section; **1c** news five layers deep (2d); **1d** the newsletter
+  (2e); **1g** watch the standouts (2g).
+- **1e Podcast catalog** (podcast on):
+  `node "$PLUGIN/scripts/catalog-episodes.mjs" build --client <slug>`, then
+  `catalog-episodes.mjs ready --client <slug> --json` lists episodes with a transcript and no
+  tags. For each, read the transcript and write `<paths.tags>/podcast/<recording_id>.json`:
+  `{ "topic", "keywords": [], "pillars": [], "moments": [{ "start": "mm:ss", "end": "mm:ss", "title", "why", "pillar" }] }`
+  (moments the HOST says). Then `build --no-download --client <slug>`. A long backlog: fan
+  the reading out to helpers. Search the catalog for this week's themes across every
+  episode. Prefer ✂️ (cuttable now); 🗄️ (raw video archived) is fine for a designed post or
+  a quote. Probe the ones you want with `node "$PLUGIN/scripts/riverside.mjs" signed-url <id> --client <slug>`.
+  Zero podcast clips from a deep backlog is a failed search, not a result.
+- **1f Call catalog** (calls on): the same with `catalog-coaching.mjs` (`build`, `ready`,
+  tags in `<paths.tags>/coaching/<video_id>.json`, `build --no-download`), and
+  `catalog-coaching.mjs whisper-backfill --client <slug>` for calls with no transcript.
+  `private: true`: follow "Private calls" in `rules/clips.md` from the first note.
 
-**1b. Trends, two layers.**
-- In the client's field: seed from `content.search_seeds` and the pillars. In a reach
-  heavy mix seed from stories, mistakes, opinions and the interests first.
-- Wider: the business and cultural shifts moving right now. Always show these on the gate
-  with what is moving, who is riding it and how, even when the client will not ride them.
-- Mark each trend NEW or RECURRING against the research archive.
+Then write `WEEK/research-brief.md` (order in the method) and run
+`node "$PLUGIN/modules/research/research-brief.mjs" check "WEEK/research-brief.md"` until it
+passes. Add a dated entry to `paths.research_archive` and a dated line per competitor to
+`paths.competitor_watch`.
 
-**1c. News to build on.** Search this week's news in the client's field AND in their
-personal interests (`content.interests`, `sources.outlets`): that is where the best hooks
-live. For the three to five strongest stories go five layers deep: the full story, the
-human story (read whole interviews), the public reaction, a contrasting example, an
-unexpected connection. Headlines are not content. Collect real public comments for quote
-cards, credited honestly; never invent one.
+**Add to the brief** (fresh or reused):
 
-**1d. The newsletter.** WebFetch `sources.newsletter.archive_url`; pull this week's issues
-(title, date, central argument, quotable lines, numbers). Skip issues the ledger already
-lists.
-
-**1e. The podcast: search the WHOLE backlog.** (Skip when the project has no
-`sources.podcast`.)
-- Refresh the catalog: `node "$PLUGIN/scripts/catalog-episodes.mjs" build --client <slug>`.
-- Tag what is new: `catalog-episodes.mjs ready --client <slug> --json` lists episodes with
-  a transcript and no tags. For each, read the transcript and write
-  `<paths.tags>/podcast/<recording_id>.json`:
-  `{ "topic", "keywords": [], "pillars": [], "moments": [{ "start": "mm:ss", "end": "mm:ss", "title", "why", "pillar" }] }`.
-  Moments are things the HOST says, not a guest or co host. Then
-  `build --no-download` to fold the tags in. A first run on a long backlog is a lot of
-  reading: fan it out to helpers, a few episodes each.
-- Search the catalog note for this week's themes and read the matching episode blocks.
-  Pick the strongest moments that fit. They can come from any episode, however old.
-- Prefer episodes marked ✂️ (the video can be cut now). 🗄️ means Riverside has archived
-  the raw video: the moment is still good for a designed post or a quote, but do not burn
-  time trying to cut it. The mark can be stale: probe the episodes you actually want with
-  `riverside.mjs signed-url <id> --client <slug>`. Zero podcast clips from a deep backlog
-  is a failure of the search, not a result.
-
-**1f. Recorded calls: search the whole backlog the same way.** (Skip when the project has
-no `sources.coaching`.) `catalog-coaching.mjs build`, tag what `ready` lists into
-`<paths.tags>/coaching/<video_id>.json` (same shape), `build --no-download`, then search.
-Calls with no transcript: `catalog-coaching.mjs whisper-backfill --client <slug>`. When
-the source is `private: true`, follow "Private calls" in `rules/clips.md` from the first
-note you take: the host's lesson only, no member names anywhere.
-
-**1g. Actually WATCH the standout videos.** From 1a to 1c pick the two to four videos
-worth building on. For each, get what it really says before writing ideas off it: use a
-video watching skill if one is installed, otherwise fetch the transcript. In the brief
-note the real hook, the core claim, what worked, and the angle the client can take or
-counter. Skip anything in the ledger's "Watched videos" table and add each new one to it.
-
-**Then write the brief:** the mix line first (`Mix: 3 reach to 1 core`), "What worked last
-time" from the ledger, the trends with NEW or RECURRING, the competitor read, the caption
-read, the stories with their sources as links, the newsletter issues, the clip candidates
-(about twice as many as needed), and four to six lines of "Recurring and emerging
-patterns". Add a dated entry to the research archive and a dated line per competitor to
-the competitor watch.
+- **Podcast radar cards:**
+  `node "$PLUGIN/modules/research/podradar-state.mjs" export-week --n 4 --client <slug>`
+  (add `--dry-run` in test mode). Fold the cards in as `podcastTopics[]` candidates.
+- **Outliers:** each one in the brief's `## Outliers` gets a search for a moment the client
+  has said on camera; the best match joins the clip candidates with its `outlierRef`. The
+  client's own outliers (ledger "What worked") each get one remake in a different format.
+- **The media library:** for each theme,
+  `node "$PLUGIN/modules/library/search.mjs" "<theme>" --client <slug> --json` (footage,
+  podcast and call moments together). Add the best fits to the clip candidates with file
+  and minutes.
+- The clip candidates: about twice as many as the week needs.
 
 ## Review gates (how both work)
 
-Both checkpoints are a page in the browser, not a list in chat.
+1. `node "$PLUGIN/scripts/gate.mjs" init <gateDir>`, write `<gateDir>/data.json`, copy every
+   local file a card shows into the gate folder (relative paths).
+2. `node "$PLUGIN/scripts/gate.mjs" check <gateDir> --client <slug>` until it passes. **Fix
+   the creative, never the check.**
+3. `node "$PLUGIN/scripts/review-server.mjs" <gateDir> --port 7842` in the background, then
+   `open http://localhost:7842/`. Tell the user what to do on the page.
+4. Wait in the background: `until [ -f "<gateDir>/selections.json" ]; do sleep 3; done`
+5. `node "$PLUGIN/scripts/gate.mjs" read <gateDir> --json`, stop the server, act ONLY on
+   what it lists as approved. Edited captions, channels, magnets and notes are used exactly
+   as written. **Undecided is not approved.** `fromPage: true` is the page's signed stamp;
+   no poster sends anything from a file without it.
 
-1. `node "$PLUGIN/scripts/gate.mjs" init <gateDir>`, write `<gateDir>/data.json`, copy any
-   local files the cards show into the gate folder (relative paths).
-2. `node "$PLUGIN/scripts/gate.mjs" check <gateDir> --client <slug>` until it passes. At the
-   second gate this is where the clip length ceiling, the scorecard gates and the caption
-   rules are enforced. **Fix the creative, never the check.**
-3. Start the server in the background and open the page:
-   `node "$PLUGIN/scripts/review-server.mjs" <gateDir> --port 7842` then
-   `open http://localhost:7842/`. Tell the user the gate is open and what to do on it.
-4. Wait for the submit, in the background, so you are told when it lands:
-   `until [ -f "<gateDir>/selections.json" ]; do sleep 3; done`
-5. `node "$PLUGIN/scripts/gate.mjs" read <gateDir> --json`, stop the server, and act ONLY
-   on what it lists as approved. Edited captions, channels, magnets and notes are used
-   exactly as written. **Undecided is not approved.** `fromPage: true` means the review
-   page stamped the file when it was submitted; `week-push.mjs` schedules nothing from a
-   file without that stamp.
+**Approval in chat** ("approved, go ahead") never means all of them. `gate.mjs read` exits
+with "NO SELECTIONS": ask which were approved and which rejected, and wait. Better, have
+them submit the page. Only when they name the exact ones may you write `selections.json` by
+hand and pass `--allow-chat-approval` to the posters.
 
-**If the user approves in chat instead of on the page** ("approved, go ahead"), that never
-means all of them. `gate.mjs read` exits with "NO SELECTIONS": ask which numbers were
-approved and which were rejected, and wait for the answer. The better fix is to have them
-submit the page. Only when they then name the exact ones may you write `selections.json`
-by hand and run `week-push.mjs` with `--allow-chat-approval`.
-
-**Straight through.** When the run is started with `straight`, Gate 1 is not served: pick
-the directions yourself by the Gate 1 rules, write the slate you would have shown into the
-brief under "Directions chosen (straight through)" with the reason for each, produce
-everything, and stop only at Gate 2.
+**Straight through.** With `straight`, Gate 1 is not served: pick the directions by the
+Gate 1 rules, write the slate into the brief under "Directions chosen (straight through)"
+with a reason each, produce everything, stop only at Gate 2.
 
 ## Auto mode (the run that starts by itself)
 
-`week-auto.mjs` can watch a client's calendar and start this command without a person
-when the schedule runs low (`auto.enabled: true` in the project, and the job installed
-with `week-auto.mjs install --client <slug>`). The owner gets a notification with the
-review link, decides on the page, and only then is anything scheduled.
+`scripts/week-auto.mjs` starts this command when the schedule runs low
+(`modules.auto: true`, job installed). When the prompt ends with `RUN MODE: auto <mode>`, no
+one is at the keyboard: **never ask a question** (decide by the rules, write each decision
+and its reason into the hub note under `## Decided without asking`), never open a browser,
+never start `review-server.mjs`, never wait on a page. The prompt names the client, the run
+date and the `Review folder:`.
 
-When the prompt ends with `RUN MODE: auto <mode>`, no one is at the keyboard: **never ask
-a question** (decide by the rules and write each decision and its reason into the hub
-note under `## Decided without asking`), never open a browser, never start
-`review-server.mjs`, never wait on a page. The prompt names the client, the run date and
-the `Review folder:`. Follow the one mode named:
-
-- **`auto produce`**: straight through. Phase 0 to Phase 3.5 as written, no Gate 1. Build
-  the Gate 2 folder at the `Review folder:` path exactly as Phase 4 says (`gate.mjs init`,
-  `data.json`, every asset copied in, `qc-report.md`). Run
-  `node "$PLUGIN/scripts/week-push.mjs" check <folder> --client <slug>` and fix the data
-  until it prints PASS. Then write `<folder>/ready.json` = `{"at": "<now, ISO>",
-  "creatives": <count>}` as the very last step and stop. Phase 5 does not run. If
-  something cannot be made (a source is down, a key is missing), make everything else,
-  say what is missing in `data.json` `note`, and still write `ready.json`: a short batch
-  the owner can review beats no batch.
+- **`auto produce`**: straight through, Phase 0 to Phase 3.5, no Gate 1. Build Gate 2 at
+  the `Review folder:` path exactly as Phase 4 says. Run
+  `node "$PLUGIN/scripts/week-push.mjs" check <folder> --client <slug>` (and
+  `modules/text-posts/push.mjs check` when there are text posts) until PASS. Then write
+  `<folder>/ready.json` = `{"at": "<now, ISO>", "creatives": <count>}` as the very last
+  step and stop. Something that cannot be made: make the rest, say what is missing in
+  `data.json` `note`, still write `ready.json`.
 - **`auto post`**: `<Review folder>/selections.json` must exist and `gate.mjs read` must
-  show `fromPage: true`. If not, stop with a non zero exit and schedule nothing. Run
-  Phase 5 on the approved items only, with `--after-last` on `week-push.mjs plan`, `dry`
-  and `real`, so the new batch starts the day after the last post already scheduled and
-  nothing already scheduled is moved. Then the rest of Phase 5 (archive, fixes written
-  down, ledger, hub note). Do not make the fixes here.
+  show `fromPage: true`; if not, exit non zero and schedule nothing. Run Phase 5 on the
+  approved items only, with `--after-last` on every `week-push.mjs` call. Do not make the
+  fixes here.
 
-A failed step is retried once by the watcher; after that the owner gets one notification
-naming the step.
+The watcher retries a failed step once, then notifies the owner naming the step.
 
-## Phase 2: Gate 1, research and directions (stop and wait)
+## Phase 2: Gate 1, directions (stop and wait)
 
-Write `data.json` with `"mode": "research"`, `"client": "<name>"`, `"dateline": "Week of
-<date>"` and:
+`data.json`: `"mode": "research"`, `"client": "<name>"`, `"dateline": "Week of <date>"`, and:
 
-- `synthesis[]`: four to six short strings, the "Recurring and emerging patterns" read,
-  including one line on the mix.
+- `synthesis[]`: four to six strings, the "Recurring and emerging patterns" read, one on the mix.
 - `trends[]`: `{ title, status: "new"|"recurring", detail, who, how, sources: [{ label, url }] }`.
-- `competitors[]`: `{ name, channel, youtubeId | url, views, engagement, takeaway, gap }`
-  for the videos you watched.
-- `reading[]`: `{ label, url }`, the sources behind the brief.
-- `directions[]`: a surplus slate of 12 to 16:
+- `competitors[]`: `{ name, channel, youtubeId | url, views, engagement, takeaway, gap }` for videos watched.
+- `reading[]`: `{ label, url }`.
+- `directions[]`, 12 to 16:
   `{ id, hook, format, source: { label, url? }, gold, angle, lane: "reach"|"core", pillar?, magnet?: { id, keyword } }`.
-  `hook` is the client's take, in their voice, first person, able to stand alone. `gold`
-  is the event's real numbers and proof. `angle` is why now and where their thinking is
-  grounded. Write every direction under "The post is the person's thought" in
-  `rules/content-direction.md`. `lane` is required; build the slate to `content.mix`.
+  `hook` is the client's take, first person, standing alone; `gold` the real numbers and
+  proof; `angle` why now. Write each under "The post is the person's thought" in
+  `rules/content-direction.md`. Build the slate to `content.mix`.
 - `phase`: `{ name: "Mix", ratio: "3 reach to 1 core" }`.
-- `magnets[]`: `{ id, label, keyword }` for every entry in the project's `lead_magnets`,
-  so each card gets a select. Tag a direction with `magnet` only when the fit is exact
-  (its `fits` line); most directions carry none. Never a stretch.
-- Optional bank (ideas kept for later, not produced this run), only when the project asks
-  for them: `podcastTopics[]` (`{ topic, hook, summary, talkingPoints[], tension: { sideA,
-  sideB, whatBothSkip }, questions[], links[] }`; a topic is a question a host would say
-  out loud, never a headline), `youtubeIdeas[]` (`{ title, description }`),
-  `shortsScripts[]` (`{ hook, script }`, about 150 to 200 spoken words).
+- `magnets[]`: `{ id, label, keyword }` per `lead_magnets` entry. Tag a direction only on an
+  exact `fits` match; most carry none.
+- Optional banks, when the project asks: `podcastTopics[]` (`{ topic, hook, summary, talkingPoints[], tension: { sideA, sideB, whatBothSkip }, questions[], links[] }`,
+  a question a host would say out loud), `youtubeIdeas[]` (`{ title, description }`),
+  `shortsScripts[]` (`{ hook, script }`, 150 to 200 spoken words, built on something the
+  client really said).
 
-Save the same slate as `WEEK/idea-slate.md`. Serve the gate and WAIT.
+Save the slate as `WEEK/idea-slate.md`. Serve the gate and WAIT. `selections.json` gives
+`approved: [{ id, note, magnet }]` and `rejected: [id]`; the reviewer's magnet wins
+(`null` means none) and every creative from that direction inherits it. **Produce only
+approved directions, each a THEME that spawns several creatives** (see "Volume").
 
-`selections.json` gives `approved: [{ id, note, magnet }]` and `rejected: [id]`. The
-reviewer's magnet choice wins over the proposed one (`null` means none) and every creative
-made from that direction inherits it. **Produce only approved directions, and treat each
-one as a THEME that spawns several creatives** (see "Volume").
+## Phase 3: Make the approved directions
 
-## Phase 3: Produce the approved directions
+**The voice pass** (any words written in the person's voice that are not their own
+transcript: captions, text post bodies, designed post words, the long video description).
+Collect them in one file, `## <id>` above each piece (ids like `c01`), then
+`node "$PLUGIN/modules/voice/voice.mjs" revoice WEEK/words-<step>.md --client <slug>`. Use
+the `.voice.md` it writes; read `.voice.md.check.json` and send any "not checked" piece to
+a human read (say so on its card's `label`). Then run every caption through
+`node "$PLUGIN/scripts/caption-lint.mjs" --text "..." --shape <shape> --client <slug>`
+(or on a whole batch file). Hooks taken from the transcript are already their words: no
+revoice.
 
 ### 3a. Clips
 
-Follow `rules/clips.md` exactly. In short, for every candidate moment:
+Method: `rules/clips.md`, `$PLUGIN/docs/short-form.md`. For every candidate moment:
 
-1. **Verify before rendering.** Read the full transcript two minutes either side, fill the
-   scorecard, pass the gates (completeness, understandability and editing 4 or more,
+1. **Verify before rendering.** Read the transcript two minutes either side, fill the
+   scorecard, pass the gates (completeness, understandability, editing 4 or more,
    confidence 75 or more, inside the length ceiling) or rescope or kill. Write
    `WEEK/clips/<slug>.scorecard.json`.
-2. **Word time the range once** into a probe folder (`CACHE/probes/YYYY-MM-DD/`): pull
-   the audio of the range with ffmpeg from a fresh signed link (`riverside.mjs signed-url`
-   or `vimeo.mjs signed-url`; Riverside links live about a minute, so resolve and use at
-   once), run `transcribe-words.mjs`, shift the times to media seconds.
-3. **Write the hook**: for the bars look at most 6 words, their own words, digits for
-   numbers, the aha in `*stars*`. It must pass the framework check. The renderer picks
-   the line breaks itself (the aha stays on one line, no short word alone on the last
-   line), so never force a break with shorter or padded wording.
-   **Write a second hook, `hookAlt`,** for the same moment from a different angle, under
-   the same rules; when the clip has an `outlierRef`, write it in that outlier's text hook
-   shape (`rules/outlier-remix.md`, section 4). Put `hookAlt` in the batch plan only when
-   the project has `trials.enabled: true`: the tight pass then also renders
-   `<slug>-hookalt.mp4`, the version the hook trial reel uses.
-4. **Write the batch plan** and run the tight pass, then the render script:
-   `node "$PLUGIN/scripts/tight-edl.mjs" plan.json <probe dir> <CACHE/clips/date> render.sh --client <slug>`
-   then `bash render.sh`. The tight pass is not optional: never render a clip straight
-   from its scorecard windows. **The render script checks every finished clip for fillers
-   and exits 3 with "FILLERS LEFT IN: ..." when one is still there** (and 1 when a render
-   failed). That is a failed batch, not a warning: add the times it printed to that clip's
-   cuts in the plan and run the tight pass again until the script ends with `TIGHT DONE`. Use `frame: "bars"` for a 16:9 source and the full frame
-   keys for vertical footage (`clips.frame_16x9`, `clips.frame_vertical`).
-5. **Check each finished clip** (layer 3 in `rules/clips.md`): frame 0, the last frame,
-   the caption sidecar against the spliced transcript, the duration, the filler count
-   after, the right person on screen. Fix and render again before anyone sees it.
-6. **Write the caption** per `rules/captions.md`, a YouTube Short title (100 characters or
-   fewer) and put both on the scorecard with `captionShape`, `duration`, `fillers`,
-   `hookAlt` and, when it was matched to one, `outlierRef`.
-
-If the Python environment is missing, `tight-edl.mjs --engine none` still cuts pauses and
-written stutters but finds no ums. Say so in the report; do not present those clips as
-filler free.
+2. **Hook:** on the bars look at most 6 words, their own words, digits for numbers, the aha
+   in `*stars*`, passing the framework check; never force a line break. Also `hookAlt`, a
+   second angle (an outlier's text hook shape when the clip has an `outlierRef`); it goes in
+   the batch plan only with trials on, which renders `<slug>-hookalt.mp4`.
+3. **Render**, by source:
+   - **Podcast and call moments (the batch):** word time each range once into
+     `CACHE/probes/YYYY-MM-DD/` (audio by ffmpeg from a fresh `node "$PLUGIN/scripts/riverside.mjs" signed-url <id> --client <slug>`
+     or `vimeo.mjs signed-url`, used at once; `scripts/transcribe-words.mjs`; times shifted to media
+     seconds). Then
+     `node "$PLUGIN/scripts/tight-edl.mjs" plan.json <probe dir> <CACHE/clips/date> render.sh --client <slug>`
+     and `bash render.sh` (it renders each clip with `coaching-clip.mjs` and
+     `clip-master.mjs`). Exit 3 "FILLERS LEFT IN": add the printed times to that clip's cuts
+     and run the tight pass again until `TIGHT DONE`. `frame: "bars"` for 16:9,
+     `clips.frame_vertical` for vertical. No Python environment: `--engine none` cuts pauses
+     only; say the clips are not filler checked.
+   - **Library footage, vertical takes, or a moment that needs proof cards:** the `/clip`
+     flow (`$PLUGIN/commands/clip.md`, steps 1 to 3):
+     `node "$PLUGIN/modules/short-form/clip-run.mjs" --client <slug> --src <file|riverside:<id>|vimeo:<id>> --from <mm:ss> --to <mm:ss> --hook "<hook>" --out-dir <CACHE/clips/date>`
+     (proof cards: `node "$PLUGIN/modules/short-form/proof-pack.mjs" <brief.json> --out <pack dir> --client <slug>` first, then `--pack <pack dir>/pack.json`). Changes re render with
+     `node "$PLUGIN/modules/studio/render.mjs" <slug>.edit.json --out <slug>.mp4 --master --client <slug>`.
+     Two people on the recording:
+     `node "$PLUGIN/modules/short-form/who-talks.mjs" <recording id> --from <t> --to <t> --client <slug>` first; never clip the other person.
+   - **Fallback** (Reel Studio cannot run):
+     `node "$PLUGIN/scripts/podcast-clip.mjs" --recording <id> --start <t> --dur <sec> --client <slug> --out <file>`
+     (plain cut, sentence captions). Say which clips fell back.
+4. **Check each clip** (layer 3 in `rules/clips.md`): frame 0 shows the hook, the last
+   frame is the person, captions match the spliced transcript, duration, fillers after, the
+   right person on screen. Fix and render again before anyone sees it.
+5. **Caption** per `rules/captions.md` (voice pass), a YouTube Short title of 100
+   characters or fewer, and on the scorecard: `captionShape`, `duration`, `fillers`,
+   `hookAlt`, `outlierRef`.
 
 ### 3b. Designed posts
 
-Follow `rules/designed-posts.md`. Copy `$PLUGIN/templates/ig-batch.html` to
-`WEEK/posts/index.html`, set the tokens from the project's `brand`, and build the batch:
-single images, carousels and at least three animated text reels. For every piece write the
-aha, then the words on the image, then the payoff phrase, then run the cold read with a
-fresh subagent. Then:
+The `/posts` designed post steps (`$PLUGIN/commands/posts.md`), with
+`BATCH` = `CACHE/posts/YYYY-MM-DD/`. Method: `$PLUGIN/modules/design/rules/`. Single images,
+carousels and at least three text reels.
 
-`node "$PLUGIN/scripts/ig-render.mjs" WEEK/posts/index.html --client <slug> --check`
-until it passes, then the same without `--check`, and LOOK at every file it writes.
+1. Write `BATCH/concepts.json` (start from `$PLUGIN/modules/design/examples/concepts.json`):
+   per piece the `aha`, the words, the `payoff`, a `look` from `design.looks`, a real
+   visual, the `caption` and `captionShape` (voice pass). A piece from a tagged direction
+   carries exactly one keyword sentence from that magnet's `cta_lines`, rotated, within
+   `funnel.rotation`. Never a link in an Instagram caption.
+2. `node "$PLUGIN/modules/design/fonts.mjs" fetch --client <slug>` (once), then
+   `node "$PLUGIN/modules/design/build.mjs" BATCH --client <slug>`,
+   `node "$PLUGIN/modules/design/lint.mjs" BATCH --client <slug> --no-cold-read` and
+   `node "$PLUGIN/scripts/caption-lint.mjs" BATCH/concepts.json --client <slug>`.
+3. The cold read: `node "$PLUGIN/modules/design/cold-read.mjs" BATCH prompt`, a NEW subagent
+   given only that prompt, its reply saved as `BATCH/cold-read-reply.json`, then
+   `node "$PLUGIN/modules/design/cold-read.mjs" BATCH judge BATCH/cold-read-reply.json`. Rewrite failures, at most three
+   rounds, then drop the piece.
+4. `node "$PLUGIN/modules/design/lint.mjs" BATCH --client <slug>`, then
+   `node "$PLUGIN/scripts/ig-render.mjs" BATCH/index.html --client <slug>`.
+5. Look at every file: `node "$PLUGIN/modules/design/phone.mjs" BATCH/render` and
+   `node "$PLUGIN/modules/design/frames.mjs" BATCH/render/<id>.mp4` per reel. Fix and render again.
 
-Write each piece's caption per `rules/captions.md`. A piece that came from a tagged
-direction carries exactly one keyword sentence from that magnet's `cta_lines`, after the
-body, rotated so no two posts this week share a line. Never a link in an Instagram
-caption.
+### 3c. Text posts (LinkedIn, X, Threads)
+
+Method: `$PLUGIN/modules/text-posts/rules/text-posts.md`. From the approved themes, write
+the platform's share of `text_posts.<platform>.per_week` as Gate 2 cards: `kind`
+(`li-text`, `li-doc`, `x-text`, `x-thread`, `th-text` and the rest), `caption`,
+`source: { label }`, `voice` (`transcript`, `model` or `owner`), and the files a kind
+needs. A LinkedIn deck (`li-doc`) is the week's carousel laid out again as 7 to 10 tall
+pages. Words not taken from a transcript get the voice pass (`voice: model`). Never write
+it by hand and call it theirs.
+
+### 3d. The long video and its thumbnails
+
+Run only when there is a long recording this week: footage the owner named, a take
+`node "$PLUGIN/modules/publish/intake.mjs" status --client <slug>` handed on, or a finished
+job in `CACHE/long-form/` whose video is not in
+`node "$PLUGIN/modules/publish/youtube.mjs" list --client <slug>`.
+
+1. A new recording: the `/long-video` steps (`$PLUGIN/commands/long-video.md`):
+   `node "$PLUGIN/modules/long-form/run.mjs" <footage...> --client <slug> --plan-only`, read
+   `edit.long.json`, then `node "$PLUGIN/modules/long-form/run.mjs" --job <id> --client <slug>`.
+   It can run for hours: start it in the background as soon as the week starts, not at
+   Gate 2. Its extras step makes the six thumbnails.
+2. Thumbnails missing or rejected by eye:
+   `node "$PLUGIN/modules/thumbnails/thumbs.mjs" <job> --client <slug>` (`--force` to redo).
+   Look at all six by `$PLUGIN/modules/thumbnails/rules/thumbnails.md`.
+3. Read `meta.json` (title, description, chapters) and `thumbs/packs.json` (the `launch`
+   pair and the `settle` pair it keeps). The description gets the voice pass.
+4. The long video's vertical shorts (`out/`) may join the week's clips; each needs a
+   scorecard and the 3a checks like any clip.
 
 ## Phase 3.5: Creative check (required, before Gate 2)
 
-Read `rules/designed-posts.md` and `voice.md` again, then check EVERY creative. Do not
-ship one that fails.
+Read `rules/designed-posts.md` and `voice.md` again, then check EVERY creative:
 
-1. **One watermark, and no headline about the person.** Exactly one watermark per designed
-   post, and never a name card, a tagline about them or an avatar byline.
-2. **No machine sounding hooks or captions.** Read every hook and caption aloud. Kill mic
-   drops and matched pairs written for effect. Rewrite captions by the five checks. If it
-   could be anyone in the client's field, rewrite it from something they said.
-3. **Several animated reels**, at least three from a full run, each truly moving
-   (`ig-render.mjs` fails a reel that does not).
-4. **Shape variety.** Not all square; reels 9:16.
-5. **No format or slide labels on the image.**
-6. **Captions by the shape menu and the mix.** Every caption declares a `captionShape`; at
-   least four shapes in the batch; about a third each short, medium and explainer; at most
-   one story; hashtags none or up to three on their own line; none recaps its creative.
-7. **Clips: the right person on camera, ends on the resolution, captions in sync.**
-8. **Clip length and frame 0.** Every clip inside the ceiling except the one flagged long
-   clip; frame 0 shows the hook. List each clip's duration and the average.
-9. **The tight cut held.** Fillers after the cut: 0 on every clip, or the flagged ones
-   named.
-10. **The cold read passed** for every designed post.
-11. **Nothing private**: no member names or personal details from a private source.
-12. **Nothing repeated** from the ledger.
+1. One watermark per designed post; no name card, tagline about the person or avatar.
+2. No machine sounding hooks or captions: read each aloud; kill mic drops and matched pairs.
+   Could anyone in the field have said it? Rewrite from something they said.
+3. At least three truly moving text reels.
+4. Shape variety; reels 9:16.
+5. No format or slide labels on an image.
+6. Captions: a `captionShape` each, four or more shapes, about a third each short, medium,
+   explainer, at most one story, hashtags none or up to three on their own line.
+7. Clips: right person on camera, ends on the resolution, captions in sync.
+8. Clip length inside the ceiling except one flagged long clip; frame 0 shows the hook.
+   List every duration and the average.
+9. Fillers after the cut: 0 on every clip, or the flagged ones named.
+10. The cold read passed on every designed post.
+11. Text posts: `node "$PLUGIN/modules/text-posts/push.mjs" check <gate2Dir> --client <slug>` passes.
+12. Long video: the six thumbnails looked at; every thumbnail and the launch title paid off
+    in the opening (`concepts.json` `pays_at`).
+13. Every voice pass piece checked, or flagged for a human read.
+14. Nothing private; nothing repeated from the ledger.
 
 Fix everything that fails, THEN write the filled checklist as `qc-report.md` in the Gate 2
-folder (`gate.mjs check` refuses a creative gate without it), THEN build Gate 2.
+folder (`gate.mjs check` refuses a creative gate without it), THEN open Gate 2.
 
-## Phase 4: Gate 2, creatives (stop and wait)
+## Phase 4: Gate 2, every creative (stop and wait)
 
-Copy each finished creative into the gate folder and write `data.json` with
-`"mode": "creative"`, `"client"`, `"dateline"`, `"channels"` (the project's channel
-names), `"clipMaxSeconds"`, the same `magnets[]` as Gate 1, an optional `"note"` to the
-reviewer (anything out of balance, anything that fell back), and `creatives[]`:
+`data.json`: `"mode": "creative"`, `"client"`, `"dateline"`, `"channels"`,
+`"clipMaxSeconds"`, the Gate 1 `magnets[]`, an optional `"note"` (anything out of balance or
+that fell back), and `creatives[]`:
 
-`{ id, kind: "clip"|"reel"|"ig-carousel"|"ig-image", assets: [relative paths], label, hook?, caption, captionShape, lane, source: { label, url? }, channel, magnet?: { id, keyword }, duration?, ytTitle?, scorecard?: { c, u, e, conf }, fillers?: { cut, after }, hookAlt?, hookAltFile?, outlierRef?, remakeOf?, long?, long_why?, proposedSlot? }`
+- **Clips, reels, carousels, images:**
+  `{ id, kind: "clip"|"reel"|"ig-carousel"|"ig-image", assets, label, hook?, caption, captionShape, lane, source: { label, url? }, channel, magnet?: { id, keyword }, duration?, ytTitle?, scorecard?: { c, u, e, conf }, fillers?: { cut, after }, hookAlt?, hookAltFile?, outlierRef?, remakeOf?, long?, long_why?, proposedSlot?, variants? }`.
+  Designed posts: `node "$PLUGIN/modules/design/bundle.mjs" BATCH --gate <gate2Dir>` copies
+  the files in and writes `BATCH/bundle/gate-items.json`; add `lane`, `source` and `magnet`
+  to those cards. `kind` is strict (a text reel is `"reel"`). Every clip needs `duration`
+  and `scorecard`, and `ytTitle` when YouTube is a clip channel. `hookAltFile` is the full
+  path of `<slug>-hookalt.mp4` (trials on). Say `outlierRef` and `remakeOf` in the `label`.
+  `assets` are the files that get posted: full quality, or name `fullFile`.
+- **Text posts:** the 3c cards.
+- **Long video:** `{ id, kind: "long-video", title: <settle title>, caption: <description>, chapters, fullFile: "<job>/out/<video>.mp4", assets: ["<preview>.mp4", "thumb-<settle>.jpg", "thumb-<launch>.jpg"], thumbnail: "thumb-<settle>.jpg", launch: { title: <launch title>, thumbnail: "thumb-<launch>.jpg" }, label }`,
+  with the preview and both thumbnails copied into the gate. Both thumbnails stay in
+  `assets`: that is what puts the launch thumbnail under the approval stamp.
 
-- `ytTitle` is required on every clip when YouTube is one of the project's clip channels.
-- `hookAltFile` is the full path of `<slug>-hookalt.mp4` when the tight pass rendered one
-  (only with trial reels on). `outlierRef` is the outlier a clip was matched to;
-  `remakeOf` is the id of the client's own post a remake came from. Say both on the card's
-  `label` so the reviewer knows what they are looking at.
-- The files in `assets` are the ones that get posted, so copy the full quality file in,
-  not a preview. (A creative may name `fullFile` instead when the page shows a smaller
-  copy.)
+**No posting times at this gate.** `proposedSlot` is only ever `DRAFT · post anytime` on an
+extra. Each card: **Approve**, **Fix** (held with a note, nothing of it posted) or
+**Reject**; caption typos are fixed on the card.
 
-- `kind` is strict: an animated text reel is always `"reel"`, never `"clip"`.
-- `duration` and `scorecard` are required on every clip (the card shows
-  `0:27 · C5 · U4 · E4 · 86%`).
-- **No posting times at this gate.** The calendar is built in Phase 5 from what gets
-  approved. `proposedSlot` is only ever the words `DRAFT · post anytime` on an extra.
-- When you made two versions of one creative for the reviewer to choose from, give it
-  `variants: [{ label, file }, { label, file }]`; the pick comes back with the approval.
+Serve the gate and WAIT. `selections.json` gives `approved: [{ id, caption, channel, magnet, pick? }]`,
+`fixes: [{ id, note }]`, `rejected: [id]`.
 
-Each card has three decisions: **Approve**, **Fix** (hold it with a note; nothing of it is
-posted) and **Reject**. Caption typos are fixed right on the card and approved; Fix is for
-anything that needs a new render.
+## Phase 5: Schedule, archive, record (approved only)
 
-Serve the gate and WAIT. `selections.json` gives
-`approved: [{ id, caption, channel, magnet, pick? }]`, `fixes: [{ id, note, ... }]` and
-`rejected: [id]`.
+`gate.mjs read <gate2Dir> --json` first; no file means stop and ask (see "Review gates").
+Read `rules/posting.md` again. Never build a calendar by hand; never call `buffer-push.mjs`
+post by post.
 
-## Phase 5: Schedule, archive, record (approved creatives only)
-
-**Read the picks first.** `gate.mjs read <gate2Dir> --json`. No file means stop and ask
-(see "Review gates"). Read `rules/posting.md` again before pushing anything.
-
-Scheduling is one script. Do not build a calendar by hand and do not call
-`buffer-push.mjs` post by post.
-
-1. **Plan.** `node "$PLUGIN/scripts/week-push.mjs" plan <gate2Dir> --client <slug>`
-   (add `--max-days N` to keep the scheduled run to N days and turn the rest into extras;
-   add `--after-last` only in auto mode). It reads what Buffer already holds, starts
-   tomorrow, steps over days that are taken and skip days, follows the project's order,
-   applies the keyword rules and writes each channel's text. Show the calendar it prints
-   to the user in a few lines, with every keyword it dropped and every note.
-   If it refuses because the picks were not submitted from the page, that is the rule
-   working: see "Review gates".
-2. **Dry run.** The same command with `dry`. Every Buffer call is checked and nothing is
-   created. Fix whatever fails (a missing file, a missing YouTube title, a link in an
-   Instagram caption) in the gate data, never in the script, and run it again.
-3. **Book it.** The same command with `real`. It refuses unless the dry run of this exact
-   plan was clean. It records every Buffer post id in
-   `<gate2Dir>/push-results-real.json`, reads Buffer back to prove each post is there,
-   and, when the project has trial reels on, books each clip's first trial. If it stops
-   part way, run `real` again: it books only what is not booked yet and never makes a
-   second copy.
-4. **Stale leftovers.** When `plan` showed posts from an earlier run still scheduled, name
-   them in the final report with their dates. Do not move or delete them unless asked.
-5. **Archive every approved creative** (clips, images, reel files):
+1. **Clips, reels and designed posts (Buffer):**
+   `node "$PLUGIN/scripts/week-push.mjs" plan <gate2Dir> --client <slug>` (`--max-days N`
+   to cap the days; `--after-last` only in auto mode). Show the calendar in a few lines
+   with every dropped keyword and note. Then `dry`, fixing failures in the gate data, never
+   the script. Then `real`: it refuses without a clean dry run of the same plan, records ids
+   in `push-results-real.json`, reads Buffer back, and books each clip's first trial reel
+   when trials are on. Stopped part way: run `real` again (it never books twice).
+2. **Text posts (Buffer):** `node "$PLUGIN/modules/text-posts/push.mjs" plan <gate2Dir> --client <slug>`,
+   then `dry`, then `real` (results in `text-results-real.json`).
+3. **Long video (YouTube):**
+   `node "$PLUGIN/modules/publish/youtube.mjs" schedule <gate2Dir> --id <id> --client <slug> --dry-run`,
+   then without `--dry-run`. It uploads private with the next free slot's publish time,
+   sets the launch pair and records the swap (`yt-swap` job, see below). It never uploads an
+   item twice.
+4. **Funnel record:**
+   `node "$PLUGIN/modules/funnel/funnel-state.mjs" register <gate2Dir>/push-results-real.json <gate2Dir>/data.json --client <slug>`
+   and the same with `text-results-real.json`, so the nightly funnel knows which posts carry
+   which keyword.
+5. **Trial reels** (trials on):
+   `node "$PLUGIN/modules/loops/trial-ladder.mjs" plan --client <slug>`; report what is booked
+   and what the next tick will book.
+6. **Stale leftovers:** posts from an earlier run still scheduled go in the final report
+   with dates. Do not move or delete them unless asked.
+7. **Archive** every approved file:
    `node "$PLUGIN/scripts/drive-archive.mjs" <file> --client <slug>`, run from the file's
-   own folder. Keep each link with its post. When the archive is not set up, keep the
-   files in the cache and say where they are.
-6. **Write the fixes down.** For every entry in `fixes`, add a "Needs a fix" section to
-   the hub note with the id, the reviewer's note, the files and the exact command that
-   rebuilds it. Push nothing of them. Offer to fix them in a fresh session.
-7. **Update the ledger** from `push-plan.json` and `push-results-real.json` in the gate
-   folder: a "Posted and drafted" row per creative (time, channel, format,
-   source, keyword or none, archive link, Buffer id, status), every angle covered, every
-   moment clipped, every video watched.
-8. **Write the hub note** `WEEK/hub.md`: links to the brief, the slate, the calendar, the
-   archive links, what needs a fix.
+   folder. Keep each link with its post.
+8. **Fixes:** per `fixes` entry, a "Needs a fix" section in the hub note: id, note, files,
+   the exact rebuild command. Push nothing of them; offer `/fix` in a fresh session.
+9. **Ledger** from `push-plan.json`, `push-results-real.json`, `text-results-real.json` and
+   `published-<id>.json`: a "Posted and drafted" row per creative per channel (time,
+   channel, format, source, keyword or none, archive link, post id, status), every angle
+   covered, every moment clipped, every video watched.
+10. **Hub note** `WEEK/hub.md`: links to the brief, the slate, the calendar, the archive
+    links, what needs a fix.
 
-Tell the user plainly what will publish by itself and when, what is waiting for them as a
-reminder post (they finish those on their phone, for example to add music), and what sits
-in drafts.
+Tell the user plainly what publishes by itself and when, what waits as a reminder post for
+their hands, and what sits in drafts.
 
 ## Test mode
 
-When started with `test`: do everything above EXCEPT nothing leaves this machine. Run
-`week-push.mjs plan` and `dry` only, never `real` (the dry run checks every call and
-creates nothing), skip the trial reel tick, skip `supabase-gc.mjs`, run `drive-archive.mjs` with `--dry-run`, and
-do not add "Posted and drafted" rows to the ledger. Both gates still run, the calendar is
-still built and the keyword rules are still applied, so a test run proves them. Say in the
-final report that it was a test and nothing was scheduled.
+Everything above, except nothing leaves this machine and nothing is recorded as posted:
+`week-push.mjs` and `push.mjs` run `plan` and `dry` only, never `real`; `youtube.mjs schedule`
+only with `--dry-run`; `drive-archive.mjs` with `--dry-run`; `funnel-state.mjs register` with
+`--dry-run`; `podradar-state.mjs export-week` with `--dry-run`; no trial ladder tick, no
+`supabase-gc.mjs`; no ledger rows. Both gates still run and the calendars are still built.
+Say in the final report that it was a test and nothing was scheduled.
 
-## When something is not set up
+## Keep it running (after the week)
 
-Carry on with what works and say plainly what was skipped and the one line fix.
-
-- No Riverside key or no podcast in the project: no podcast clips.
-- No Vimeo token or no calls in the project: no call clips.
-- No OpenAI key: no word timing, so no clips with captions. Stop the clip phase and say so.
-- No storage keys: clips and images cannot be hosted, so only text only posts can reach
-  Buffer. Finish Gate 2, keep the files in the cache, and say what is missing.
-- No Buffer key: finish Gate 2, print the calendar, schedule nothing.
-- No Drive archive: keep the files in the cache.
+- **Scheduled jobs** (the owner installs them only when asked):
+  `node "$PLUGIN/modules/loops/schedule-jobs.mjs" list --client <slug>` shows each job the
+  brand wants (next week by itself, trial reels, the YouTube launch swap, reminders, the
+  daily watch, intake, podcast release) and whether it is installed. Offer `install` only
+  when the owner asks; `print` shows what it would write.
+- **The separate commands:** `/articles` and `/aeo` (search and AI answers), `/funnel` and
+  `/visitors` (what happens after a post), `/cliploop` (the retention loop), `/radar` and
+  `/research` (trends, research ahead of the week), `/ideas` and `/scripts` (YouTube ideas and
+  scripts), `/long-video` and `/thumbs`, `/posts`, `/voice`, `/library`, `/podcast`, and
+  `/fix` (held creatives).
 
 ## Final report (short, in chat; the detail is in the hub note)
 
 - One line per creative: kind, source, lane, where it is scheduled or that it is a draft.
-- Clips: each duration and the average; the one long clip and why; fillers cut and left;
-  confirmation that frame 0 was checked on every clip.
-- Captions: the shape spread against the mix.
-- The slate: the approved lane mix against the project's mix.
+- Clips: each duration and the average; the long clip and why; fillers cut and left; frame
+  0 checked on every clip; which renderer each used.
+- Captions: the shape spread; voice pass pieces left for a human read.
+- The slate's lane mix against the project's mix.
+- Text posts: what is booked per platform.
+- Long video: its slot, the launch pair and the pair it keeps; or why there was none.
 - What publishes by itself and when; what needs the owner's hands; what is in drafts.
-- Keywords: which posts carry which, and every one dropped by the rules.
-- Trial reels, when they are on: how many were booked and which steps were skipped and why.
-- Outliers: which clips were matched to one, and any remake of the client's own.
-- Posts from earlier runs that are still scheduled, with their dates.
+- Keywords: which posts carry which, every one dropped.
+- Trial reels: how many booked, what was skipped and why.
+- Outliers matched, remakes of the client's own posts.
+- Posts from earlier runs still scheduled, with dates.
 - What needs a fix.
-- What was skipped and the one line fix for each.
+- **Skipped:** every step skipped (brand setting off, missing key NAME, no GPU box, a
+  fallback used) with its one line fix.
 - What was added to the ledger.
 
 ## Volume
 
-**Each approved direction is a theme that spawns several creatives, not one post.** Aim
-for the project's `clips.per_week` clips (7 by default) and `clips.text_per_week` designed
-posts (4), so the week runs the calendar order with real extras. Mine the catalogs hard:
-a long backlog holds hundreds of unused moments, so three clips from it means the search
-was too shallow. The best fit creatives are scheduled; the extras become a library of
-drafts the owner can post whenever.
+**Each approved direction is a theme that spawns several creatives.** Aim for
+`clips.per_week` clips (7), `clips.text_per_week` designed posts (4) and the text posts'
+`per_week`, so the calendar runs with real extras. A long backlog holds hundreds of unused
+moments: three clips from it means the search was too shallow. The best fits are scheduled;
+the extras become drafts the owner can post any time.

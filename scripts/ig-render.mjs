@@ -57,10 +57,10 @@ let project = null;
 if (clientSlug(argv)) { try { project = await loadProject(clientSlug(argv)); } catch (e) { die(e.message); } }
 const watermark = project ? String(projectGet(project, 'watermark', '')) : '';
 const banned = project ? (projectGet(project, 'voice.banned_phrases', []) || []).map(s => String(s).toLowerCase()) : [];
-// the brand's taste settings (modules/design/brand.fields.yaml); without --client the old fixed rules hold
+// the brand's taste settings (design: and voice.no_dashes in brand.yaml); without --client the old fixed rules hold
 const marksOn = project ? projectGet(project, 'design.watermark', true) !== false : true;
 const reelMarks = project ? (marksOn && projectGet(project, 'design.watermark_on_reels', false) === true ? 'one' : 'none') : 'any';
-const dashOk = project ? projectGet(project, 'design.punctuation.long_dash', false) === true : false;
+const dashOk = project ? (projectGet(project, 'voice.no_dashes') !== undefined ? projectGet(project, 'voice.no_dashes') === false : projectGet(project, 'design.punctuation.long_dash', false) === true) : false;
 const FLOOR = Number(project ? projectGet(project, 'design.floors.text', 28) : 28) || 28;
 const SAFE = { top: 0.14, bottom: 0.35, left: 60, right: 150, ...(project ? projectGet(project, 'design.reels.safe_zone', {}) || {} : {}) };
 

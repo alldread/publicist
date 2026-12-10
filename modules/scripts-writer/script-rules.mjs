@@ -9,7 +9,7 @@
  *   spokenText(md) / spokenWords(md)   the words that are read aloud (the read block only)
  *   at(words175, wpm)                  a word count tuned at 175 words a minute, scaled to the brand's pace
  *   lengthBand(wpm)                    { thin, long }: the "probably thin" and "may run long" counts for a 10 to 15 minute video
- *   scriptConfig(project)              the brand's script settings, with defaults (see brand.fields.yaml)
+ *   scriptConfig(project)              the brand's script settings, with defaults (see projects/example/brand.yaml)
  *   scriptProblems(md, opts)           every rule a machine can decide; an empty list means it passes
  *   parseCues(md)                      optional graphic cue lines: [EDITOR: G01 · tool · on "words" · payload]
  *   readText(file, max)                a text file without its frontmatter ('' when missing)
@@ -89,7 +89,7 @@ export function scriptConfig(project) {
     pointers: list(g('scripts.close_pointers', [])),
     links: (Array.isArray(g('scripts.description_links', [])) ? g('scripts.description_links', []) : []).filter((l) => l && l.label && l.url).map((l) => ({ label: String(l.label), url: String(l.url) })),
     wpm: Number(g('scripts.wpm', 175)) || 175,
-    noHyphens: g('scripts.no_hyphens', false) === true,
+    noHyphens: g('voice.no_hyphens', g('scripts.no_hyphens', false)) === true,
     banned,
     rules: project ? houseRules(project) : { ...DEFAULT_RULES },
     privateCalls: g('sources.coaching.private', false) === true,

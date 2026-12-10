@@ -117,7 +117,7 @@ function brandHome() {
   const home = tmp('sm-lab-home-');
   const proj = path.join(home, 'projects', 'acme'); fs.mkdirSync(proj, { recursive: true });
   const y = YAML.parse(fs.readFileSync(path.join(ROOT, 'projects', 'example', 'brand.yaml'), 'utf8'));
-  y.slug = 'acme'; y.loops = { ...(y.loops || {}), formats: { ...((y.loops || {}).formats || {}), enabled: true, channel: 'tiktok' } };
+  y.slug = 'acme'; y.modules = { ...(y.modules || {}), formats: true }; y.loops = { ...(y.loops || {}), formats: { ...((y.loops || {}).formats || {}), channel: 'tiktok' } };
   fs.writeFileSync(path.join(proj, 'brand.yaml'), YAML.stringify(y));
   const cache = path.join(home, 'cache');
   return { home, cache, env: { PUBLICIST_HOME: home, PUBLICIST_CACHE_DIR: cache, PUBLICIST_NOTIFY_CMD: 'true' } };

@@ -9,7 +9,7 @@ post (caption: "Comment PRICING") → comment → DM with a tracked link → /go
 ```
 
 The settings for one brand live in its `brand.yaml` (`lead_magnets:`, `funnel:`,
-`newsletter:`); `modules/funnel/brand.fields.yaml` explains every field. Taste (how often a
+`newsletter:`); `projects/example/brand.yaml` explains every field. Taste (how often a
 caption may ask, which channels carry links) is a setting. The rules below are the method.
 
 ## 1. Lead magnets

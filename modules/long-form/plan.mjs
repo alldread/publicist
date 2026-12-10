@@ -21,7 +21,7 @@ import { progress, note, main, projectId } from './lib/progress.mjs';
 import { kitIcons, buildPrompt, parseAnswer, checkPlan, applySpell } from './lib/plan-rules.mjs';
 import { LOOK_STAGE } from './lib/beats.mjs';
 import { settleBeats } from './lib/beats-check.mjs';
-import { claude } from './lib/claude.mjs';
+import { claude } from '../research/lib/claude.mjs';
 import { loadSettings } from './lib/settings.mjs';
 
 const id = await projectId();

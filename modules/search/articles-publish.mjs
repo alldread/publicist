@@ -16,7 +16,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { openReview, readApproval, requireApproved, markUsed } from '../funnel/approval.mjs';
-import { verifyStamp } from '../publish/approval.mjs';
 import { isLinkOnlyEdit } from './articles-lib.mjs';
 
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -62,13 +61,10 @@ export function stageReview(dir, { client, dateline, note, articles }) {
 export function publishApproved({ dir, contentDir, draftOf, only = [], dry = false, log = () => {} }) {
   if (!contentDir) throw new Error('no content folder: set search.content_dir in brand.yaml');
   const decision = readApproval(dir);
-  const wanted = only.length ? only : [...decision.approved];
+  const wanted = only.length ? only : decision.picked;
   const out = { published: [], refused: [], linked: [], skippedLinks: [] };
   if (!decision.submitted) { for (const slug of wanted) out.refused.push({ slug, reason: 'nothing was submitted on the review page yet' }); return out; }
-  // the review page signs what it writes with this computer's stamp key: a selections.json typed or edited
-  // by hand, or a review folder whose cards changed after the submit, approves nothing
-  const v = verifyStamp(dir);
-  if (!v.ok) { for (const slug of wanted) out.refused.push({ slug, reason: v.why }); return out; }
+  if (!decision.stamped) { for (const slug of wanted) out.refused.push({ slug, reason: decision.why }); return out; }
   for (const slug of wanted) {
     try {
       if (!SLUG_RE.test(slug)) throw new Error('bad slug');

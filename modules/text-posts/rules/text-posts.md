@@ -14,7 +14,7 @@ so a brand that learns something different changes its file, not this page.
   credit away from a post that asks, and LinkedIn reads it as bait. Write the thing people want to
   answer or save instead.
 - **No hashtags** (`rules.hashtags: 0`). Neither platform rewards them.
-- **No long dashes**, unless the brand turns `design.punctuation.long_dash` on.
+- **No long dashes**, unless the brand sets `voice.no_dashes: false`.
 - **A link to the brand's own site is a tracked link** that names the platform and the post
   (`/go/<magnet>?src=li&post=<id>`), so clicks can be counted. The funnel module makes them.
 

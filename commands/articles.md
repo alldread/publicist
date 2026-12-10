@@ -35,7 +35,7 @@ the answer into `brand.yaml` so the next run has it.
 
 - `PLUGIN` = `${CLAUDE_PLUGIN_ROOT}`. The scripts are in `$PLUGIN/modules/search/`.
 - `PROJECT` = the client's folder. Its `brand.yaml` carries a `search:` block (every field is
-  explained in `$PLUGIN/modules/search/brand.fields.yaml`). The topic map is
+  explained in `$PLUGIN/projects/example/brand.yaml`). The topic map is
   `PROJECT/search/topic-map.json` (example: `$PLUGIN/modules/search/examples/topic-map.example.json`).
 - `CACHE` = `~/.cache/publicist/<slug>/`: `articles/` (briefs, drafts, state, review
   folders), `episode-articles/`, `yt-desc-links/`, `yt-desc-answers/`, `shownotes-links/`, `search/`.

@@ -309,7 +309,7 @@ textarea.cap{min-height:6rem}
 .who{display:flex;flex-direction:column;gap:var(--s-1)}
 
 /* submit bar: flat and SOLID, hairline on top. GOTCHA: no glass here on purpose (the site's bars are 72%
-   glass). These bars sit on top of captions and replies being edited, and an engine that accepts
+   glass). These bars sit on top of captions and posts being edited, and an engine that accepts
    backdrop-filter but does not paint the blur (headless WebKit does exactly that, so every test shot
    did) shows that text straight through the counts and the Submit button. At the 88% fill it once
    used, real glass looked the same as solid anyway */
@@ -390,7 +390,8 @@ textarea.cap{min-height:6rem}
 </div>
 
 <script>
-const state = { mode:null, items:{}, armedAt:0, storageKey:null }; // items[id] = {decision:'approve'|'fix'|'reject'|null, caption, time, channel, note, magnet}
+const state = { mode:null, items:{}, armedAt:0, storageKey:null };
+const sending = () => state.mode==='send'; // items[id] = {decision:'approve'|'fix'|'reject'|null, caption, time, channel, note, magnet}
 const $ = (s,el=document)=>el.querySelector(s);
 const esc = s => String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 
@@ -512,19 +513,21 @@ function renderRead(d){
 
 function renderDirs(d){
   if(!(d.directions||[]).length) return '';
-  let h = `<section><div class="sec-head"><h2 class="sec-title">Directions</h2><p class="sec-note">Approve what to make. Decide out loud, then submit.</p></div><div class="dir-strip" id="dirStrip"></div><div class="grid from1100">`;
+  const out = sending();
+  let h = `<section><div class="sec-head"><h2 class="sec-title">${out?'Ready to go out':'Directions'}</h2><p class="sec-note">${out?'Open each one, then approve or reject. Only what you approve is sent.':'Approve what to make. Decide out loud, then submit.'}</p></div><div class="dir-strip" id="dirStrip"></div><div class="grid from1100">`;
   (d.directions||[]).forEach((x,i)=>{
-    state.items[x.id]={decision:null,note:'',magnet:(x.magnet&&x.magnet.id)||'',lane:laneOf(x)};
+    const lane = out ? '' : laneOf(x);
+    state.items[x.id]={decision:null,note:'',magnet:out?'':(x.magnet&&x.magnet.id)||'',lane};
     const src = x.source||{};
     h += `<div class="card" id="card-${x.id}">
-      <div class="card-top"><span class="idx">Direction ${i+1}</span><span class="chips">${laneChip(laneOf(x))}${x.pillar?chip(x.pillar):''}</span></div>
+      <div class="card-top"><span class="idx">${out?'Item':'Direction'} ${i+1}</span><span class="chips">${laneChip(lane)}${x.pillar?chip(x.pillar):''}</span></div>
       <div class="hook">${esc(x.hook||'')}</div>
-      ${kv([['Format', esc(x.format)], ['Source', src.label ? (src.url&&!ytId(src) ? link(src.url,src.label) : esc(src.label)) : '']])}
+      ${kv([['Format', esc(x.format)], [out?'See it':'Source', src.label ? (src.url&&!ytId(src) ? link(src.url,src.label) : esc(src.label)) : '']])}
       ${(src.youtubeId||src.url)&&(ytId(src)||!src.label)?ytEmbed(src):''}
-      ${well('The gold', x.gold)}
-      ${well('The angle', x.angle)}
-      ${magnetSelect(d, x.id, state.items[x.id].magnet)}
-      <label class="field"><span class="label">Note (optional)</span><textarea class="note" data-id="${x.id}" placeholder="Make it more…"></textarea></label>
+      ${well(out?'Summary':'The gold', x.gold)}
+      ${well(out?'What it says':'The angle', x.angle)}
+      ${out?'':magnetSelect(d, x.id, state.items[x.id].magnet)}
+      <label class="field"><span class="label">Note (optional)</span><textarea class="note" data-id="${x.id}" placeholder="${out?'Anything to change before it goes out':'Make it more…'}"></textarea></label>
       ${decisionButtons(x.id)}
     </div>`;
   });
@@ -639,7 +642,11 @@ function setTab(id, push=true){
   window.scrollTo({top: Math.min(window.scrollY, mast ? mast.offsetTop + mast.offsetHeight : 0)});
 }
 
-const KIND = { clip:'Clip', reel:'Reel', 'ig-carousel':'Carousel', 'ig-image':'Image', 'long-video':'Long video', episode:'Podcast episode', recut:'Recut', reply:'Comment reply' };
+const KIND = { clip:'Clip', reel:'Reel', 'ig-carousel':'Carousel', 'ig-image':'Image', 'long-video':'Long video', episode:'Podcast episode', recut:'Recut',
+  'li-text':'LinkedIn post', 'li-image':'LinkedIn image', 'li-doc':'LinkedIn document', 'li-video':'LinkedIn video',
+  'x-text':'X post', 'x-story':'X long post', 'x-thread':'X thread', 'x-image':'X image', 'x-video':'X video', 'x-link':'X link post', 'x-quote':'X quote post',
+  'th-text':'Threads post', 'th-image':'Threads image', 'th-thread':'Threads thread' };
+const isText = k => /^(li|x|th)-/.test(String(k||''));
 const isVideo = a => /\.(mp4|m4v|mov|webm)(\?|#|$)/i.test(String(a||''));
 const isAudio = a => /\.(mp3|m4a|wav|aac|ogg)(\?|#|$)/i.test(String(a||''));
 
@@ -656,11 +663,10 @@ function variantsFor(c){
 
 function mediaFor(c){
   const assets = c.assets||[];
-  // a comment reply has no media: show the comment it answers, so the reply is judged against it
-  if(c.kind==='reply'){
-    const x = c.context||{};
-    const where = [x.platform, x.videoTitle].filter(Boolean).join(' · ');
-    return `<blockquote class="media" style="display:block;margin:0;padding:var(--pad);background:var(--surface-2);color:var(--ink);text-align:left;aspect-ratio:auto"><p style="margin:0 0 var(--s-2)">${esc(x.comment||'')}</p><cite style="font-style:normal;color:var(--ink-3);font-size:var(--t-sub)">${esc(x.author||'')}${where?' on '+(x.url?link(x.url,where):esc(where)):''}</cite></blockquote>`;
+  if(isText(c.kind)){
+    const pic = c.thumb || (/\.(png|jpe?g|webp|gif)(\?|#|$)/i.test(String(c.fullFile||'')) ? c.fullFile : assets[0]);
+    if(isVideo(c.fullFile)) return `<div class="media"><video controls playsinline preload="metadata" src="${esc(String(c.fullFile)+'#t=0.001')}"></video></div>`;
+    return pic ? `<div class="media"><img src="${esc(pic)}" alt=""></div>` : '';
   }
   // a podcast episode may be audio only
   if(isAudio(assets[0])) return `<div class="media" style="aspect-ratio:auto;padding:var(--pad)"><audio controls preload="metadata" style="width:100%" src="${esc(assets[0])}"></audio></div>`;
@@ -690,7 +696,8 @@ function paintPick(id){
 
 function renderCreative(d){
   const n = (d.creatives||[]).length;
-  let h = `${renderNote(d)}<section><div class="sec-head"><h2 class="sec-title">Creatives</h2><p class="sec-note">Approve what ships. Fix the caption, channel and magnet right here.</p></div><div class="grid cols2 wide3">`;
+  const out = sending();
+  let h = `${renderNote(d)}<section><div class="sec-head"><h2 class="sec-title">${out?'Ready to go out':'Creatives'}</h2><p class="sec-note">${out?'Check each one and edit the words if needed, then approve or reject. Only what you approve is sent.':'Approve what ships. Fix the caption, channel and magnet right here.'}</p></div><div class="grid cols2 wide3">`;
   (d.creatives||[]).forEach((c,i)=>{
     state.items[c.id]={decision:null,caption:c.caption||'',time:c.defaultTime||'',channel:c.channel||'instagram',magnet:(c.magnet&&c.magnet.id)||'',pick:(Array.isArray(c.variants)&&c.variants.length>=2)?(c.pick||c.variants[0].label):null};
     const chan = c.channel||'instagram';
@@ -704,16 +711,17 @@ function renderCreative(d){
     const fl = c.fillers ? chip('Fillers cut '+(c.fillers.cut!=null?c.fillers.cut:'?')+', left '+(c.fillers.after!=null?c.fillers.after:'?'), c.fillers.after>0?'warn':'good') : '';
     const sc = c.scorecard;
     const title = c.hook || c.label || c.title;
-    // the kinds with their own poster (a reply, an episode, a recut, a long video) go where their module sends them: no channel or magnet to pick
-    const own = ['long-video','episode','recut','reply'].includes(c.kind);
-    const capLabel = { reply:'Reply', episode:'Show notes', 'long-video':'Description' }[c.kind] || 'Caption';
+    // the kinds with their own poster (an episode, a recut, a long video, a text post) go where their module sends them: no channel or magnet to pick
+    const own = out || ['long-video','episode','recut'].includes(c.kind) || isText(c.kind);
+    const capLabel = { episode:'Show notes', 'long-video':'Description' }[c.kind] || (isText(c.kind) ? 'Post' : 'Caption');
+    const thread = Array.isArray(c.thread) && c.thread.length ? c.thread.map((t,k)=>`${k+1}. ${t}`).join('\n\n') : '';
     h += `<div class="card" id="card-${c.id}">
       <div class="card-top"><span class="idx">${i+1} of ${n} · ${esc(KIND[c.kind]||c.kind||'')}</span>${c.proposedSlot?chip('Proposed: '+c.proposedSlot):''}</div>
       ${title?`<div class="hook">${esc(title)}</div>`:''}
       ${mediaFor(c)}
       ${(durChip||sc||c.captionShape||c.lane||fl)?`<div class="chips">${durChip}${fl}${sc?chip(`C${sc.c} · U${sc.u} · E${sc.e} · ${sc.conf}%`):''}${c.captionShape?chip('Caption: '+c.captionShape):''}${laneChip(c.lane)}</div>`:''}
       ${kv([['Why it runs long', esc(c.long_why)], ['Source', c.source&&c.source.label ? (c.source.url?link(c.source.url,c.source.label):esc(c.source.label)) : '']])}
-      <label class="field"><span class="label">${capLabel}</span><textarea class="cap capedit" data-id="${c.id}">${esc(c.caption||'')}</textarea></label>
+      ${thread&&!c.caption?well('Thread', thread):`<label class="field"><span class="label">${capLabel}</span><textarea class="cap capedit" data-id="${c.id}">${esc(c.caption||'')}</textarea></label>`}
       ${own?'':`<div class="row2">
         <label class="field"><span class="label">Channel</span><span class="sel"><select class="chan" data-id="${c.id}">
           ${chans.map(o=>`<option value="${esc(o)}" ${o===chan?'selected':''}>${esc(CHANNEL_NAME[o]||o)}</option>`).join('')}
@@ -736,7 +744,7 @@ function counts(){
 }
 function refreshCounts(){
   const c = counts();
-  const noun = state.mode==='creative' ? 'Creatives' : 'Directions';
+  const noun = state.mode==='creative' ? 'Creatives' : sending() ? 'Items' : 'Directions';
   $('#countWrap').innerHTML = `<span class="noun">${noun}</span><span class="tally good"><b>${c.appr}</b><span>approved</span></span>${c.fix?`<span class="tally warn"><b>${c.fix}</b><span>to fix</span></span>`:''}<span class="tally bad"><b>${c.rej}</b><span>rejected</span></span>`
     + (c.undec>0
     ? `<button class="undec" id="undecJump">${c.undec} undecided ${ICO.down}</button>`
@@ -747,7 +755,7 @@ function refreshCounts(){
     const reachAll = its.filter(i=>i.lane==='reach').length, reachAppr = its.filter(i=>i.lane==='reach'&&i.decision==='approve').length;
     const stat = (n, label, cls='') => `<div class="stat ${cls}"><b>${n}</b><span>${label}</span></div>`;
     const ph = state.phase ? stat(esc(String(state.phase.name||'')), 'Mix'+(state.phase.ratio?', target '+esc(String(state.phase.ratio)):'')) : '';
-    strip.innerHTML = stat(c.total,'Directions') + stat(c.appr,'Approved','good') + stat(c.rej,'Rejected','bad') + stat(c.undec,'Left', c.undec>0?'warn':'')
+    strip.innerHTML = stat(c.total,noun) + stat(c.appr,'Approved','good') + stat(c.rej,'Rejected','bad') + stat(c.undec,'Left', c.undec>0?'warn':'')
       + (its.some(i=>i.lane) ? stat(`${reachAppr} of ${c.appr}`,'Reach, approved') + stat(`${reachAll} of ${c.total}`,'Reach, on the slate') : '') + ph;
   }
   const badge = $('#dirBadge');
@@ -799,7 +807,7 @@ function pinLine(){
   new IntersectionObserver(es=>bar.classList.toggle('stuck', !es[es.length-1].isIntersecting), {threshold:0}).observe(mast);
 }
 
-// text boxes grow to fit what is in them, so a whole caption or reply reads without scrolling inside the box.
+// text boxes grow to fit what is in them, so a whole caption or post reads without scrolling inside the box.
 // A box inside a hidden tab has no height yet, so setTab() calls fitAll() again when its page shows.
 function fit(ta){ if(!ta || ta.offsetParent===null) return; ta.style.height='auto'; ta.style.height=(ta.scrollHeight+2)+'px'; }
 function fitAll(){ document.querySelectorAll('textarea').forEach(fit); }
@@ -901,7 +909,7 @@ async function submit(){
     if(it.decision==='approve'){
       approved.push(state.mode==='creative'
         ? {id, caption:it.caption, time:it.time, channel:it.channel, magnet:it.magnet||null, ...(it.pick?{pick:it.pick}:{})}
-        : {id, note:it.note||'', magnet:it.magnet||null});
+        : {id, note:it.note||'', magnet:it.magnet||null, ...(it.caption!=null?{caption:it.caption}:{})});
     } else if(it.decision==='reject') rejected.push(id);
   }
   $('#submitBtn').disabled=true; $('#submitBtn').textContent='Submitting…';
@@ -917,16 +925,17 @@ async function submit(){
   catch(e){ $('#root').innerHTML='<div class="loading">Could not load data.json</div>'; return; }
   state.mode=d.mode||'research';
   state.phase=d.phase||null;   // {name, ratio}: the reach to core mix this project asks for
-  const gateName = state.mode==='creative' ? 'The Cutting Room' : 'The Briefing';
+  const gateName = { creative:'The Cutting Room', send:'The Outbox' }[state.mode] || 'The Briefing';
   const who = d.client ? String(d.client) : 'Content week';
   $('#brand-name').textContent = gateName;
   $('#eyebrow').textContent = who;
   document.title = gateName + ' · ' + who;
   // shown line: "dateline" (or "title" / "date"). The STORAGE key below reads the client and the dateline
   $('#dateline').textContent=d.dateline||d.title||d.date||'';
-  $('#gate-kicker').textContent = state.mode==='creative' ? 'Gate 2. Approve the creatives and fix the captions.' : 'Gate 1. Read the research, then approve the directions to make.';
+  $('#gate-kicker').textContent = { creative:'Gate 2. Approve the creatives and fix the captions.', send:'Approve what can go out. Nothing is sent until you submit.' }[state.mode] || 'Gate 1. Read the research, then approve the directions to make.';
   state.storageKey = 'briefing:'+state.mode+':'+(d.client||'')+':'+(d.dateline||'');
   if(state.mode==='creative'){ $('#root').innerHTML = renderCreative(d); }
+  else if(sending()){ $('#root').innerHTML = (d.directions||[]).length ? renderNote(d) + renderDirs(d) : renderCreative(d); }
   else buildResearch(d);
   wire(); restoreState(); refreshCounts(); fitAll(); pinLine();
 })();

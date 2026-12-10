@@ -1,6 +1,6 @@
 // The clip lab's numbers and the TikTok reader's pure parts: reading curves, drops mapped to spoken words, the noise
 // rule and the two of three compare, lessons, recut picks, the Buffer check, registry rows, keep maps, the read
-// schedule, parsing TikTok's answers, matching, plus the two optional helpers (Descript, OpusClip). No browser is
+// schedule, parsing TikTok's answers, matching. No browser is
 // ever launched, nothing touches the network.
 import { ROOT, tmp, runNode } from '../../publish/tests/helpers.mjs';
 import { test } from 'node:test';
@@ -12,8 +12,6 @@ import {
   buildMeta, registryRow, rowsFromGate, parseKeep, keepToSource, buildSlice, median, cleanTitle, ownOutliers, labConfig, MIN_VIEWS,
 } from '../clip-lab.mjs';
 import { tier, parseRetention, summarize, catalogRow, captionHead, pickMatch, tiktokIdFrom, dueRows, health, labAccount, onLab } from '../tiktok-metrics.mjs';
-import { weekStart, creditTotals, twinBrief, CLEAN_PROMPT } from '../descript.mjs';
-import { createBody, pickClips } from '../opus-clip.mjs';
 
 const FIX = JSON.parse(fs.readFileSync(path.join(ROOT, 'modules/loops/tests/fixtures/cliploop-curves.json'), 'utf8'));
 const C = (name) => FIX[name].map(([second, r]) => ({ second, retained_fraction: r }));
@@ -273,37 +271,3 @@ test('the reader without a brand or a login stops cleanly and never opens a brow
   assert.match(r.stderr, /tiktok_handle is not set/);
 });
 
-// --- the optional helpers -----------------------------------------------------------------------------------------
-
-test('Descript (optional): weeks start on Monday in the brand zone, credits add up, the brief names no one by default', () => {
-  assert.equal(weekStart(new Date('2026-11-15T12:00:00Z'), 'America/Chicago'), '2026-11-09', 'a Sunday belongs to the week before');
-  assert.equal(weekStart(new Date('2026-11-16T03:00:00Z'), 'America/Los_Angeles'), '2026-11-09', 'still Sunday evening there');
-  const t = creditTotals([{ at: '2026-11-10T15:00:00Z', ai_credits_used: 12, media_seconds_used: 60 }, { at: '2026-11-02T15:00:00Z', ai_credits_used: 30 }], new Date('2026-11-12T15:00:00Z'), 'America/Chicago');
-  assert.equal(t.week, 12);
-  assert.equal(t.month, 42);
-  const brief = twinBrief({ clip: { hook: 'A *hook*', kind: 'call' }, compName: 'x-d', spanSeconds: 60, person: 'Sam Example', colors: { accent: '#E0A526', never: ['purple'] } });
-  assert.match(brief, /Sam Example/);
-  assert.match(brief, /#E0A526/);
-  assert.match(brief, /Never use these colors anywhere: purple/);
-  assert.match(twinBrief({ clip: {}, compName: 'y', spanSeconds: 30 }), /The host/);
-  assert.match(CLEAN_PROMPT, /nothing else/);
-});
-
-test('Descript and OpusClip without their keys refuse with exit 2; dry runs need no key', () => {
-  assert.equal(runNode('modules/loops/descript.mjs', ['status']).status, 2);
-  assert.equal(runNode('modules/loops/descript.mjs', ['--help']).status, 0);
-  assert.equal(runNode('modules/loops/opus-clip.mjs', ['poll', 'p1']).status, 2);
-  const dry = runNode('modules/loops/opus-clip.mjs', ['create', '--url', 'https://example.com/v.mp4', '--range', '10-70', '--dry-run']);
-  assert.equal(dry.status, 0, dry.stderr);
-  assert.equal(JSON.parse(dry.stdout).body.curationPref.range.endSec, 70);
-});
-
-test('OpusClip (optional): the request and the pick of clips', () => {
-  assert.throws(() => createBody({}), /--url/);
-  const b = createBody({ url: 'u', title: 'T', prompt: 'P', noFiller: true });
-  assert.equal(b.uploadedVideoAttr.title, 'T');
-  assert.equal(b.renderPref.quickstartConfig.enableRemoveFillerWords, true);
-  const clips = [{ score: 90, durationMs: 70000 }, { score: 80, durationMs: 40000 }, { score: 60, durationMs: 30000 }, { score: 95, durationMs: 50000 }];
-  assert.deepEqual(pickClips(clips, { minScore: 70, maxDur: 60, max: 6 }).map((c) => c.score), [95, 80]);
-  assert.equal(pickClips(clips, { minScore: 70, maxDur: 0 }).length, 3);
-});

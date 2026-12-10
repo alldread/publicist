@@ -52,7 +52,7 @@ where to look. It takes about three minutes (the reel is drawn frame by frame).
 Everything lives in the client's `brand.yaml`: `brand.colors`, `brand.fonts`, `watermark` and a
 `design:` block for the rest (which looks, the punctuation rules, the word ceilings, the reel
 pacing and safe zone, the clearance around pictures). Every field and its default is in
-`modules/design/brand.fields.yaml`. Leave a field out to keep the default.
+`projects/example/brand.yaml`. Leave a field out to keep the default.
 
 ## The scripts
 

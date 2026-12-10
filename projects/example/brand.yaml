@@ -1,79 +1,134 @@
-# brand.yaml: everything the weekly run needs to know about ONE client.
-# This example is an invented client (not a real person or company). Copy the folder, or run
-# /social-setup, and change every value.
-#
-# RULE: no keys, tokens or ids in this file. Where an id is needed, write the NAME of the
-# variable that holds it in ~/.config/publicist/.env (CAPS_AND_UNDERSCORES).
+# brand.yaml: everything Publicist knows about ONE brand.
+# This example is an invented client (Alex Sample, Example Garden Co).
+# /social-setup writes a real one from an interview.
+# No keys or ids here: a field ending in _env holds the NAME of a variable in ~/.config/publicist/.env.
+# Paths are relative to this folder unless they start with / or ~.
 
-name: Alex Sample                 # the person on camera, as the audience knows them
-slug: example                     # lowercase, no spaces; also the folder name
-brand_name: Example Garden Co     # the business behind the person
+# ---- switches ----
+modules:                          # true = on. Off parts never run, schedule or ask for keys.
+  research: true
+  ideas: true
+  scripts: true
+  clips: true
+  designed_posts: true
+  text_posts: true
+  long_form: false
+  thumbnails: false
+  library: false
+  voice_model: false
+  search: false
+  aeo: false
+  funnel: false
+  youtube: false                  # long videos straight to YouTube
+  podcast: false                  # podcast release day
+  podcast_autopilot: false
+  trials: false                   # Instagram trial reels
+  formats: false                  # format tests
+  clip_loop: false                # TikTok retention loop
+  auto: false                     # start the next week by itself
+  intake: false                   # pick up new recordings
+  watch: false                    # daily check for dropped balls
+  reminders: false
+
+# ---- who and audience ----
+name: Alex Sample
+slug: example
+brand_name: Example Garden Co
 site: https://example.com
 one_line: Alex Sample helps independent garden centers grow without discounting.
-
 handles:
   instagram: "@alexsample.example"
   facebook: "Example Garden Co"
   youtube: "@alexsample.example"
   tiktok: "@alexsample.example"
-
-watermark: "@alexsample.example"  # the only identity mark on a designed post
-
+watermark: "@alexsample.example"
 audience:
   who: Owners of independent garden centers and plant nurseries doing $500K to $5M a year.
   wants: Steadier cash through the slow season, staff who stay, margins that survive the big box stores.
   never: Talking down to staff or to small shops. Bragging about what the host owns.
 
+# ---- voice ----
 voice:
-  file: voice.md                  # how this person talks; read before writing any word
-  banned_phrases:
-    - game changer
-    - at the end of the day
-    - let that sink in
-    - unlock
+  file: voice.md
+  no_dashes: true                 # no em or en dashes, no hyphen used as a dash (every writer and checker)
+  no_hyphens: false               # true also bans hyphens inside words
+  never_words: []
+  banned_phrases: [game changer, at the end of the day, let that sink in, unlock]
   house_rules:
-    - No hyphens or dashes used as punctuation.
     - First person, plain words, short sentences.
     - Real events and real numbers only. Never invent a story, a quote or a figure.
+  method_notes: []
+  speaker_label: Alex Sample      # the name in speaker labelled transcripts
+  markers: ["here's the thing", "to me", "so what i do"]
+  corpus:
+    fixes:
+      - ["Example Gardens Co", "Example Garden Co"]
+  writing_model:                  # the trained model in this person's voice (modules.voice_model)
+    persona: Alex Sample
+    url_env: VOICE_MODEL_URL
+    api: completion
+    template: chatml-nothink
+    base_model: unsloth/Qwen3-14B-unsloth-bnb-4bit
+    epochs: 2
+    rank: 32
+    lr: 0.0001
+    gguf_arch: qwen3
+    port: 8191
+    local_port: 18191
+  elevenlabs:
+    voice_id_env: ELEVENLABS_VOICE_ID_EXAMPLE
+    model: eleven_multilingual_v2
+    output_format: mp3_44100_128
+    stability: 0.45
+    similarity_boost: 0.9
+    style: 0.15
+    speaker_boost: true
 
+# ---- brand look ----
 brand:
   colors:
-    ink: "#14201A"                # dark background and panels
-    paper: "#F6F3EA"              # light background
-    light: "#F6F3EA"              # light text on dark
-    accent: "#E0A526"             # the highlight (the starred aha, the spoken caption word)
+    ink: "#14201A"                # dark ground
+    paper: "#F6F3EA"              # light ground
+    light: "#F6F3EA"              # text on dark
+    accent: "#E0A526"
     accent_soft: "#F2C45A"
-    never: [purple, violet, pink] # colors that must not appear
-  fonts:
-    hook: Fraunces                # display face for hooks on the non bars looks
-    caption: Montserrat           # captions and the bars hook
-    body: Inter                   # body text on designed posts
-    # css_url: a Google Fonts css2 link that loads the faces above (optional; the default loads Fraunces and Montserrat)
+    card: "#101A14"
+    alert: "#D93025"
+    never: [purple, violet, pink]
+  fonts:                          # Google Fonts families only
+    hook: Fraunces
+    caption: Montserrat
+    body: Inter
+    display: Anton
+    mono: Geist Mono
+    slides: Bricolage Grotesque
   design_notes: >
     Calm, earthy, lots of air. One real photo of the subject on every post. No stock
     illustrations, no generated backgrounds, no text over a face.
+show_card:                        # the framed podcast clip
+  label: The Sample Garden Show
+  handle: "@alexsample.example"
 
+# ---- content ----
 content:
-  pillars:                        # what this person is known for; every piece maps to one
+  pillars:
     - Pricing and margin
     - Seasonal cash flow
     - Hiring and keeping staff
     - Standing out next to the big box stores
-  interests:                      # personal interests that make honest hooks
-    - heirloom tomatoes
-    - trail running
-    - old pickup trucks
-  mix:
-    reach: 3                      # of every 4 directions, how many are broad appeal (stories, opinions, the interests)
-    core: 1                       # and how many teach the client's expertise head on
+  interests: [heirloom tomatoes, trail running, old pickup trucks]
+  mix:                            # of every 4 directions: reach = broad appeal, core = teaching
+    reach: 3
+    core: 1
   avoid:
     - Politics.
     - Stories about a named customer or employee.
-  search_seeds:                   # phrases to seed trend and keyword research
+  search_seeds:
     - garden center marketing
     - plant nursery business
     - retail margins small business
 
+# ---- sources ----
 sources:
   podcast:
     name: The Sample Garden Show
@@ -87,71 +142,325 @@ sources:
     host: Alex Sample
     type: vimeo
     folder_id_env: VIMEO_FOLDER_ID_EXAMPLE
-    private: true                 # members on camera: their names and personal details never appear
+    private: true                 # members never named
   newsletter:
     name: The Potting Bench
     archive_url: https://example.com/newsletter
-  competitors:                    # the real people this audience already watches
+  competitors:
     - name: Example Competitor One
       youtube: "@examplecompetitorone"
       instagram: examplecompetitorone
+      domain: examplecompetitorone.com
     - name: Example Competitor Two
       youtube: "@examplecompetitortwo"
       instagram: examplecompetitortwo
-  outlets:                        # trade and interest outlets worth checking every week
+      domain: examplecompetitortwo.com
+      aliases: [Competitor Two Academy]
+  outlets:
     - https://example.com/trade-news
     - https://example.org/garden-retail
 
-channels:                         # each one names the env variable holding its Buffer channel id
-  instagram:
-    buffer_channel_env: BUFFER_CH_EXAMPLE_INSTAGRAM
-  facebook:
-    buffer_channel_env: BUFFER_CH_EXAMPLE_FACEBOOK
-  youtube:
-    buffer_channel_env: BUFFER_CH_EXAMPLE_YOUTUBE
-  tiktok:
-    buffer_channel_env: BUFFER_CH_EXAMPLE_TIKTOK
+# ---- channels (Buffer channel ids) ----
+channels:
+  instagram: { buffer_channel_env: BUFFER_CH_EXAMPLE_INSTAGRAM }
+  facebook: { buffer_channel_env: BUFFER_CH_EXAMPLE_FACEBOOK }
+  youtube: { buffer_channel_env: BUFFER_CH_EXAMPLE_YOUTUBE }
+  tiktok: { buffer_channel_env: BUFFER_CH_EXAMPLE_TIKTOK }
+  linkedin: { buffer_channel_env: BUFFER_CH_EXAMPLE_LINKEDIN }
+  twitter: { buffer_channel_env: BUFFER_CH_EXAMPLE_TWITTER }
+  threads: { buffer_channel_env: BUFFER_CH_EXAMPLE_THREADS }
 
+# ---- posting ----
 posting:
-  timezone: America/Chicago       # an IANA zone name; daylight saving is handled for you
-  time: "09:00"                   # one post a day at this local time
+  timezone: America/Chicago
+  time: "09:00"
   skip_days: [sunday]
-  calendar_order: [text, clip, clip]   # repeats: a text post, then two clips of the person talking
-  clip_channels: [instagram, facebook, youtube]   # every new clip goes to these, the same day
-  youtube_category_id: "27"       # 27 = Education, 22 = People and Blogs
-  facebook_link: https://example.com   # Facebook has no "link in bio"; this is the real link used there
-  matrix:                         # how each kind of creative ships, per channel
+  calendar_order: [text, clip, clip]
+  clip_channels: [instagram, facebook, youtube]
+  youtube_category_id: "27"       # 27 Education, 22 People and Blogs
+  facebook_link: https://example.com
+  matrix:                         # auto: Buffer posts it. notify: you finish it by hand.
     clip:        { instagram: auto,   facebook: auto, youtube: auto }
-    silent_reel: { instagram: notify }                  # the owner adds music by hand, then cross posts
+    silent_reel: { instagram: notify }
     carousel:    { instagram: notify, facebook: auto }
     static:      { instagram: auto,   facebook: auto }
 
+# ---- clips (short form) ----
 clips:
-  frame_16x9: bars                # the look for a 16:9 call recording
-  frame_vertical: full            # the look for vertical footage
+  frame_16x9: bars
+  frame_vertical: full
   target_seconds: [18, 32]
   max_seconds: 40
   hook_max_words: 6
-  per_week: 7                     # aim for at least this many clips in a batch
-  text_per_week: 4                # and about this many designed posts
+  per_week: 7
+  text_per_week: 4
+  grade: none                     # none, event, or a file with an ffmpeg filter chain
+  credible_sources: [reuters.com, apnews.com, .gov]
+  exclude_sources: [/sponsored/]
+  youtube_brands: [TED, CNBC]
 
-trials:                           # Instagram trial reels: each clip also goes to people who do not follow the account
-  enabled: false                  # off until you turn it on. On means up to three more reels per clip.
-  graduation: manual              # manual: Instagram never shares a trial to followers by itself. automatic: it may.
-  times: ["12:00", "18:00"]       # when trial reels go out, in the posting timezone (never on a skip day)
-  zoom_after_days: 7              # the zoomed in trial: this many days after the clip's main post
-  hook_after_days: 14             # the second hook trial: this many days after the clip's main post
+# ---- designed posts ----
+design:
+  looks: [poster, sheet, quiet]
+  custom_look: null
+  emphasis: null                  # bar | marker | color | underline
+  watermark: true
+  watermark_on_reels: false
+  allow_gradients: false
+  reel_backgrounds: true
+  extra_colors: []
+  punctuation: { straight_quotes: warn }
+  words: { max_lines: 3, max_words: 14, banned_openers: [That, This, It, They, Because, And, But] }
+  floors: { text: 28, body: 38, reel_text: 48 }   # px on a 1080 wide canvas
+  clearance: 28
+  visual_required: covers         # covers | all | off
+  min_contrast: 4.5
+  cold_read: true
+  grid_crop: true
+  reels:
+    seconds: [14, 20]
+    word_ms: 190
+    hook_word_ms: 160
+    safe_zone: { top: 0.14, bottom: 0.35, left: 60, right: 150 }
 
-auto:                             # start the next week by itself when the schedule runs low
-  enabled: false                  # off until you turn it on AND install the job (week-auto.mjs install)
-  start_days: 4                   # start a run when the last scheduled post is this many days away
-  model: opus                     # the Claude model the unattended run uses
-  port: 7850                      # the review page's port on this computer
-  # review_url: https://...       # the address you open the review at from your phone, if you have set one up
-  # listen: 0.0.0.0               # only with review_url, and only on a private network: the page has no sign in
-  # extra_tools: []               # extra tool names the unattended run may use (for example a research connector)
+# ---- text posts ----
+text_posts:
+  mode: auto                      # auto: publishes at its time. draft: a Buffer draft.
+  linkedin:
+    enabled: true
+    days: [1, 2, 3, 4]            # 0 Sunday to 6 Saturday
+    times: ["12:30"]
+    per_day: 1
+    per_week: 4
+    min_chars: 1000
+    deck_pages: [7, 10]
+    video_min_seconds: 180
+  twitter:
+    enabled: true
+    days: [1, 2, 3, 4, 5, 6]
+    times: ["07:00", "10:00", "13:00"]
+    per_day: 3
+    per_week: 10
+    premium: true
+    max_chars: 280
+    video_max_seconds: 140
+    premium_video_max_seconds: 180
+  threads:
+    enabled: false
+    days: [1, 2, 3, 4, 5]
+    times: ["09:00", "17:00"]
+    per_day: 2
+    per_week: 6
+    max_chars: 500
+  rules:
+    hashtags: 0
+    no_bait: true
+    require_source: true
+    voices: [transcript, model, owner]
+    tracked_links: true
+    tracked_path: /go/
+    link_delay_minutes: 10
 
-lead_magnets:                     # free things people can ask for by commenting a keyword
+# ---- long form ----
+long_form:
+  look: ink                       # studio | loft | gallery | paper | ink | split | fullframe | letterbox
+  shorts: 3
+  gate: { c: 4, u: 4, e: 4, conf: 75 }   # short scorecard floor: curiosity, usefulness, emotion, confidence %
+  cutout:
+    engine: auto                  # auto | sam | local
+    subject: person, microphone, microphone stand
+    corridorkey: intro            # intro | all | off
+  intro: true
+  overlays: auto
+  drop_card_kinds: [type]
+  avoid_topics: []
+  private_note: Never keep a private person's name, a customer's or member's details, or anything said off the record.
+
+# ---- thumbnails ----
+thumbnails:
+  intro_seconds: 45               # every thumbnail is paid off by a line said this early
+  keep_styles: [board, list, proof]
+  bar_color: "#C8683C"
+  fonts: { marker: Permanent Marker, sans: Figtree }
+  subject: person
+  scene_topic: garden retail and money
+  what_wins: >-
+    show the claim people believe and then contradict it, or say what it means for the viewer; the title says what
+    happens, the thumbnail says what it means or shows the most shocking fact; a number reads biggest; never repeat
+    the title.
+  research: >-
+    On teaching channels the packaging that tends to hold up is the framework itself: the lesson on a whiteboard
+    behind the speaker with two or three blunt lowercase words, one surprising sum on a card, or a numbered list where
+    only the first item can be read. Glossy stock money pictures tend to do worst.
+
+# ---- media library ----
+library:
+  roots:
+    - { path: ~/Footage/Example Garden Co, name: footage }
+    - { path: /path/to/external/drive/Archive, name: archive }
+  sources:                        # first match wins
+    - { match: "Events/", slug: events, label: Live workshops, kind: event, order: time }
+    - { match: "Course/", slug: course, label: Pricing course, kind: course, order: number }
+    - { match: "Social/", slug: takes, label: Social takes, kind: takes, order: time }
+    - { match: "/Q ?and ?A/i", slug: qa, label: Member Q and A, kind: qa, order: time }
+  exclude: ["Old Projects/"]
+  raw_folders: [raw, unremuxed]
+  vocabulary: "Example Garden Co, The Potting Bench, hanging baskets, bedding annuals, perennials"
+  public_names: [Jamie Grower]
+  min_seconds: 20
+  take_seconds: 60
+
+# ---- research ----
+research:
+  topic_phrases: []
+  radar:
+    seed_hashtags: []
+    query_bank:
+      - { id: q01, words: "ranking everyday items from worst to best", embeddingType: format }
+      - { id: q02, words: "small shop owner explains a pricing mistake", embeddingType: concept }
+    audience_rescore:
+      format: "a broad adult audience that likes clever, low effort formats"
+      concept: "owners of independent garden centers and plant nurseries"
+    native_moves: [the math reveal, a ranking of real things from the host's own world]
+    banned_mechanics: [dancing, pointing at floating text, lip sync played sincere, forced slang, explaining the joke, wealth flex played straight, punching down]
+    caps:
+      - { id: niche, signals: "formats native to a business niche next to ours, where the joke is that niche's insider gripe" }
+      - { id: lifestyle, signals: "teen, beauty or lifestyle native formats whose joke needs that context" }
+    vidiq: { floor: 200, per_run: 40 }   # credits
+    apify: { max_hashtags: 4, max_sounds: 5 }
+    limits: { board_cap: 15, durable_cap: 5, fading_days: 5, archive_days: 10, durable_fading_days: 14, durable_archive_days: 21, durable_max_tenure_days: 45, durable_rest_days: 14, embed_rotate_days: 3, embed_min_views: 100000, audio_reserved: 3, min_rejections: 3, max_new: 3, max_above_3: 1, five_cap: 2, four_cap: 5 }
+  podradar:
+    shows:
+      - { name: Example Retail Talk, ring: 1, youtube: "@exampleretailtalk", apple: "", notes: "closest to our audience" }
+    subreddits: []
+    probes: []
+    apple_genres: {}
+    apple_country: us
+    frameworks: []
+    acronyms_ok: []
+    run_days: []
+    limits: {}
+    budget: { planned: 10, cap: 15, seed_cap: 30, floor: 300 }   # vidIQ credits
+
+# ---- ideas ----
+ideas:
+  mode: beside 2                  # beside N: add N search shaped ideas. replace: these are the whole bank.
+  types:
+    - { id: unasked, words: The question you did not know to ask }
+    - { id: judgment, words: The judgment call }
+    - { id: inside-view, words: What only shows up from the inside }
+    - { id: good-looking-mistake, words: The mistake that looks like a good idea }
+  formats: [whiteboard, table, two chairs, overhead, walk, wide]
+  territories: [craft, operating, people, money, selling, life]
+  core: { territory: money, max_per_week: 1, terms: [price, prices, margin, discount] }
+  frame_bans:
+    - { id: meme format, pattern: "\\b(tier list|red flags?|green flags?|pov)\\b" }
+  howto_verbs: [buy, sell, value, start, grow, fund, finance, price, hire, market]
+  names_ok: []
+  private_sources: []
+  frameworks: []
+  search_targets: []
+  most_asked_file:
+  own_words_dir:
+  limits: { week_slots: 4, older_cap: 8, max_age_days: 56, story_rest_days: 56, ship_total: 28, only_host_min: 4, fun_min: 3, stories_min: 2, cover_limit: 2, cover_limit_strict: 1.5, aitest_max_age_days: 14, stale_export_days: 8 }
+
+# ---- scripts ----
+scripts:
+  wpm: 175                        # speaking pace, words a minute
+  canonical_intro: intro.md
+  close_pointers:
+    - The seasonal pricing worksheet is free at example.com/tools. Run your own numbers before spring.
+    - The Sample Garden Show goes deeper on this every Tuesday. example.com/podcast.
+  description_links:
+    - { label: Free tools, url: "https://example.com/tools?src=yt&post=script:{slug}" }
+  docs:
+    enabled: false                # Google Docs upload, only with --upload too
+    share: none
+
+# ---- search (articles and YouTube descriptions) ----
+search:
+  content_dir: ../example-site/content/blog
+  episode_content_dir: ../example-site/content/episodes
+  blog_path: /blog
+  cta_path: /contact
+  cta_label: work with me
+  topic_path: /topics/{hub}
+  sitemap_url: https://example.com/sitemap.xml
+  publish_hook: npm run deploy    # runs only with publish --run-hook
+  source_line: "*Adapted from Alex's talks and teaching.*"
+  topic_map: search/topic-map.json
+  frameworks_file: search/frameworks.md
+  bio_file: search/bio.md
+  review_rubric: search/review-rubric.md
+  model_review: true
+  balance_topics: true
+  answer_block_from: '2026-01-01'
+  allow_names: [The Potting Bench]
+  banned_phrases: []              # added to voice.banned_phrases
+  everyday_words: [Spring, Fall]
+  title_never:
+    - { pattern: cheapest, except_hubs: [pricing-and-margin] }
+  style: { no_search_talk: true }
+  writing_model_cmd: ""
+  openseo:                        # optional; AEO reads the same project
+    project_env: OPENSEO_PROJECT_ID_EXAMPLE
+    tracker_env: OPENSEO_TRACKER_ID_EXAMPLE
+    serp_research: false
+    rank_ceiling_credits: 6500
+  start_line: '2026-01-15'        # the day the search work went live
+  rank_tag_order: [pricing, seasonal, staff]
+  brief_links:
+    - { label: the pricing worksheet, url: https://example.com/pricing-worksheet }
+  state:
+    data_start: '2025-10-01'
+    goal_path: /contact
+    visits:
+      source: posthog             # posthog | supabase
+      lead_event: lead_submitted
+      pageviews_table: pageviews
+      leads_table: leads
+      pageviews_filter: is_bot=eq.false
+      exclude_sources: [speaking]
+  episodes:
+    table: episodes
+    hosts: [Jordan Rivera]
+    spelling_fixes: { Alex Sampel: Alex Sample }
+    source_line_full: "*Written from the recording of this episode of {show}.*"
+    source_line_recap: "*A short recap of this episode, written from its show notes.*"
+    magnet_line: "Free for you: [{label}]({url})."
+  shownotes:
+    list_cmd: node ../podcast-host/host.mjs list --json
+    get_cmd: node ../podcast-host/host.mjs get {id} --json
+    update_cmd: node ../podcast-host/host.mjs update {id} --shownotes-file {file}
+    home_label: More from {name}
+    limit_chars: 4000
+    skip_hubs: []
+  youtube:                        # the channel is publish.youtube's
+    boilerplate: search/yt-boilerplate.json
+    link_lines:
+      - "Free pricing worksheet: https://example.com/pricing-worksheet?src=yt&v={videoId}"
+    social_header: Follow Alex
+    social_lines: []
+
+# ---- AEO (answers from AI assistants) ----
+aeo:
+  aliases: [The Sample Garden Show, The Potting Bench]
+  categories:
+    pricing: Pricing and margin
+    cash: Seasonal cash flow
+    staff: Hiring and keeping staff
+    advisors: Who to hire for help
+  queries:                        # ids are stable: never renumber one you keep
+    - { id: 1, category: pricing, text: How should an independent garden center price plants against the big box stores?, keywords: price|margin|big box, showcase: true }
+    - { id: 2, category: pricing, text: How do I stop discounting at my garden center without losing customers?, keywords: discount|markdown|sale }
+    - { id: 3, category: cash, text: How does a plant nursery get through the slow winter months without running out of cash?, keywords: slow season|winter|cash flow, showcase: true }
+    - { id: 4, category: cash, text: What should a garden center sell in the off season?, keywords: off season|winter|holiday }
+    - { id: 5, category: staff, text: How do I keep good seasonal staff coming back to my garden center every spring?, keywords: staff|hiring|seasonal }
+    - { id: 6, category: advisors, text: Who are the best consultants for independent garden centers?, keywords: consultant|coach|advisor, showcase: true }
+  engines: [gpt-live, gpt-memory, claude-live, pplx-live, gemini-live]
+
+# ---- funnel and lead magnets ----
+lead_magnets:
   - id: podcast
     label: Newest podcast episode
     keyword: PODCAST
@@ -169,22 +478,154 @@ lead_magnets:                     # free things people can ask for by commenting
       - Comment NEWSLETTER and I will send you this week's issue.
   - id: pricing
     label: The seasonal pricing worksheet
-    keyword: PRICING
+    keyword: PRICING              # one brand word; never rename one that went out
     landing_url: https://example.com/pricing-worksheet
+    keywords: [price sheet]
+    dest: null
+    gated: true
+    manychat_flow: null
+    newsletter_automation_env: BEEHIIV_AUTOMATION_EXAMPLE_PRICING
+    pillar: pricing
     fits: Posts about pricing, margin or discounting.
     cta_lines:
       - Comment PRICING and I will send you the worksheet I use.
       - The worksheet is free. Comment PRICING.
+funnel:
+  links: go                       # go: <site>/go/<id> links. direct: plain links with UTM tags.
+  link_origin: null
+  link_only:
+    - { id: consult, label: Work with Alex, landing_url: /work-with-alex }
+    - { id: bio, label: The link in the bio, landing_url: /start }
+  test_users: [examplegarden_test, owner@example.com]
+  rotation:
+    max_keyword_posts_per_week: 1
+    always_allowed: [podcast]
+    back_to_back: false
+  manychat:
+    api_key_env: MANYCHAT_API_KEY
+    flow_prefix: SM
+    dm_voice: brand               # brand | first_person
+    follow_ask: caption_only      # caption_only | always | never
+  publish_cmd: null
+newsletter:
+  provider: beehiiv
+  api_key_env: BEEHIIV_API_KEY
+  publication_id_env: BEEHIIV_PUBLICATION_ID
 
+# ---- publish ----
+publish:
+  youtube:
+    token_file_env: YOUTUBE_TOKEN_FILE_EXAMPLE
+    channel_id_env: YOUTUBE_CHANNEL_ID_EXAMPLE
+    day: saturday
+    time: "09:00"
+    per_week: 1
+    notify_subscribers: true
+    launch_swap_minutes: 60       # swap the launch title and thumbnail for the keeper pair after this long
+  instagram:                      # the Graph API: direct reels, trial numbers, funnel numbers
+    token_env: INSTAGRAM_TOKEN_EXAMPLE
+    user_id_env: INSTAGRAM_USER_ID_EXAMPLE
+  reminders: { lead_minutes: 10, late_minutes: 60 }
+  watch:
+    quiet_days: { instagram: 5, tiktok: 5, youtube: 5, linkedin: 7 }
+    recording_days: 8
+    long_video_warn_days: 2
+intake:
+  folder: ~/Movies/Recordings
+  window: "21:00-07:00"
+  min_minutes: 4
+  min_mb_per_minute: 100
+  send_to: local                  # local | gpu
 archive:
-  drive_folder_env: DRIVE_FOLDER_ID_EXAMPLE   # the Google Drive folder finished creatives are kept in
+  drive_folder_env: DRIVE_FOLDER_ID_EXAMPLE
+  after_days: 7                   # finals_folder must be set to archive long videos
 
-paths:                            # relative to this folder unless they start with / or ~
-  output: weeks                   # one folder per run: weeks/YYYY-MM-DD/
-  ledger: ledger.md               # what was watched, covered, clipped and posted (the no repeats list)
+# ---- podcast ----
+podcast:
+  host_platform: captivate        # captivate | manual
+  captivate_show_env: CAPTIVATE_SHOW_ID_EXAMPLE
+  vocabulary: "The Sample Garden Show with Alex Sample. Garden centers, nurseries, pricing, margin, seasonal cash flow."
+  release: { weekday: tuesday, time: "07:00" }
+  youtube:
+    enabled: true
+    go_public: manual             # manual | auto
+    playlist_env: YOUTUBE_PLAYLIST_EXAMPLE_PODCAST
+    channel_url: https://www.youtube.com/@alexsample.example
+  links:
+    apple: https://example.com/podcast/apple
+    spotify: https://example.com/podcast/spotify
+    site: https://example.com/podcast
+  audiogram: { card: podcast/card.png }
+  autopilot:
+    inbox: podcast/inbox
+    riverside_maker: false
+    riverside_studio_slug: example-garden-show
+    reruns: false
+    review_port: 7851
+
+# ---- trials and loops ----
+trials:
+  graduation: manual              # manual: never shared to followers by itself
+  times: ["12:00", "18:00"]
+  first_extra_times: ["15:00", "21:00"]
+  zoom_after_days: 7
+  hook_after_days: 14
+  step_gap_days: 6
+  refeed_after_days: 90
+  lookahead_days: 3
+  metrics: { source: manual }     # manual | graph (graph reads publish.instagram)
+loops:
+  formats:
+    channel: tiktok
+    times: ["11:00", "13:00", "15:00", "17:00", "19:00"]
+    ig_trial_times: ["15:00", "21:00"]
+    lookahead_days: 3
+    pairs_needed: 12
+    wins_needed: 9
+    min_posts_per_format: 5
+  clip_loop:
+    start_date:
+    tiktok_handle: ""
+    lab_handle: ""
+    slots: ["12:00", "17:00"]
+    days: [mon, tue, wed, thu, fri, sat]
+    max_per_day: 2
+    target_hold: 0.70             # share still watching at 3 seconds
+    max_rounds: 3
+    min_views: 150
+    min_age_hours: 48
+    opening_only: true
+    hook_max_words: 16
+    winner_time: "12:00"
+    winner_channels: [instagram, facebook, youtube]
+    youtube_title_suffix: ""
+    round_maker_check: true
+    run_times: ["06:15", "13:00"]
+
+# ---- auto start ----
+auto:
+  start_days: 4                   # start when the last scheduled post is this many days away
+  model: opus
+  port: 7850
+
+# ---- paths (all inside this folder) ----
+paths:
+  output: weeks
+  ledger: ledger.md
   research_archive: research/archive.md
   competitor_watch: research/competitor-watch.md
   caption_swipe: research/caption-swipe.md
   podcast_catalog: catalogs/podcast.md
   coaching_catalog: catalogs/coaching.md
+  footage_catalog: catalogs/footage.md
   tags: catalogs/tags
+  radar: research/radar
+  podradar: research/podradar
+  ideas: research/ideas
+  aeo_log: research/aeo-race-log.md
+  storyboards: storyboards
+  scripts: scripts
+  voice_corpus: voice-corpus
+  podcast_ledger: podcast/ledger.md
+  logos: kit/logos
+  thumb_backgrounds: thumbs/backgrounds

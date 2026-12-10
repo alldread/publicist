@@ -14,7 +14,7 @@ const ROOT = path.resolve(MOD, '..', '..');
 process.env.PUBLICIST_ENV = path.join(os.tmpdir(), 'publicist-test-no-env');
 process.env.PUBLICIST_HOME = path.join(os.tmpdir(), 'publicist-test-no-home');
 
-const { speakable, intWords } = await import('../spoken-numbers.mjs');
+const { speakable, intWords } = await import('../../voice/spoken.mjs');
 const { brandConfig, cardBlock, gfFamily } = await import('../podcast-brand.mjs');
 const core = await import('../cues-core.mjs');
 const { loadProject } = await import('../../../lib/env.mjs');
@@ -146,7 +146,7 @@ test('pack paths are found next to pack.json', () => {
 });
 
 // ---- command lines answer --help with no keys ----
-for (const script of ['clip-run.mjs', 'context-cues.mjs', 'proof-pack.mjs', 'podcast-compose.mjs', 'podcast-brand.mjs', 'who-talks.mjs', 'matte-webm.mjs', 'page-shot.mjs', 'web-search.mjs', 'caption-video.mjs', 'logo-fetch.mjs']) {
+for (const script of ['clip-run.mjs', 'context-cues.mjs', 'proof-pack.mjs', 'podcast-compose.mjs', 'podcast-brand.mjs', 'who-talks.mjs', 'page-shot.mjs', 'caption-video.mjs', 'logo-fetch.mjs']) {
   test(`${script} --help exits 0 without keys`, () => {
     const r = spawnSync(process.execPath, [path.join(MOD, script), '--help'], { encoding: 'utf8', cwd: ROOT, env: { ...process.env } });
     assert.equal(r.status, 0, r.stderr);

@@ -5,7 +5,7 @@
  * (brand.fonts), the watermark, and the `design:` block (which looks this brand uses and the
  * house taste settings: watermark on reels, the punctuation rules, the word ceilings, the reel
  * pacing). Nothing here is one person's taste hard coded: every rule that was a taste is a
- * setting with a default, and the defaults are written down in modules/design/brand.fields.yaml.
+ * setting with a default, and the defaults are written down below (the example brand.yaml shows the fields).
  *
  *   import { designOf } from './brand.mjs';
  *   const d = designOf(project);   // project from loadProject(), or null for the plain defaults
@@ -60,6 +60,10 @@ export function designOf(project) {
   const fonts = merge(DEFAULTS.fonts, brand.fonts || {});
   const design = merge(DEFAULTS.design, data.design || {});
   if (!Array.isArray(design.looks) || !design.looks.length) design.looks = [...DEFAULTS.design.looks];
+  // the dash rule lives in voice: (voice.no_dashes, voice.no_hyphens); it wins over design.punctuation
+  const v = data.voice || {};
+  if (v.no_dashes !== undefined) design.punctuation = { ...design.punctuation, long_dash: v.no_dashes === false };
+  if (v.no_hyphens !== undefined) design.punctuation = { ...design.punctuation, hyphen_between_letters: v.no_hyphens !== true };
   return {
     name: data.name || '', slug: data.slug || (project && project.slug) || '', dir: (project && project.dir) || null,
     colors, fonts, design,

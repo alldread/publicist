@@ -1,7 +1,7 @@
 # Trial reels: the method
 
 Engine: `modules/loops/trial-ladder.mjs` (tests: `modules/loops/tests/trial-ladder.test.mjs`). Settings: the `trials:`
-block in brand.yaml (every field and default in `modules/loops/brand.fields.yaml`). Off until `trials.enabled: true`.
+block in brand.yaml (every field and default in `projects/example/brand.yaml`). Off until `modules.trials: true`.
 
 ## Why
 

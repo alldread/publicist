@@ -3,7 +3,7 @@
 Stills, carousels and designed text reels (no face) for Instagram, Facebook, TikTok and LinkedIn.
 A batch is one `concepts.json`; `build.mjs` turns it into one page; `lint.mjs` checks it;
 `scripts/ig-render.mjs` writes the files. Every taste rule here is a brand setting in brand.yaml
-`design:` (see `brand.fields.yaml`), so a brand that wants something else changes its file.
+`design:` (see `projects/example/brand.yaml`), so a brand that wants something else changes its file.
 
 ## Write the words in this order, for every piece
 

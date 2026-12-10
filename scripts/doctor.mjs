@@ -5,10 +5,11 @@
  *   node scripts/doctor.mjs                 check only; changes nothing
  *   node scripts/doctor.mjs --client <slug> also check that project's file and which of its keys are set
  *   node scripts/doctor.mjs --install       install what is missing, then check again:
- *        - the Node packages, into this plugin folder (never globally)
+ *        - the Node packages, into this plugin folder and modules/studio (never globally)
  *        - the headless browser Playwright drives (Chromium)
  *        - a private Python environment at ~/.config/publicist/venv with the packages in
- *          scripts/requirements.txt (the face finder and the um detector; a large download)
+ *          scripts/requirements.txt and every modules/<module>/requirements.txt (a large download)
+ *        - the commit check (git config core.hooksPath .githooks), when this is a git checkout
  *        - the RNNoise model clip-master.mjs uses, into ~/.config/publicist/models/
  *        - ~/.config/publicist/.env from .env.example, if there is none (readable only by you)
  *        - the projects home folder (~/Publicist/projects), where your clients' folders live
@@ -37,14 +38,30 @@ const say = m => process.stderr.write(m + '\n');
 const RNN_MODEL = getKey('RNNOISE_MODEL', path.join(CONFIG_DIR, 'models', 'bd.rnnn'));
 const RNN_URL = 'https://raw.githubusercontent.com/GregorR/rnnoise-models/master/beguiling-drafter-2018-08-30/bd.rnnn';
 const VENV_DIR = path.join(CONFIG_DIR, 'venv');
+const STUDIO = path.join(PLUGIN_ROOT, 'modules', 'studio');
+const REQUIREMENTS = [path.join(PLUGIN_ROOT, 'scripts', 'requirements.txt'), ...fs.readdirSync(path.join(PLUGIN_ROOT, 'modules')).sort()
+  .map(m => path.join(PLUGIN_ROOT, 'modules', m, 'requirements.txt')).filter(f => fs.existsSync(f))];
+const IMPORT_NAME = { 'opencv-python-headless': 'cv2', pillow: 'PIL', 'faster-whisper': 'faster_whisper' };
+const pyPackages = file => fs.readFileSync(file, 'utf8').split('\n').map(l => l.replace(/#.*/, '').trim()).filter(Boolean)
+  .map(l => l.split(/[<>=!~\[; ]/)[0].toLowerCase()).filter(Boolean);
+const isGitCheckout = () => { const r = run('git', ['-C', PLUGIN_ROOT, 'rev-parse', '--show-toplevel']); return r.status === 0 && fs.realpathSync(r.stdout.trim()) === fs.realpathSync(PLUGIN_ROOT); };
 
 // ---------- install ----------
 if (install) {
   say('[doctor] installing Node packages into the plugin folder...');
   const npm = run('npm', ['install', '--omit=dev', '--no-audit', '--no-fund'], { cwd: PLUGIN_ROOT, stdio: 'inherit' });
   if (npm.status !== 0) say('[doctor] npm install failed; is Node 20 or newer installed?');
+  if (fs.existsSync(path.join(STUDIO, 'package.json'))) {
+    say('[doctor] installing the video studio packages (Remotion) into modules/studio...');
+    const st = run('npm', ['install', '--no-audit', '--no-fund'], { cwd: STUDIO, stdio: 'inherit' });
+    if (st.status !== 0) say('[doctor] npm install in modules/studio failed; videos cannot render until it works');
+  }
   say('[doctor] installing the headless browser (Chromium)...');
   run(path.join(PLUGIN_ROOT, 'node_modules', '.bin', 'playwright'), ['install', 'chromium'], { cwd: PLUGIN_ROOT, stdio: 'inherit' });
+  if (isGitCheckout()) {
+    const hk = run('git', ['-C', PLUGIN_ROOT, 'config', 'core.hooksPath', '.githooks']);
+    say(hk.status === 0 ? '[doctor] turned on the commit check (.githooks/pre-commit runs check-clean before every commit)' : '[doctor] could not turn on the commit check');
+  }
 
   fs.mkdirSync(CONFIG_DIR, { recursive: true });
   if (!fs.existsSync(ENV_PATH)) {
@@ -52,14 +69,22 @@ if (install) {
     fs.chmodSync(ENV_PATH, 0o600);
     say(`[doctor] created ${ENV_PATH} (empty keys; fill them in)`);
   }
-  if (!noPython && !fs.existsSync(pythonBin())) {
-    const py = ['python3.12', 'python3.11', 'python3.13', 'python3'].find(p => run(p, ['--version']).status === 0);
-    if (!py) say('[doctor] no python3 found; install Python 3.11 or newer, then run --install again');
-    else {
-      say(`[doctor] creating the Python environment with ${py} (this downloads about 1 GB once)...`);
-      run(py, ['-m', 'venv', VENV_DIR], { stdio: 'inherit' });
-      run(path.join(VENV_DIR, 'bin', 'python'), ['-m', 'pip', 'install', '--upgrade', 'pip'], { stdio: 'inherit' });
-      run(path.join(VENV_DIR, 'bin', 'python'), ['-m', 'pip', 'install', '-r', path.join(PLUGIN_ROOT, 'scripts', 'requirements.txt')], { stdio: 'inherit' });
+  if (!noPython) {
+    let venvPy = fs.existsSync(pythonBin()) ? pythonBin() : null;
+    if (!venvPy) {
+      const py = ['python3.12', 'python3.11', 'python3.13', 'python3'].find(p => run(p, ['--version']).status === 0);
+      if (!py) say('[doctor] no python3 found; install Python 3.11 or newer, then run --install again');
+      else {
+        say(`[doctor] creating the Python environment with ${py} (this downloads a few GB once)...`);
+        run(py, ['-m', 'venv', VENV_DIR], { stdio: 'inherit' });
+        venvPy = path.join(VENV_DIR, 'bin', 'python');
+        run(venvPy, ['-m', 'pip', 'install', '--upgrade', 'pip'], { stdio: 'inherit' });
+      }
+    }
+    if (venvPy) for (const req of REQUIREMENTS) {
+      say(`[doctor] installing the Python packages in ${path.relative(PLUGIN_ROOT, req)}...`);
+      const r = run(venvPy, ['-m', 'pip', 'install', '-r', req], { stdio: 'inherit' });
+      if (r.status !== 0) say(`[doctor] some packages in ${path.relative(PLUGIN_ROOT, req)} did not install; the check below says which part is affected`);
     }
   }
   if (!fs.existsSync(RNN_MODEL)) {
@@ -93,6 +118,10 @@ for (const t of ['ffmpeg', 'ffprobe']) {
     add(has ? 'ok' : (f === 'arnndn' ? 'warn' : 'fail'), `ffmpeg filter ${f}`, f === 'arnndn' ? 'optional: without it clips use the built in noise filter' : 'this ffmpeg build is missing a filter the clips need; install a full build');
   }
 }
+for (const t of [['yt-dlp', 'yt-dlp', 'downloads videos and captions for research and search (on a Mac: brew install yt-dlp)']]) {
+  const r = run(tool(t[0]), ['--version']);
+  add(r.status === 0 ? 'ok' : 'fail', `${t[0]} ${r.status === 0 ? r.stdout.trim() : 'not found'}`, `install ${t[1]}: it ${t[2]}`);
+}
 for (const pkg of ['yaml', 'playwright', '@bufferapp/cli']) {
   const has = fs.existsSync(path.join(PLUGIN_ROOT, 'node_modules', pkg, 'package.json'));
   add(has ? 'ok' : 'fail', `Node package ${pkg}`, 'run: node scripts/doctor.mjs --install');
@@ -101,12 +130,20 @@ for (const pkg of ['yaml', 'playwright', '@bufferapp/cli']) {
   const has = fs.existsSync(path.join(PLUGIN_ROOT, 'node_modules', 'buffer-cli-2', 'package.json'));
   add(has ? 'ok' : 'warn', `Node package buffer-cli-2${has ? '' : ' (needed only for trial reels)'}`, 'run: node scripts/doctor.mjs --install');
 }
+{
+  const has = fs.existsSync(path.join(PLUGIN_ROOT, 'node_modules', 'googleapis', 'package.json'));
+  add(has ? 'ok' : 'warn', `Node package googleapis${has ? '' : ' (needed only for YouTube description changes in search)'}`, 'run: node scripts/doctor.mjs --install');
+}
+{
+  const has = fs.existsSync(path.join(STUDIO, 'node_modules', 'remotion', 'package.json'));
+  add(has ? 'ok' : 'fail', `video studio packages (Remotion) in modules/studio ${has ? 'installed' : 'missing'}`, 'run: node scripts/doctor.mjs --install (without them no video renders)');
+}
 try {
   const { chromium } = await import('playwright');
   const b = await chromium.launch(); await b.close();
-  add('ok', 'headless browser starts');
+  add('ok', 'Playwright Chromium (the headless browser) starts');
 } catch (e) {
-  add('fail', `headless browser does not start (${String(e.message).split('\n')[0].slice(0, 80)})`, 'run: node scripts/doctor.mjs --install');
+  add('fail', `Playwright Chromium (the headless browser) is missing or does not start (${String(e.message).split('\n')[0].slice(0, 80)})`, 'run: node scripts/doctor.mjs --install (it downloads Chromium for Playwright; pages, previews and captions need it)');
 }
 {
   const py = pythonBin();
@@ -116,6 +153,12 @@ try {
     add(light.status === 0 ? 'ok' : 'fail', `Python: opencv and numpy${light.status === 0 ? ' (' + light.stdout.trim() + ')' : ' missing'}`, 'run: node scripts/doctor.mjs --install');
     const heavy = run(py, ['-c', 'import torch, torchaudio, soundfile; print(torch.__version__)']);
     add(heavy.status === 0 ? 'ok' : 'warn', `Python: torch, torchaudio, soundfile${heavy.status === 0 ? ' (' + heavy.stdout.trim() + ')' : ' missing'}`, 'needed for the um cut (tight-edl --engine align); run --install');
+    for (const req of REQUIREMENTS.slice(1)) {
+      const mod = path.basename(path.dirname(req));
+      const names = [...new Set(pyPackages(req).map(n => IMPORT_NAME[n] || n.replace(/-/g, '_')))];
+      const missing = names.filter(n => run(py, ['-c', `import ${n}`]).status !== 0);
+      add(missing.length ? 'warn' : 'ok', `Python packages for ${mod}${missing.length ? `: missing ${missing.join(', ')}` : ''}`, `run: node scripts/doctor.mjs --install (the ${mod} module needs them)`);
+    }
   }
 }
 add(fs.existsSync(RNN_MODEL) ? 'ok' : 'warn', `RNNoise model ${fs.existsSync(RNN_MODEL) ? 'present' : 'missing'}`, 'optional: run --install to fetch it; without it clips use the built in noise filter');
@@ -130,12 +173,16 @@ if (fs.existsSync(ENV_PATH)) {
   const mode = fs.statSync(ENV_PATH).mode & 0o777;
   if (mode & 0o077) add('warn', `env file is readable by other users (mode ${mode.toString(8)})`, `run: chmod 600 "${ENV_PATH}"`);
 }
+{
+  const r = run(getKey('CLAUDE_BIN', 'claude'), ['--version']);
+  add(r.status === 0 ? 'ok' : 'fail', `Claude Code ${r.status === 0 ? r.stdout.trim() : 'not found'}`, 'install Claude Code (claude.com/claude-code), or set CLAUDE_BIN in the env file to where it is');
+}
 const need = [
-  ['BUFFER_API_KEY', 'scheduling to Buffer', 'fail'],
   ['OPENAI_API_KEY', 'word timing for clip captions', 'fail'],
-  ['SUPABASE_URL', 'hosting media for Buffer', 'fail'],
-  ['SUPABASE_SERVICE_KEY', 'hosting media for Buffer', 'fail'],
-  ['SUPABASE_BUCKET', 'hosting media for Buffer (default: publicist)', 'warn'],
+  ['BUFFER_API_KEY', 'needed to post: scheduling to Buffer', 'warn'],
+  ['SUPABASE_URL', 'needed to post: hosting media for Buffer', 'warn'],
+  ['SUPABASE_SERVICE_KEY', 'needed to post: hosting media for Buffer', 'warn'],
+  ['SUPABASE_BUCKET', 'needed to post: hosting media for Buffer (default: publicist)', 'warn'],
   ['RIVERSIDE_API_KEY', 'podcast clips from Riverside', 'warn'],
   ['VIMEO_ACCESS_TOKEN', 'clips from call recordings on Vimeo', 'warn'],
   ['GROQ_API_KEY', 'a fallback for word timing', 'warn'],
@@ -154,6 +201,8 @@ if (slug) {
       const YAML = (await import('yaml')).default;
       const data = YAML.parse(fs.readFileSync(path.join(dir, 'brand.yaml'), 'utf8')) || {};
       add('ok', `project "${slug}" loads: ${data.name || '(no name)'} (${dir})`);
+      const mods = Object.entries(data.modules || {});
+      add(mods.length ? 'ok' : 'warn', mods.length ? `modules on: ${mods.filter(([, v]) => v === true || v === 'on').map(([k]) => k).join(', ') || 'none'}` : 'no modules: list in brand.yaml', 'see projects/example/brand.yaml for the switch list');
       if (dir.startsWith(PLUGIN_ROOT)) add('warn', `project "${slug}" is the sample inside the plugin folder`, 'real clients go in the projects home; the plugin folder is replaced on update');
       for (const k of ['name', 'watermark', 'audience', 'voice', 'brand', 'channels', 'posting', 'paths']) add(data[k] ? 'ok' : 'fail', `project.${k}${data[k] ? '' : ' is missing'}`, 'see projects/example/brand.yaml for the shape');
       const vf = data.voice && data.voice.file ? path.join(dir, data.voice.file) : null;

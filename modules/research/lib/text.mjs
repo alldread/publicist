@@ -12,7 +12,7 @@
  *
  * One person's taste is a brand setting here, never a hard rule:
  *   voice.no_dashes: true          (default true)  no em dashes, en dashes or spaced hyphens
- *   voice.no_hyphens_in_cards      (default false) no hyphens at all in card text
+ *   voice.no_hyphens: true         (default false) no hyphens at all, even inside words
  *   voice.never_words: [always]    (default [])    words the person never says out loud
  *   voice.banned_phrases: [...]                    phrases that read as filler or as a machine
  *   research.topic_phrases: [...]                  multi word terms in this field that count as one word
@@ -27,7 +27,7 @@ export function houseRules(project) {
   const list = (v) => (Array.isArray(v) ? v.map(String).filter(Boolean) : []);
   return {
     noDashes: projectGet(project, 'voice.no_dashes', true) !== false,
-    noHyphensInCards: projectGet(project, 'voice.no_hyphens_in_cards', false) === true,
+    noHyphensInCards: projectGet(project, 'voice.no_hyphens', false) === true,
     neverWords: list(projectGet(project, 'voice.never_words', [])),
     bannedPhrases: list(projectGet(project, 'voice.banned_phrases', [])),
     topicPhrases: list(projectGet(project, 'research.topic_phrases', [])),

@@ -34,10 +34,11 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { getKey, loadProject, projectGet, projectKey, bufferCmd, cacheDir, wantsHelp } from '../lib/env.mjs';
+import { getKey, loadProject, projectGet, projectKey, moduleOn, bufferCmd, cacheDir, wantsHelp } from '../lib/env.mjs';
 import { offsetAt, todayIn, addDays, arrange } from './schedule.mjs';
 import { verifyStamp } from '../modules/publish/approval.mjs';
 import { trialBufferIds } from '../modules/loops/trial-ids.mjs';
+import { TEXT_KINDS } from '../modules/text-posts/push.mjs';
 
 const SELF = path.dirname(fileURLToPath(import.meta.url));
 const USAGE = 'usage: week-push.mjs <check|plan|dry|real> <gateDir> --client <slug> [--after-last] [--start YYYY-MM-DD] [--max-days N] [--allow-chat-approval]';
@@ -47,7 +48,7 @@ export const OTHER_POSTERS = {
   'long-video': 'publish it with modules/publish/youtube.mjs upload (see docs/publish.md)',
   episode: 'publish it with modules/publish/podcast/release.mjs (see /podcast)',
   recut: 'the clip loop posts it (see /cliploop)',
-  reply: 'the reply queue sends it at a human pace (see /replies)',
+  ...Object.fromEntries(TEXT_KINDS.map(k => [k, 'book it with modules/text-posts/push.mjs (see /posts book)'])),
 };
 const MATRIX_KEY = { clip: 'clip', reel: 'silent_reel', 'ig-carousel': 'carousel', 'ig-image': 'static' };
 const MODES = ['auto', 'notify', 'draft'];
@@ -351,7 +352,7 @@ async function load(gateDir, argv, { needPicks = true } = {}) {
   const built = buildPlan(data, sel, { gateDir, posting, channels, magnets: projectGet(project, 'lead_magnets', []), start, taken, maxDays });
   if (queueNote) built.notes.unshift(queueNote);
   guardPlan(built.plan, { skip: (posting.skip_days || []).map(s => String(s).toLowerCase()) });
-  // the items in this gate that are not Buffer posts (a long video, a podcast episode, a recut, a reply) have their own posters
+  // the items in this gate that are not Buffer posts (a long video, a podcast episode, a recut, a text post) have their own posters
   const own = (sel.approved || []).map(a => data.creatives.find(c => c.id === a.id)).filter(c => c && OTHER_POSTERS[c.kind]);
   for (const c of own) built.notes.push(`${c.id}: a ${c.kind} is not booked here; ${OTHER_POSTERS[c.kind]}`);
   return { project, posting, channels, data, sel, chat, ...built, start, taken, lastDay, main, hash: planHash(built.plan) };
@@ -432,7 +433,7 @@ async function main() {
   log(`real: ${res.length - bad.length} booked, ${bad.length} failed, ${missing.length} not found on read back (plan ${L.hash})`);
   showExtras();
   // trial reels: each clip's first trial goes out the day BEFORE its main post, so they are booked now
-  if (!bad.length && projectGet(L.project, 'trials.enabled')) {
+  if (!bad.length && moduleOn(L.project, 'trials', 'trials.enabled')) {
     const reg = L.calendar.filter(c => c.kind === 'clip' && !c.draft && c.channels.includes('instagram')).map(c => {
       const src = L.data.creatives.find(x => x.id === c.id);
       return { id: c.id, gateDir, mainAt: c.when, mainPostId: res.find(r => r.id === c.id && r.channel === 'instagram')?.post_id || null, file: c.files[0], caption: c.texts.instagram,
@@ -440,8 +441,8 @@ async function main() {
         planFile: src.planFile || null, duration: src.duration || null };
     });
     const regFile = path.join(gateDir, 'trials-register.json'); writeJson(regFile, reg);
-    const t = sh(process.execPath, [path.join(SELF, 'trial-ladder.mjs'), 'register', regFile, '--client', slug]);
-    const k = sh(process.execPath, [path.join(SELF, 'trial-ladder.mjs'), 'tick', '--client', slug]);
+    const t = sh(process.execPath, [path.join(SELF, '..', 'modules', 'loops', 'trial-ladder.mjs'), 'register', regFile, '--client', slug]);
+    const k = sh(process.execPath, [path.join(SELF, '..', 'modules', 'loops', 'trial-ladder.mjs'), 'tick', '--client', slug]);
     log(`trial reels: ${(t.out || t.err).split('\n').pop()}; ${(k.out || k.err).split('\n').pop()}`);
   }
   if (bad.length || missing.length) {

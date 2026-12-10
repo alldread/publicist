@@ -30,13 +30,13 @@ LinkedIn: `li-text` (a long story), `li-image` (one tall picture), `li-doc` (a 7
 - Buffer with the LinkedIn, X and (if used) Threads channels connected.
 - In the env file: `BUFFER_API_KEY`, `BUFFER_ORG_ID`, the channel ids (named in `brand.yaml`
   under `channels`), and Supabase storage for pictures, decks and videos (Buffer only takes links).
-  The full list is in `modules/text-posts/env.example`. Checking, planning and dry runs need none.
+  The full list is in `.env.example`. Checking, planning and dry runs need none.
 
 ## Settings
 
 A `text_posts:` block in `brand.yaml`: which platforms are on, the days, times and how many a day
 and a week, the character limits, whether X has Premium, and the rules. Every field and its default
-is in `modules/text-posts/brand.fields.yaml`.
+is in `projects/example/brand.yaml`.
 
 ## The commands
 

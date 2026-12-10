@@ -46,7 +46,7 @@ a 30 question set costs about a third of the figures above per week.
 ## Set it up for a client
 
 Add an `aeo:` block to the client's `brand.yaml`. The example with every field is in
-`modules/aeo/brand.fields.yaml`. The parts that matter most:
+`projects/example/brand.yaml`. The parts that matter most:
 
 - `queries`: 20 to 40 questions buyers really ask, each with a stable id. Never renumber one
   you keep, or the trend breaks. `/aeo <client> questions` helps write them.

@@ -32,8 +32,9 @@ if (!queries.length) { console.error('usage: web-search.mjs --queries \'["q1","q
 const { chromium } = await import('playwright');
 const PROFILE = path.join(cacheDir(null), 'search-profile');
 fs.mkdirSync(PROFILE, { recursive: true });
+const CHANNEL = (process.env.PAGE_SHOT_CHANNEL || 'chrome') === 'chromium' ? undefined : (process.env.PAGE_SHOT_CHANNEL || 'chrome');
 const ctx = await chromium.launchPersistentContext(PROFILE, {
-  channel: 'chrome', headless: false, viewport: { width: 1280, height: 1000 }, locale: 'en-US',
+  channel: CHANNEL, headless: false, viewport: { width: 1280, height: 1000 }, locale: 'en-US',
   ignoreDefaultArgs: ['--enable-automation'], args: ['--window-position=2000,2000', '--disable-blink-features=AutomationControlled'],
 });
 await ctx.addInitScript(() => { Object.defineProperty(navigator, 'webdriver', { get: () => undefined }); });

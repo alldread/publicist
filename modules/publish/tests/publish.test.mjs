@@ -14,12 +14,12 @@ function brand(extra = '') {
   const home = tmp('sm-home-');
   const dir = path.join(home, 'projects', 'acme'); fs.mkdirSync(dir, { recursive: true });
   const base = fs.readFileSync(path.join(ROOT, 'projects', 'example', 'brand.yaml'), 'utf8').replace(/^slug: example/m, 'slug: acme');
-  fs.writeFileSync(path.join(dir, 'brand.yaml'), `${base}\npublish:\n  youtube:\n    day: saturday\n    time: "09:00"\n    launch_swap_minutes: 60\n  phone:\n    enabled: false\n${extra}`);
+  fs.writeFileSync(path.join(dir, 'brand.yaml'), `${base}\n${extra}`);   // the example already sets publish.youtube (saturday 09:00, a 60 minute swap)
   return { PUBLICIST_HOME: home };
 }
 
 test('every publishing script answers --help without a key', () => {
-  for (const f of ['approval.mjs', 'youtube.mjs', 'youtube-studio.mjs', 'instagram.mjs', 'reminders.mjs', 'watch.mjs', 'intake.mjs', 'archive.mjs', 'phone/phone.mjs']) {
+  for (const f of ['approval.mjs', 'youtube.mjs', 'youtube-studio.mjs', 'instagram.mjs', 'reminders.mjs', 'watch.mjs', 'intake.mjs', 'archive.mjs']) {
     const r = runNode(P(f), ['--help']);
     assert.equal(r.status, 0, `${f}: ${r.stderr}`);
     assert.match(r.stdout + r.stderr, /usage/i, f);
@@ -121,16 +121,6 @@ test('youtube: dry runs work offline; every real send refuses without the page s
   assert.match(runNode(P('youtube.mjs'), ['thumbnail', 'abc', '--client', 'acme', '--file', path.join(gate, 'v1.png')], env).stderr, /needs --gate/);
 });
 
-test('youtube reply: only the approved reply, to the comment it answers', async () => {
-  const env = brand();
-  const gate = await makeGate({ items: [{ id: 'q1', kind: 'reply', caption: 'Price the slow month first.', context: { comment: 'How?', commentId: 'C1' } }], approve: ['q1'] });
-  const base = ['reply', '--client', 'acme', '--parent', 'C1', '--gate', gate, '--id', 'q1'];
-  assert.equal(runNode(P('youtube.mjs'), ['reply', '--client', 'acme', '--parent', 'C1', '--text', 'Anything.', '--dry-run'], env).status, 0);
-  assert.match(runNode(P('youtube.mjs'), [...base, '--text', 'Something the reviewer never saw.'], env).stderr, /not the reply the reviewer approved/);
-  assert.match(runNode(P('youtube.mjs'), ['reply', '--client', 'acme', '--parent', 'C2', '--gate', gate, '--id', 'q1', '--text', 'Price the slow month first.'], env).stderr, /answers comment C1, not C2/);
-  assert.match(runNode(P('youtube.mjs'), [...base, '--text', 'Price the slow month first.'], env).stderr, /no YouTube sign in|OAuth client/);
-});
-
 test('instagram: the trial values Meta takes, the caption rules, a dry run offline, and the stamp', async () => {
   const { containerParams, pollUntilFinished } = await imp('instagram.mjs');
   assert.equal(JSON.parse(containerParams({ videoUrl: 'u', trial: 'manual' }).trial_params).graduation_strategy, 'MANUAL');
@@ -152,26 +142,6 @@ test('instagram: the trial values Meta takes, the caption rules, a dry run offli
   assert.match(runNode(P('instagram.mjs'), ['publish', '--client', 'acme', '--file', path.join(notOk, 'w.mp4'), '--caption', 'x', '--gate', notOk, '--id', 'w'], env).stderr, /nobody approved it/);
   const ok = runNode(P('instagram.mjs'), [...base, '--gate', gate, '--id', 'w'], env);
   assert.equal(ok.status, 2); assert.match(ok.stderr, /Instagram is not set up/);       // approved: only the missing token stops it
-});
-
-test('phone: an entry needs an approved reel and a draft name that matches its day', async () => {
-  const { phoneEntry } = await imp('phone/phone.mjs');
-  const e = phoneEntry({ gateDir: '/g', id: 'r1', date: '2030-01-14', draftName: '0114 pricing', caption: 'Know your cost before you set a price.' });
-  assert.equal(e.draft, '0114'); assert.equal(e.status, 'drafted'); assert.match(e.captionStart, /^Know your cost/);
-  assert.throws(() => phoneEntry({ gateDir: '/g', id: 'r1', date: '2030-01-14', draftName: '0115 pricing', caption: 'Know your cost before you set a price.' }), /starts 0115/);
-  assert.throws(() => phoneEntry({ gateDir: '/g', id: 'r1', date: '2030-01-14', draftName: 'pricing', caption: 'Long enough caption here.' }), /MMDD name/);
-  const env = brand();
-  const gate = await makeGate({ items: [{ id: 'r1', kind: 'reel', assets: ['r1.mp4'], caption: 'Know your cost before you set a price.' }, { id: 'i1', kind: 'ig-image', assets: ['i1.png'], caption: 'An image caption here.' }], approve: ['r1', 'i1'] });
-  const add = id => ['add', '--client', 'acme', '--gate', gate, '--id', id, '--date', '2030-01-14', '--draft-name', '0114 pricing', '--dry-run'];
-  const ok = runNode(P('phone/phone.mjs'), add('r1'), env);
-  assert.equal(ok.status, 0, ok.stderr); assert.match(ok.stdout, /dry-run OK/);
-  assert.match(runNode(P('phone/phone.mjs'), add('i1'), env).stderr, /the phone posts reels only/);
-  const forged = await makeGate({ items: [{ id: 'r1', kind: 'reel', assets: ['r1.mp4'], caption: 'x' }], approve: ['r1'], stamped: 'forged' });
-  assert.match(runNode(P('phone/phone.mjs'), ['add', '--client', 'acme', '--gate', forged, '--id', 'r1', '--date', '2030-01-14', '--draft-name', '0114 x'], env).stderr, /written or changed by hand/);
-  assert.match(runNode(P('phone/phone.mjs'), ['run', '--client', 'acme'], env).stdout, /phone posting is off/);
-  // the python driver itself refuses to run without the node front door
-  const py = spawnSync('python3', [path.join(ROOT, P('phone/phone-publish.py'))], { encoding: 'utf8' });
-  if (!py.error) assert.equal(py.status, 1);
 });
 
 test('reminders: only the ones due in the lead window, never twice, a missed one up to an hour late', async () => {
@@ -236,15 +206,15 @@ test('schedule-jobs: labels, launchd plists, crontab lines, the brand switch, an
   const { buildJobs, isWanted, localTimes, cronLine, JOBS } = await import(path.join(ROOT, 'modules', 'loops', 'schedule-jobs.mjs'));
   const { loadProject } = await import(path.join(ROOT, 'lib', 'env.mjs'));
   const p = await loadProject('example');
-  const on = { ...p, data: { ...p.data, trials: { enabled: true }, replies: { enabled: true }, jobs: { auto: true, trials: false } } };
+  const on = { ...p, data: { ...p.data, modules: { ...p.data.modules, trials: true, intake: true }, jobs: { auto: true, trials: false } } };
   const jobs = buildJobs(on, { platform: 'darwin', node: '/usr/local/bin/node', localTz: 'America/Chicago' });
   assert.ok(jobs.every(j => j.label === `com.publicist.example.${j.job}`));
-  assert.deepEqual(jobs.filter(j => j.wanted).map(j => j.job).sort(), ['auto', 'replies']);   // the jobs block wins
-  assert.equal(isWanted(p, JOBS.find(j => j.job === 'replies')), false);
+  assert.deepEqual(jobs.filter(j => j.wanted).map(j => j.job).sort(), ['auto', 'intake']);   // the jobs block wins
+  assert.equal(isWanted(p, JOBS.find(j => j.job === 'intake')), false);
   const cl = jobs.find(j => j.job === 'cliploop');
   assert.deepEqual(cl.times, [{ Hour: 6, Minute: 15 }, { Hour: 13, Minute: 0 }]);
   assert.match(cl.plist, /<key>StartCalendarInterval<\/key>/); assert.match(cl.plist, /--client<\/string>\n {4}<string>example/);
-  assert.match(jobs.find(j => j.job === 'replies').plist, /<integer>120<\/integer>/);
+  assert.match(jobs.find(j => j.job === 'intake').plist, /<integer>900<\/integer>/);
   const own = buildJobs({ ...p, data: { ...p.data, loops: { clip_loop: { run_times: ['05:00'] } } } }, { platform: 'darwin', node: '/n', localTz: 'America/Chicago' });
   assert.deepEqual(own.find(j => j.job === 'cliploop').times, [{ Hour: 5, Minute: 0 }]);            // the brand's own run times win
   assert.deepEqual(localTimes(['06:15'], 'America/Chicago', 'America/New_York', new Date('2030-01-14T12:00:00Z')), [{ Hour: 7, Minute: 15 }]);
@@ -255,8 +225,8 @@ test('schedule-jobs: labels, launchd plists, crontab lines, the brand switch, an
     assert.equal(spawnSync('/usr/bin/plutil', ['-lint', f], { encoding: 'utf8' }).status, 0);
   }
   const before = fs.existsSync(path.join(process.env.HOME, 'Library', 'LaunchAgents')) ? fs.readdirSync(path.join(process.env.HOME, 'Library', 'LaunchAgents')).filter(f => f.includes('publicist.acme')).length : 0;
-  const pr = runNode('modules/loops/schedule-jobs.mjs', ['print', '--client', 'acme'], brand('replies:\n  enabled: true\n'));
-  assert.equal(pr.status, 0, pr.stderr); assert.match(pr.stdout, /com\.publicist\.acme\.replies/);
+  const pr = runNode('modules/loops/schedule-jobs.mjs', ['print', '--client', 'acme'], brand('jobs:\n  watch: true\n'));
+  assert.equal(pr.status, 0, pr.stderr); assert.match(pr.stdout, /com\.publicist\.acme\.watch/);
   const after = fs.existsSync(path.join(process.env.HOME, 'Library', 'LaunchAgents')) ? fs.readdirSync(path.join(process.env.HOME, 'Library', 'LaunchAgents')).filter(f => f.includes('publicist.acme')).length : 0;
   assert.equal(after, before, 'print installs nothing');
 });

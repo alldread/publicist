@@ -19,7 +19,7 @@ import { spawn } from 'node:child_process';
 import { jobDir, outDir as jobOut, readJob, readJSON, writeJSON, logosDir } from './lib/job.mjs';
 import { progress, note, main, projectId } from './lib/progress.mjs';
 import { buildPickPrompt, checkPicks, buildGraphicsPrompt, checkGraphics, problemsOf, finalize, boardEvents, styleFor, STYLES, GATE, LEN, GRAPHICS } from './lib/vert-plan-rules.mjs';
-import { claude as ask } from './lib/claude.mjs';
+import { claude as ask } from '../research/lib/claude.mjs';
 import { pngLooksLikeLogo } from './lib/logo-check.mjs';
 import { loadSettings } from './lib/settings.mjs';
 import { clientSlug } from '../../lib/env.mjs';

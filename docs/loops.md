@@ -2,16 +2,15 @@
 
 The growth loops keep learning from what you already post. Each one is off until you turn it on,
 and none of them can post anything the review page did not approve: every trial reel, test cut,
-new cut and reply goes through a review gate first, and every send checks the page's signed stamp
+and new cut goes through a review gate first, and every send checks the page's signed stamp
 (see `docs/publish.md`, "The approval stamp").
 
 | Loop | What it does | Turn it on |
 |---|---|---|
-| Trial reels | gives each approved clip up to three more chances with people who do not follow you | `trials.enabled: true` |
-| Format tests | learns which look works best for your clips, on TikTok | `loops.formats.enabled: true` |
-| Clip loop | recuts a TikTok clip where viewers leave, and tries again | `loops.clip_loop.enabled: true` |
-| Comment replies | answers YouTube comments in your voice, at a human pace | a `replies:` block, then `replies.mjs on` |
-| Auto start | starts the next week by itself when the schedule runs low | `auto.enabled: true` |
+| Trial reels | gives each approved clip up to three more chances with people who do not follow you | `modules.trials: true` |
+| Format tests | learns which look works best for your clips, on TikTok | `modules.formats: true` |
+| Clip loop | recuts a TikTok clip where viewers leave, and tries again | `modules.clip_loop: true` |
+| Auto start | starts the next week by itself when the schedule runs low | `modules.auto: true` |
 
 ## Trial reels
 
@@ -85,33 +84,9 @@ came from, and the captions stay on the right words after each cut.
 
 The method: `modules/loops/rules/clip-loop.md`.
 
-## Comment replies
-
-Comments are read from YouTube. Bait is dropped before any model sees it: anything about AI or bots,
-attempts to give it orders, "are you real" tests, links and abuse. Only a share of the rest is
-answered, at most one reply per person every 14 days, and nothing older than 7 days.
-
-Claude writes the replies from the brand's voice file, or your own trained writing model does if
-`replies.revoice_cmd` is set (the log says which). A second Claude pass and plain rules (length, no
-dashes) check them, and every reply lands on the review page as kind `reply`, under the comment it
-answers. Only replies you approve, with any edits you made on the page, join the queue.
-
-Each send checks the stamp and the exact approved words again, then posts through
-`youtube.mjs reply`. **The pacing** decides when, the way a person would:
-
-- only during waking hours, in short sittings inside a few windows a day,
-- one to four replies a sitting, a daily cap, and some days off,
-- a wait of 20 to 240 minutes after each comment.
-
-Every choice is fixed by the date or the comment id, so a day's plan never changes when the job
-runs again. `/replies <client>` drafts a batch; `replies.mjs on` and `off` switch sending; `plan 7`
-shows the week ahead; `dry` previews without sending.
-
-The method: `modules/loops/rules/replies.md`.
-
 ## Auto start
 
-With `auto.enabled: true`, the `auto` job checks every 15 minutes whether the main channel's
+With `modules.auto: true`, the `auto` job checks every 15 minutes whether the main channel's
 schedule is running low and, if so, starts the next week's run by itself. It still stops at both
 review pages: nothing is booked until you approve it.
 
@@ -129,28 +104,26 @@ node $PLUGIN/modules/loops/schedule-jobs.mjs uninstall --client <slug>   # remov
 
 A job is wanted when its setting is on. Times are in the brand's time zone and converted to your
 computer's. To force one on or off whatever the settings say, add a `jobs:` block to `brand.yaml`,
-for example `jobs: { watch: true, phone: false }`.
+for example `jobs: { watch: true, reminders: false }`.
 
 | Job | When | Wanted when |
 |---|---|---|
-| `auto` | every 15 minutes | `auto.enabled` |
-| `trials` | 07:30 and 15:30 | `trials.enabled` |
-| `formats` | 06:45 and 14:00 | `loops.formats.enabled` |
-| `cliploop` | 06:15 and 13:00 (`loops.clip_loop.run_times`) | `loops.clip_loop.enabled` |
+| `auto` | every 15 minutes | `modules.auto` |
+| `trials` | 07:30 and 15:30 | `modules.trials` |
+| `formats` | 06:45 and 14:00 | `modules.formats` |
+| `cliploop` | 06:15 and 13:00 (`loops.clip_loop.run_times`) | `modules.clip_loop` |
 | `tiktok-read` | 05:30 | only through `jobs:` (the clip loop reads TikTok itself) |
-| `replies` | every 2 minutes | a `replies:` block (sending is still off until `replies.mjs on`) |
-| `yt-swap` | every 10 minutes | `publish.youtube.launch_swap_minutes` is set |
-| `reminders` | every 5 minutes | `publish.reminders.enabled` |
-| `watch` | 08:30 | `publish.watch.enabled` |
-| `phone` | 09:00, 09:30, 10:30, 13:00 (Mac only) | `publish.phone.enabled` |
-| `intake` | every 15 minutes | `intake.enabled` |
-| `podcast-release` | every 30 minutes | `podcast.show` is set |
-| `podcast-autopilot` | 10:00 | `podcast.autopilot.enabled` |
+| `yt-swap` | every 10 minutes | `modules.youtube` and `publish.youtube.launch_swap_minutes` is set |
+| `reminders` | every 5 minutes | `modules.reminders` |
+| `watch` | 08:30 | `modules.watch` |
+| `intake` | every 15 minutes | `modules.intake` |
+| `podcast-release` | every 30 minutes | `modules.podcast` |
+| `podcast-autopilot` | 10:00 | `modules.podcast_autopilot` |
 | `podcast-latest` | every 6 hours | only through `jobs:` |
 
 Logs go to `~/.cache/publicist/<brand>/logs/<job>.log`.
 
 ## Settings and keys
 
-- Settings: `modules/loops/brand.fields.yaml` (merge into your `brand.yaml`).
-- Key names: `modules/loops/env.example`.
+- Settings: `projects/example/brand.yaml` (copy the blocks you need into your `brand.yaml`).
+- Key names: `.env.example`.

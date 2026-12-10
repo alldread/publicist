@@ -15,7 +15,7 @@ node "$PLUGIN/scripts/doctor.mjs" --install          # the publicist python
 
 Transcription needs one of: the GPU box (`GPU_HOST`, `GPU_WORKDIR`, faster-whisper in its python), `OPENAI_API_KEY` or
 `GROQ_API_KEY` (paid APIs), or faster-whisper installed on this computer (`LONG_FORM_TRANSCRIBE=local`). Every key is in
-`modules/long-form/env.example`; every brand field in `modules/long-form/brand.fields.yaml`.
+`.env.example`; every brand field in `projects/example/brand.yaml`.
 
 ## Run it
 

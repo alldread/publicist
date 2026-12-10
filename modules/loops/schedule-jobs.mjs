@@ -11,7 +11,7 @@
  *
  * Labels: com.publicist.<slug>.<job>. Logs: <cache>/<slug>/logs/<job>.log.
  * A job is wanted when its brand setting is on (the table below). The brand can force one on or off with a
- * `jobs:` block, for example  jobs: { podcast-latest: true, replies: false }.
+ * `jobs:` block, for example  jobs: { podcast-latest: true, watch: false }.
  * Times are in the brand's zone (posting.timezone) and are turned into this computer's clock when installed.
  * If the two zones change clocks on different days, install again after the change.
  * Every job only does what its own switch and the review page allow: installing a job never approves anything.
@@ -21,30 +21,27 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { loadProject, projectGet, clientSlug, cacheDir, ENV_PATH, PLUGIN_ROOT, wantsHelp } from '../../lib/env.mjs';
+import { loadProject, projectGet, moduleOn, clientSlug, cacheDir, ENV_PATH, PLUGIN_ROOT, wantsHelp } from '../../lib/env.mjs';
 import { makeClock, defaultZone } from '../../lib/clock.mjs';
 
 const USAGE = 'usage: schedule-jobs.mjs list|print|install|uninstall --client <slug> [--json]';
-const on = (p, key) => Boolean(projectGet(p, key));
 
 /**
  * The jobs. cmd: the script (relative to the plugin) and its arguments (--client is added).
  * when: { every: minutes } or { at: ['HH:MM', ...], setting?: a brand key that overrides at } in the brand's zone. wanted(project): the default switch.
  */
 export const JOBS = [
-  { job: 'auto', what: 'starting the next week by itself', cmd: ['scripts/week-auto.mjs', 'tick'], when: { every: 15 }, wanted: p => on(p, 'auto.enabled') },
-  { job: 'trials', what: 'booking trial reels as they come due and reading their numbers back', cmd: ['modules/loops/trial-ladder.mjs', 'tick'], when: { at: ['07:30', '15:30'] }, wanted: p => on(p, 'trials.enabled') },
-  { job: 'formats', what: 'the format test', cmd: ['modules/loops/format-lab.mjs', 'tick'], when: { at: ['06:45', '14:00'] }, wanted: p => on(p, 'loops.formats.enabled') },
-  { job: 'cliploop', what: 'the TikTok retention clip loop', cmd: ['modules/loops/clip-loop.mjs', 'tick'], when: { at: ['06:15', '13:00'], setting: 'loops.clip_loop.run_times' }, wanted: p => on(p, 'loops.clip_loop.enabled') },
+  { job: 'auto', what: 'starting the next week by itself', cmd: ['scripts/week-auto.mjs', 'tick'], when: { every: 15 }, wanted: p => moduleOn(p, 'auto', 'auto.enabled') },
+  { job: 'trials', what: 'booking trial reels as they come due and reading their numbers back', cmd: ['modules/loops/trial-ladder.mjs', 'tick'], when: { at: ['07:30', '15:30'] }, wanted: p => moduleOn(p, 'trials', 'trials.enabled') },
+  { job: 'formats', what: 'the format test', cmd: ['modules/loops/format-lab.mjs', 'tick'], when: { at: ['06:45', '14:00'] }, wanted: p => moduleOn(p, 'formats', 'loops.formats.enabled') },
+  { job: 'cliploop', what: 'the TikTok retention clip loop', cmd: ['modules/loops/clip-loop.mjs', 'tick'], when: { at: ['06:15', '13:00'], setting: 'loops.clip_loop.run_times' }, wanted: p => moduleOn(p, 'clip_loop', 'loops.clip_loop.enabled') },
   { job: 'tiktok-read', what: 'an extra nightly read of TikTok numbers (the clip loop tick reads them too)', cmd: ['modules/loops/tiktok-metrics.mjs', 'all'], when: { at: ['05:30'] }, wanted: () => false },
-  { job: 'replies', what: 'sending approved comment replies at a human pace', cmd: ['modules/loops/replies.mjs', 'tick'], when: { every: 2 }, wanted: p => projectGet(p, 'replies') != null },
-  { job: 'yt-swap', what: 'the launch hour title and thumbnail change', cmd: ['modules/publish/youtube.mjs', 'swap'], when: { every: 10 }, wanted: p => projectGet(p, 'publish.youtube.launch_swap_minutes') != null },
-  { job: 'reminders', what: 'reminders for posts finished by hand', cmd: ['modules/publish/reminders.mjs'], when: { every: 5 }, wanted: p => on(p, 'publish.reminders.enabled') },
-  { job: 'watch', what: 'the daily check for dropped balls', cmd: ['modules/publish/watch.mjs'], when: { at: ['08:30'] }, wanted: p => on(p, 'publish.watch.enabled') },
-  { job: 'phone', what: 'posting drafts from the spare iPhone', cmd: ['modules/publish/phone/phone.mjs', 'run'], when: { at: ['09:00', '09:30', '10:30', '13:00'] }, wanted: p => on(p, 'publish.phone.enabled'), macOnly: true },
-  { job: 'intake', what: 'picking up new recordings', cmd: ['modules/publish/intake.mjs', 'run'], when: { every: 15 }, wanted: p => on(p, 'intake.enabled') },
-  { job: 'podcast-release', what: 'releasing approved podcast episodes on their day', cmd: ['modules/publish/podcast/release.mjs', 'run'], when: { every: 30 }, wanted: p => Boolean(projectGet(p, 'podcast.show')) },
-  { job: 'podcast-autopilot', what: 'preparing new podcast episodes for review', cmd: ['modules/publish/podcast/autopilot.mjs', 'tick'], when: { at: ['10:00'] }, wanted: p => on(p, 'podcast.autopilot.enabled') },
+  { job: 'yt-swap', what: 'the launch hour title and thumbnail change', cmd: ['modules/publish/youtube.mjs', 'swap'], when: { every: 10 }, wanted: p => moduleOn(p, 'youtube', null, true) && projectGet(p, 'publish.youtube.launch_swap_minutes') != null },
+  { job: 'reminders', what: 'reminders for posts finished by hand', cmd: ['modules/publish/reminders.mjs'], when: { every: 5 }, wanted: p => moduleOn(p, 'reminders', 'publish.reminders.enabled') },
+  { job: 'watch', what: 'the daily check for dropped balls', cmd: ['modules/publish/watch.mjs'], when: { at: ['08:30'] }, wanted: p => moduleOn(p, 'watch', 'publish.watch.enabled') },
+  { job: 'intake', what: 'picking up new recordings', cmd: ['modules/publish/intake.mjs', 'run'], when: { every: 15 }, wanted: p => moduleOn(p, 'intake', 'intake.enabled') },
+  { job: 'podcast-release', what: 'releasing approved podcast episodes on their day', cmd: ['modules/publish/podcast/release.mjs', 'run'], when: { every: 30 }, wanted: p => moduleOn(p, 'podcast', 'podcast.show') },
+  { job: 'podcast-autopilot', what: 'preparing new podcast episodes for review', cmd: ['modules/publish/podcast/autopilot.mjs', 'tick'], when: { at: ['10:00'] }, wanted: p => moduleOn(p, 'podcast_autopilot', 'podcast.autopilot.enabled') },
   { job: 'podcast-latest', what: 'the newest episode pointer', cmd: ['modules/publish/podcast/latest.mjs', 'run'], when: { every: 360 }, wanted: () => false },
 ];
 
@@ -109,7 +106,7 @@ export function cronLine({ args, when, times, logFile }) {
 }
 
 /** Everything install would do, worked out without touching the disk. */
-export function buildJobs(project, { platform = process.platform, node = process.execPath, localTz } = {}) {
+export function buildJobs(project, { node = process.execPath, localTz } = {}) {
   const tz = defaultZone(project);
   const logs = path.join(cacheDir(project.slug), 'logs');
   const pathEnv = [...new Set([path.dirname(node), '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin'])].join(':');
@@ -119,7 +116,7 @@ export function buildJobs(project, { platform = process.platform, node = process
     const at = j.when.setting ? (projectGet(project, j.when.setting) || j.when.at) : j.when.at;
     const times = at ? localTimes(at, tz, localTz) : null;
     const logFile = path.join(logs, `${j.job}.log`);
-    const wanted = isWanted(project, j) && !(j.macOnly && platform !== 'darwin');
+    const wanted = isWanted(project, j);
     return { ...j, label, args, times, logFile, wanted, plist: plist({ label, args, when: j.when, times, logFile, envPath: ENV_PATH, pathEnv }), cron: cronLine({ args, when: j.when, times, logFile }) };
   });
 }

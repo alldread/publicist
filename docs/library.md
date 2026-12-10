@@ -40,7 +40,7 @@ runs on your Claude plan (roughly one call per file, more for long files that ne
 
 ## How to run it
 
-Set `library.roots` (and optionally `library.sources`) in brand.yaml (fields: `modules/library/brand.fields.yaml`).
+Set `library.roots` (and optionally `library.sources`) in brand.yaml (fields: `projects/example/brand.yaml`).
 Then:
 
 ```

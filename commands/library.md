@@ -18,7 +18,7 @@ Arguments: `$ARGUMENTS`
 
 `node "$PLUGIN/modules/library/footage.mjs" stats --client <slug>`: files, hours, transcribed, tagged. If there is
 no inventory yet and `library.roots` is empty in brand.yaml, ask where their footage lives and write the folders into
-brand.yaml (`modules/library/brand.fields.yaml` shows the fields).
+brand.yaml (`projects/example/brand.yaml` shows the fields).
 
 ## refresh
 

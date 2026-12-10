@@ -1,6 +1,6 @@
 # The TikTok retention clip loop: the method
 
-The code is `modules/loops/clip-loop.mjs` (the judge and the booking), `clip-lab.mjs` (the numbers) and `tiktok-metrics.mjs` (the reader). This file is the why and the rules. Settings live under `loops.clip_loop` in the brand file (see `brand.fields.yaml`).
+The code is `modules/loops/clip-loop.mjs` (the judge and the booking), `clip-lab.mjs` (the numbers) and `tiktok-metrics.mjs` (the reader). This file is the why and the rules. Settings live under `loops.clip_loop` in the brand file (see `projects/example/brand.yaml`).
 
 ## What it is for
 

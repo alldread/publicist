@@ -57,7 +57,7 @@ Arguments: `$ARGUMENTS`
    short title lowercased with spaces turned into single hyphens), editor notes, status.
    Each close ends with ONE pointer from `scripts.close_pointers`, rotated so no two scripts in
    the batch share one. Facts only from the brief and the person's own words; never invent a
-   story, a quote or a number. House style from brand.yaml (`voice.*`, `scripts.no_hyphens`,
+   story, a quote or a number. House style from brand.yaml (`voice.*`, `voice.no_hyphens`,
    `scripts.banned_patterns`). You may hand one script to each helper agent (give it the voice
    file, the QC method, the brief, its one idea, its angle and exclusive material, and one line
    on what the other scripts cover, "stay off their ground"); otherwise write them in turn.

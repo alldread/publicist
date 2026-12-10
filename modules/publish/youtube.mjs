@@ -2,7 +2,7 @@
 /**
  * youtube.mjs: everything Publicist does on YouTube, straight through the YouTube Data API v3
  * (no extra packages: plain HTTPS calls). Long videos, podcast episodes, thumbnails, the launch hour
- * swap, and reading and answering comments.
+ * swap, and reading comments.
  *
  * One time setup (the docs walk through it, docs/publish.md "YouTube"):
  *   1. In Google Cloud, turn on "YouTube Data API v3" and make an OAuth client of type "Desktop app".
@@ -31,11 +31,10 @@
  *                                  publish.youtube.launch_swap_minutes, change its launch title and thumbnail to the
  *                                  pair it keeps (both were on the approved item). Run by the scheduled job.
  *   thumbnail <videoId> --file <img>    set a custom thumbnail (the file must be an approved file of the item)
- *   reply --parent <commentId> --text "..."   answer a comment as the channel (the text must be the approved reply)
  *   make-public <videoId>          make an approved, already uploaded private video public now
  *
  * Every upload checks first that the sign in is the brand's channel (publish.youtube.channel_id_env) when one is set.
- * Quota: an upload costs 1,600 of the 10,000 daily units, a thumbnail 50, a comment reply 50, a read 1.
+ * Quota: an upload costs 1,600 of the 10,000 daily units, a thumbnail 50, a read 1.
  * Tests: modules/publish/tests/publish.test.mjs
  */
 import fs from 'node:fs';
@@ -54,7 +53,7 @@ const UPLOAD = 'https://www.googleapis.com/upload/youtube/v3';
 const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 const USAGE = `usage: youtube.mjs <command> --client <slug> [...]
   reads:  auth | whoami | status <videoId> | comments [--days 8] | next-slot | list
-  sends:  upload --file f --title t ... | schedule <gateDir> --id <id> | swap | thumbnail <videoId> --file f | reply --parent <commentId> --text "..." | make-public <videoId>
+  sends:  upload --file f --title t ... | schedule <gateDir> --id <id> | swap | thumbnail <videoId> --file f | make-public <videoId>
   every send takes --gate <review folder> --id <item id> (or --dry-run, which needs no key and sends nothing)`;
 
 // ---- pure parts (tested) ------------------------------------------------------------------------------------
@@ -319,7 +318,7 @@ async function cmdSchedule(project, flag, argv, { dry }, gateArg) {
   const { keep, launch } = launchPair(item);
   const first = launch || keep;
   const thumbOf = t => (t ? (path.isAbsolute(t) ? t : path.join(gateDir, t)) : null);
-  const req = uploadRequest({ title: first.title, description, categoryId: yt.category_id || '22', privacy: 'private', publishAt: slot.publishAt, notify: config.notifySubscribers });
+  const req = uploadRequest({ title: first.title, description, categoryId: yt.category_id || projectGet(project, 'posting.youtube_category_id') || '22', privacy: 'private', publishAt: slot.publishAt, notify: config.notifySubscribers });
   const swapMin = Number(yt.launch_swap_minutes ?? 60);
   if (dry) {
     console.log(`DRY RUN: schedule ${ap.id}. Nothing is uploaded or written.`);
@@ -380,29 +379,6 @@ async function cmdThumbnail(project, flag, argv, { dry }, videoId) {
   console.log(`thumbnail set on ${videoId}`);
 }
 
-/** The caption (or reply text) the reviewer approved: their edit on the page wins over the draft. */
-export function approvedCaption(gateDir, id) {
-  const data = readJson(path.join(gateDir, 'data.json'), {});
-  const sel = readJson(path.join(gateDir, 'selections.json'), {});
-  const item = (data.creatives || []).find(c => c.id === id) || {};
-  const a = (sel.approved || []).find(x => x.id === id) || {};
-  return String(typeof a.caption === 'string' && a.caption.trim() ? a.caption : item.caption || '').trim();
-}
-
-async function cmdReply(project, flag, argv, { dry }) {
-  const parent = flag('parent'); const text = String(flag('text-file') ? fs.readFileSync(flag('text-file'), 'utf8') : flag('text') || '').trim();
-  if (!parent || !text) throw new Error('reply needs --parent <commentId> --text "..."');
-  if (text.length > 600) throw new Error('the reply is longer than 600 characters');
-  if (dry) { console.log(`DRY RUN: would reply to ${parent}: ${text}\ndry-run OK`); return; }
-  const ap = approvalArgs(argv);
-  const { item } = requireApproval(ap);
-  if (item.kind !== 'reply') throw new Error(`"${ap.id}" is a ${item.kind}, not a reply`);
-  if (item.context?.commentId && item.context.commentId !== parent) throw new Error(`the approved reply answers comment ${item.context.commentId}, not ${parent}`);
-  if (!ap.allowChat && approvedCaption(path.resolve(ap.gateDir), ap.id) !== text) throw new Error('the text is not the reply the reviewer approved; nothing was posted');
-  const r = await api(project, 'POST', '/comments?part=snippet', { body: { snippet: { parentId: parent, textOriginal: text } } });
-  console.log(r.data.id);
-}
-
 /** Make an approved, already uploaded video public now (the podcast release uses this when go_public is auto). */
 async function cmdMakePublic(project, flag, argv, { dry }, videoId) {
   if (!videoId) throw new Error('make-public needs <videoId>');
@@ -445,7 +421,7 @@ async function cmdComments(project, flag) {
 async function main() {
   const argv = process.argv.slice(2);
   if (wantsHelp(argv) || !argv.length) { console.log(USAGE); return; }
-  const VALUE = new Set(['client', 'file', 'title', 'description', 'description-file', 'tags', 'thumbnail', 'privacy', 'publish-at', 'category', 'playlist-env', 'gate', 'id', 'days', 'max', 'parent', 'text', 'text-file', 'port']);
+  const VALUE = new Set(['client', 'file', 'title', 'description', 'description-file', 'tags', 'thumbnail', 'privacy', 'publish-at', 'category', 'playlist-env', 'gate', 'id', 'days', 'max', 'port']);
   const flag = n => { const i = argv.indexOf(`--${n}`); if (i >= 0) return argv[i + 1] != null && !argv[i + 1].startsWith('--') ? argv[i + 1] : true; const eq = argv.find(a => a.startsWith(`--${n}=`)); return eq ? eq.slice(n.length + 3) : null; };
   const pos = argv.filter((a, i) => !a.startsWith('--') && !(i > 0 && argv[i - 1].startsWith('--') && VALUE.has(argv[i - 1].slice(2))));
   const [cmd, arg] = pos;
@@ -463,7 +439,6 @@ async function main() {
     case 'schedule': return cmdSchedule(project, flag, argv, { dry }, arg);
     case 'swap': return cmdSwap(project, flag, argv, { dry });
     case 'thumbnail': return cmdThumbnail(project, flag, argv, { dry }, arg);
-    case 'reply': return cmdReply(project, flag, argv, { dry });
     case 'make-public': return cmdMakePublic(project, flag, argv, { dry }, arg);
     default: console.error(USAGE); process.exit(1);
   }

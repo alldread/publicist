@@ -32,7 +32,7 @@ under a floor of 200) and an Apify token (`APIFY_TOKEN`, pay per use, usually we
 5 dollars a month). Without them the run says "degraded" and works on the free sources.
 
 **The method** is in `modules/research/rules/trend-radar.md`. Brand settings live under
-`research.radar` in brand.yaml (see `modules/research/brand.fields.yaml`): the query bank,
+`research.radar` in brand.yaml (see `projects/example/brand.yaml`): the query bank,
 the host's native moves, the banned moves, the caps.
 
 ## The podcast topic radar (`/podradar`)

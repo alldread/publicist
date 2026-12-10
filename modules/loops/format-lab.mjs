@@ -37,7 +37,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { PLUGIN_ROOT, loadProject, projectGet, projectKey, getKey, cacheDir, tool, wantsHelp } from '../../lib/env.mjs';
+import { PLUGIN_ROOT, loadProject, projectGet, projectKey, moduleOn, getKey, cacheDir, tool, wantsHelp } from '../../lib/env.mjs';
 import { jsonStore } from '../../lib/store.mjs';
 import { makeClock, defaultZone } from '../../lib/clock.mjs';
 import { loadTrialState } from './trial-ids.mjs';
@@ -57,7 +57,7 @@ export function labConfig(project) {
   const tz = defaultZone(project);
   const skip = (projectGet(project, 'posting.skip_days', []) || []).map(s => String(s).toLowerCase());
   return {
-    enabled: !!f.enabled, channel: f.channel || 'tiktok', tz, skip, weekdays: [0, 1, 2, 3, 4, 5, 6].filter(d => !skip.includes(DAYS[d])),
+    enabled: moduleOn(project, 'formats', 'loops.formats.enabled'), channel: f.channel || 'tiktok', tz, skip, weekdays: [0, 1, 2, 3, 4, 5, 6].filter(d => !skip.includes(DAYS[d])),
     times: f.times || DEFAULTS.times, trialTimes: f.ig_trial_times || DEFAULTS.trialTimes, lookahead: Number(f.lookahead_days ?? DEFAULTS.lookahead),
     pairsNeeded: Number(f.pairs_needed ?? DEFAULTS.pairsNeeded), winsNeeded: Number(f.wins_needed ?? DEFAULTS.winsNeeded), armMinPosts: Number(f.min_posts_per_format ?? DEFAULTS.armMinPosts),
     renderCmd: f.render_cmd || null, tagEnv: f.buffer_tag_env || null, configFile: f.config ? (path.isAbsolute(f.config) ? f.config : path.join(project.dir, f.config)) : path.join(SELF, 'format-lab', 'formats.json'),
@@ -394,7 +394,7 @@ export async function main(argv = process.argv.slice(2)) {
     for (const p of state.posts.slice(-20)) console.log(`   ${String(p.postedAt || p.failed || (p.review ? 'at review' : p.mp4 ? 'made' : 'to make')).slice(0, 25).padEnd(26)} ${p.slug}`);
     return;
   }
-  if (!cfg.enabled) { log(`off for ${project.slug}: nothing made or booked (set loops.formats.enabled: true in brand.yaml)`); return; }
+  if (!cfg.enabled) { log(`off for ${project.slug}: nothing made or booked (set modules.formats: true in brand.yaml)`); return; }
   if (!projectGet(project, `channels.${cfg.channel}`)) { log(`the brand has no "${cfg.channel}" channel; set loops.formats.channel to one of its channels`); return; }
 
   // open new posts for the look ahead window

@@ -178,7 +178,7 @@ everything wait as a draft.
 All three are off for a new client. Ask Claude to turn one on ("turn on trial reels for
 harbor-dental") or change the client's `brand.yaml` yourself.
 
-**Trial reels** (`trials.enabled: true`). Instagram can show a reel to people who do not
+**Trial reels** (`modules.trials: true`). Instagram can show a reel to people who do not
 follow the account before followers see it. With this on, every scheduled clip goes out
 up to three more times that way: the day before its main post, zoomed in a little a week
 later, and with a different hook a week after that. One thing changes each time, so you
@@ -186,7 +186,7 @@ learn what the change did. Followers never see the trials, and they do not take 
 your calendar. It roughly triples the reels Buffer publishes on Instagram for that
 client, so start with one client.
 
-**The week that starts by itself** (`auto.enabled: true`, then ask Claude to "install auto
+**The week that starts by itself** (`modules.auto: true`, then ask Claude to "install auto
 start for harbor-dental"). A small job on your computer checks the client's Buffer
 calendar. Four days before the last scheduled post it runs the whole week with nobody at
 the keyboard, skips Gate 1, and notifies you when Gate 2 is ready. You approve on the

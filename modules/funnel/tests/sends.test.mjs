@@ -32,7 +32,7 @@ test('nothing goes out before the page is submitted, or when the submit was type
   const r = recorder();
   await assert.rejects(sendApproved(dir, r.fn, { say: quiet }), /nothing was submitted/);
   fs.writeFileSync(path.join(dir, 'selections.json'), JSON.stringify({ approved: [{ id: 'm1' }] }));
-  await assert.rejects(sendApproved(dir, r.fn, { say: quiet }), /no review page stamp/);
+  await assert.rejects(sendApproved(dir, r.fn, { say: quiet }), /carries no stamp/);
   fs.writeFileSync(path.join(dir, 'selections.json'), JSON.stringify({ approved: [{ id: 'm1' }], _submitted: { via: 'review-server', at: 'now', sig: 'f'.repeat(64) } }));
   await assert.rejects(sendApproved(dir, r.fn, { say: quiet }), /does not match/);
   // a genuine stamp, then someone adds an item to the approved list by hand

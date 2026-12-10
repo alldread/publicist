@@ -187,7 +187,7 @@ async function cmdGate(project, cfg) {
   const q = load(project.slug);
   const releaseOn = nextDate(q, cfg, NOW);
   const data = {
-    mode: 'creative',
+    mode: 'send',
     client: project.data.name || project.slug,
     dateline: `${cfg.show}, episode ${flag('number')}`,
     note: `A podcast episode. Approving it lets it be staged (Captivate draft${flag('video') ? ', YouTube private' : ''}) and released on ${pretty(releaseOn)} at ${cfg.time}. Check the title, the show notes and the start and end of the audio.`,

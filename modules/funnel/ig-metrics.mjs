@@ -21,8 +21,8 @@
  *   --dry-run   reads happen, nothing is written or sent; with no token it says what it would do
  *   --client <slug>
  *
- * Keys (names from brand.yaml funnel.instagram): token_env (default IG_ACCESS_TOKEN) and
- * user_id_env (default IG_USER_ID, the Instagram business account id). Never printed.
+ * Keys (names from brand.yaml publish.instagram): token_env and user_id_env (the Instagram
+ * business account id). Never printed.
  * Exit codes: 0 ok, 1 error, 2 setup missing, 3 partial (no token yet, or one of several steps failed).
  */
 import path from 'node:path';
@@ -104,8 +104,8 @@ async function main() {
   const ctx = await funnelContext();
   const { project, registry, clock } = ctx;
   const db = openDb(project.slug);
-  const tokenName = projectGet(project, 'funnel.instagram.token_env', 'IG_ACCESS_TOKEN');
-  const userName = projectGet(project, 'funnel.instagram.user_id_env', 'IG_USER_ID');
+  const tokenName = projectGet(project, 'publish.instagram.token_env', projectGet(project, 'funnel.instagram.token_env', 'IG_ACCESS_TOKEN'));
+  const userName = projectGet(project, 'publish.instagram.user_id_env', projectGet(project, 'funnel.instagram.user_id_env', 'IG_USER_ID'));
   const token = getKey(tokenName), igId = getKey(userName);
   const ownHandle = String(projectGet(project, 'handles.instagram', '') || '').replace(/^@/, '').toLowerCase();
   const excluded = new Set([ownHandle, ...testUsers(project)].filter(Boolean));

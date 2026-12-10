@@ -26,11 +26,11 @@
  * and a note says so.
  */
 import fs from 'node:fs';
+import { pathToFileURL } from 'node:url';
 import { loadProject, projectGet, wantsHelp } from '../lib/env.mjs';
 
 const USAGE = 'usage: schedule.mjs --client <slug> (--items <approved.json> | --clips N --text N) [--start YYYY-MM-DD] [--max-days N] [--json]';
 const argv = process.argv.slice(2);
-if (wantsHelp(argv)) { console.log(USAGE); process.exit(0); }
 const flag = (n, d) => { const i = argv.findIndex(x => x === `--${n}` || x.startsWith(`--${n}=`)); if (i < 0) return d; const a = argv[i]; return a.includes('=') ? a.slice(n.length + 3) : (argv[i + 1] ?? true); };
 const die = m => { console.error(`error: ${m}`); process.exit(1); };
 
@@ -97,6 +97,7 @@ export function build({ items, order, tz, time, skip, start, maxDays }) {
 }
 
 async function main() {
+  if (wantsHelp(argv)) { console.log(USAGE); process.exit(0); }
   let project;
   try { project = await loadProject(); } catch (e) { die(e.message); }
   const tz = projectGet(project, 'posting.timezone');
@@ -132,4 +133,4 @@ async function main() {
   if (out.notes.length) console.log('\n' + out.notes.map(n => `  note: ${n}`).join('\n'));
 }
 
-if (import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith('schedule.mjs')) await main();
+if (import.meta.url === pathToFileURL(process.argv[1] || '').href) await main();

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * week-auto.mjs: starts a client's next week by itself when their schedule is running out.
- * Off unless the project says `auto.enabled: true` AND the job is installed (`install` below).
+ * Off unless the project says `modules.auto: true` AND the job is installed (`install` below).
  *
  * The loop, one small step per tick (the installed job runs a tick every 15 minutes):
  *   idle     the last scheduled post is `auto.start_days` away or closer -> start the run
@@ -30,7 +30,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { getKey, loadProject, projectGet, projectKey, cacheDir, PLUGIN_ROOT, ENV_PATH, wantsHelp } from '../lib/env.mjs';
+import { getKey, loadProject, projectGet, projectKey, moduleOn, cacheDir, PLUGIN_ROOT, ENV_PATH, wantsHelp } from '../lib/env.mjs';
 import { todayIn, addDays } from './schedule.mjs';
 import { verifyStamp } from '../modules/publish/approval.mjs';
 
@@ -147,7 +147,7 @@ async function ctx() {
   const tz = projectGet(project, 'posting.timezone');
   if (!tz) throw new Error(`project "${slug}" has no posting.timezone`);
   const port = Number(a.port || 7850);
-  return { project, slug, dir, tz, port, enabled: !!a.enabled, startDays: Number(a.start_days ?? 4), model: String(a.model || 'opus'), listen: String(a.listen || '127.0.0.1'),
+  return { project, slug, dir, tz, port, enabled: moduleOn(project, 'auto', 'auto.enabled'), startDays: Number(a.start_days ?? 4), model: String(a.model || 'opus'), listen: String(a.listen || '127.0.0.1'),
     reviewUrl: String(a.review_url || `http://localhost:${port}/`), extraTools: Array.isArray(a.extra_tools) ? a.extra_tools.map(String) : [],
     STATE: path.join(dir, 'state.json'), LOG: path.join(dir, 'auto.log'), name: project.data.name || slug,
     gateDir: runDate => path.join(cacheDir(slug), 'gates', `${runDate}-gate2`) };
@@ -212,7 +212,7 @@ function serve(C, gateDir, s) {
 
 async function tick(C, dry) {
   const log = (...a) => { const line = `[week-auto] ${a.join(' ')}`; console.log(line); if (!dry) { fs.mkdirSync(C.dir, { recursive: true }); fs.appendFileSync(C.LOG, `${new Date().toISOString()} ${line}\n`); } };
-  if (!C.enabled) { console.log(`[week-auto] off for ${C.slug} (set auto.enabled: true in brand.yaml)`); return; }
+  if (!C.enabled) { console.log(`[week-auto] off for ${C.slug} (set modules.auto: true in brand.yaml)`); return; }
   const s = readJson(C.STATE, { phase: 'idle' });
   const gateDir = s.runDate ? C.gateDir(s.runDate) : null;
   const runFile = s.mode ? readJson(path.join(C.dir, `run-${s.mode}.json`)) : null;
@@ -225,8 +225,8 @@ async function tick(C, dry) {
   const step = nextStep(s, facts);
   log(`${s.phase || 'idle'} -> ${step.do}: ${step.why}`);
   // once a day: the trial reels that have come due (their own switch decides whether anything is booked)
-  if (!dry && projectGet(C.project, 'trials.enabled') && (!s.trialTickAt || Date.now() - Date.parse(s.trialTickAt) > 20 * 3600000)) {
-    const t = sh(process.execPath, [path.join(SELF, 'trial-ladder.mjs'), 'tick', '--client', C.slug]); log(`trial reels: ${(t.out || t.err).split('\n').pop()}`);
+  if (!dry && moduleOn(C.project, 'trials', 'trials.enabled') && (!s.trialTickAt || Date.now() - Date.parse(s.trialTickAt) > 20 * 3600000)) {
+    const t = sh(process.execPath, [path.join(SELF, '..', 'modules', 'loops', 'trial-ladder.mjs'), 'tick', '--client', C.slug]); log(`trial reels: ${(t.out || t.err).split('\n').pop()}`);
     s.trialTickAt = new Date().toISOString(); writeJson(C.STATE, s);
   }
   if (dry || step.do === 'wait') return;
@@ -277,7 +277,7 @@ async function main() {
     const s = readJson(C.STATE, { phase: 'idle' });
     const got = await bufferLastDay(C); const lastDay = got === null ? (s.calLastDay ?? null) : got === 'none' ? null : got;
     const left = daysLeft(lastDay, todayIn(C.tz));
-    console.log(`${C.name}: auto start is ${C.enabled ? 'ON' : 'OFF (auto.enabled in brand.yaml)'}`);
+    console.log(`${C.name}: auto start is ${C.enabled ? 'ON' : 'OFF (modules.auto in brand.yaml)'}`);
     console.log(`phase: ${s.phase || 'idle'}${s.runDate ? ` (run ${s.runDate})` : ''}`);
     console.log(`last scheduled post: ${lastDay || 'none'}${lastDay ? ` (${left} day(s) left)` : ''}${got === null ? ', Buffer could not be read' : ', read from Buffer'}`);
     if ((s.phase || 'idle') === 'idle' && lastDay) console.log(left <= C.startDays ? 'the next tick starts a run' : `the next run starts ${addDays(lastDay, -C.startDays)}`);
@@ -299,7 +299,7 @@ async function main() {
     const plist = launchdPlist({ label, node: process.execPath, script: path.join(SELF, 'week-auto.mjs'), slug: C.slug, logFile: C.LOG, envPath: ENV_PATH });
     if (argv.includes('--print')) { console.log(plist); return; }
     if (process.platform !== 'darwin') { console.log(`This machine is not a Mac. Add this line to cron (crontab -e) to run a tick every 15 minutes:\n*/15 * * * * PUBLICIST_ENV="${ENV_PATH}" "${process.execPath}" "${path.join(SELF, 'week-auto.mjs')}" tick --client ${C.slug} >> "${C.LOG}" 2>&1`); return; }
-    if (!C.enabled) throw new Error(`auto.enabled is not true in ${C.slug}'s brand.yaml. Turn it on there first, so installing the job is a second, deliberate step`);
+    if (!C.enabled) throw new Error(`modules.auto is not true in ${C.slug}'s brand.yaml. Turn it on there first, so installing the job is a second, deliberate step`);
     fs.mkdirSync(C.dir, { recursive: true }); fs.mkdirSync(path.dirname(plistPath), { recursive: true }); fs.writeFileSync(plistPath, plist);
     const uid = process.getuid();
     sh('/bin/launchctl', ['bootout', `gui/${uid}/${label}`]);

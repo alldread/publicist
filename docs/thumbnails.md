@@ -30,7 +30,7 @@ API, paid): `node "$PLUGIN/scripts/transcribe-words.mjs" talk.mp4 > talk.words.j
 ## What comes out
 
 `thumbs/thumb-1.jpg` to `thumb-6.jpg`, `concepts.json` (each thumbnail's words, the line that pays it off and when it
-is said), `packs.json` (launch: the title and thumbnail for the first `thumbnails.launch_minutes`; settle: the pair it
+is said), `packs.json` (launch: the title and thumbnail for the first `publish.youtube.launch_swap_minutes`; settle: the pair it
 keeps, in the research look whose turn it is), `faces-sheet.jpg` (the faces it found).
 
 Nothing is uploaded. Swapping the launch pair for the settle pair an hour after the video is public is the publish
@@ -43,8 +43,8 @@ gradient instead of paintings. A long form job's video matte is the last fallbac
 
 ## Brand settings and keys
 
-`modules/thumbnails/brand.fields.yaml` (the look rotation, the launch hour, the accent and bar colours, the fonts, what
-wins in the niche) and `modules/thumbnails/env.example`.
+`projects/example/brand.yaml` (the look rotation, the launch hour, the accent and bar colours, the fonts, what
+wins in the niche) and `.env.example`.
 
 ## Tests
 

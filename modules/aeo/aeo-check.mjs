@@ -141,7 +141,7 @@ const qName = (n) => `q${String(n).padStart(2, '0')}`;
 function loadQueries(project) {
   const { queries, problems } = queriesFrom(project.data);
   if (problems.length) console.error(`[aeo] problems in aeo.queries:\n${problems.map((p) => `  - ${p}`).join('\n')}`);
-  if (!queries.length) throw new Error(`brand "${project.slug}" has no aeo.queries. Add the questions its buyers ask AI (see modules/aeo/brand.fields.yaml)`);
+  if (!queries.length) throw new Error(`brand "${project.slug}" has no aeo.queries. Add the questions its buyers ask AI (see projects/example/brand.yaml)`);
   return queries;
 }
 
@@ -307,7 +307,7 @@ async function cmdTracker(project) {
   const { openseoProject, readTrackerRun, unreachable } = await import('./openseo.mjs');
   const P = openseoProject(project);
   if (!P) {
-    console.log(`[aeo] OpenSEO is not set up for "${project.slug}" (aeo.openseo.project_env in the brand file). Nothing to read; this step is optional.`);
+    console.log(`[aeo] OpenSEO is not set up for "${project.slug}" (search.openseo.project_env in the brand file). Nothing to read; this step is optional.`);
     return;
   }
   let got;

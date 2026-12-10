@@ -20,7 +20,7 @@ const run = (script, args, env = {}) => spawnSync(process.execPath, [S(script), 
 test('every script answers --help without a key', () => {
   for (const f of ['buffer-push.mjs', 'buffer-cli.mjs', 'caption-lint.mjs', 'catalog-coaching.mjs', 'catalog-episodes.mjs', 'clip-master.mjs', 'coaching-clip.mjs', 'doctor.mjs',
     'drive-archive.mjs', 'gate.mjs', 'ig-render.mjs', 'new-project.mjs', 'podcast-clip.mjs', 'review-server.mjs', 'riverside.mjs', 'schedule.mjs',
-    'supabase-gc.mjs', 'tight-edl.mjs', 'transcribe-words.mjs', 'trial-ladder.mjs', 'vimeo.mjs', 'week-auto.mjs', 'week-push.mjs']) {
+    'supabase-gc.mjs', 'tight-edl.mjs', 'transcribe-words.mjs', 'vimeo.mjs', 'week-auto.mjs', 'week-push.mjs']) {
     const r = run(f, ['--help']);
     assert.equal(r.status, 0, `${f} --help exited ${r.status}: ${r.stderr}`);
     assert.match(r.stdout + r.stderr, /usage/i, `${f} --help prints usage`);
@@ -114,7 +114,7 @@ test('buffer-push: the rules it enforces', () => {
   assert.match(run('buffer-push.mjs', [...base, '--when', '2030-01-15T09:00:00']).stderr, /not ISO 8601/);   // no offset
   assert.match(run('buffer-push.mjs', [...base, '--when', '2030-01-15T09:00:00-06:00']).stderr, /needs --media/);
   assert.match(run('buffer-push.mjs', ['--client', 'example', '--channel', 'youtube', '--text', 'x', '--media', 'https://example.com/a.mp4', '--when', '2030-01-15T09:00:00-06:00', '--dry-run']).stderr, /needs --title/);
-  assert.match(run('buffer-push.mjs', ['--client', 'example', '--channel', 'threads', '--text', 'x', '--when', '2030-01-15T09:00:00-06:00', '--dry-run']).stderr, /has no channel "threads"/);
+  assert.match(run('buffer-push.mjs', ['--client', 'example', '--channel', 'pinterest', '--text', 'x', '--when', '2030-01-15T09:00:00-06:00', '--dry-run']).stderr, /has no channel "pinterest"/);
   assert.match(run('buffer-push.mjs', [...base, '--when', '2030-01-15T09:00:00-06:00', '--media', 'https://example.com/a.png', '--auto', '--notify']).stderr, /cannot be used together/);
   // a draft by default; a reminder post with --notify; YouTube carries the project's category
   const draft = run('buffer-push.mjs', ['--client', 'example', '--channel', 'facebook', '--text', 'x', '--media', 'https://example.com/a.png', '--when', '2030-01-15T09:00:00-06:00', '--dry-run']);

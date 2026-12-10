@@ -33,7 +33,7 @@ ask instead, and copy buttons.
 three kills for the same reason raise the bar for every later week.
 
 The method is in `modules/ideas/rules/youtube-lane.md`; the settings are under `ideas:` in
-`modules/ideas/brand.fields.yaml`.
+`projects/example/brand.yaml`.
 
 ## Scripts (`/scripts <client>`)
 
@@ -45,7 +45,7 @@ Nothing is written until a person picks an idea.
 **What it needs.** Claude Code, which drafts and reviews each script (plan on one long draft
 and one review per script). A voice file in the brand folder, plus, if you like, a self
 introduction said word for word, close pointers (one per script, rotated), link lines and a
-frameworks file (see `modules/scripts-writer/brand.fields.yaml`). If the host has a trained
+frameworks file (see `projects/example/brand.yaml`). If the host has a trained
 writing model, set `scripts.revoice_command` and every draft goes through it; without it the
 step is skipped and the report says so.
 

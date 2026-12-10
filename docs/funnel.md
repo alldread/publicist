@@ -51,7 +51,7 @@ recipe is `rules/manychat-flows.md`; the newsletter and visitor types are in
 ## What it needs
 
 Every part is optional and turns on when its key is in `~/.config/publicist/.env`.
-The key names are in `modules/funnel/env.example`. Prices change; check each pricing page.
+The key names are in `.env.example`. Prices change; check each pricing page.
 
 | Part | Turns on | Where to get it | Rough cost |
 |---|---|---|---|

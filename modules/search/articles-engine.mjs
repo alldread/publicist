@@ -38,6 +38,7 @@ import { makeClock, defaultZone } from '../../lib/clock.mjs';
 import { notify } from '../../lib/notify.mjs';
 import { factLock } from '../voice/lib.mjs';
 import { serveHint, readApproval } from '../funnel/approval.mjs';
+import { parseModelJson } from '../research/lib/claude.mjs';
 import { refreshVolumes, loadVolumes, volumesPath } from './articles-volumes.mjs';
 import { openseoCall, openseoProject } from './openseo.mjs';
 import { stageReview, publishApproved, latestReviewDir } from './articles-publish.mjs';
@@ -259,7 +260,6 @@ function command(program, args, { cwd = HERE, input, timeout = 300000, env = pro
   });
 }
 const ask = (prompt) => command('claude', ['-p', '--model', model(), '--output-format', 'text'], { cwd: CACHE, input: prompt, timeout: 15 * 60000 });
-function parseModelJson(text) { return JSON.parse(String(text).trim().replace(/^```(?:json)?\s*/, '').replace(/\s*```$/, '')); }
 /**
  * The optional writing model pass (search.writing_model_cmd, off by default): a command that rewrites a
  * script into the author's voice. It gets {in} and {out} file paths; WRITING_MODEL_KEEP holds the phrase to keep.

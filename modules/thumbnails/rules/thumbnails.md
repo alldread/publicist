@@ -18,7 +18,7 @@ Code: `thumbs.mjs`, the checks in `lib/thumb-rules.mjs`, settings in `lib/settin
    the viewer leaves. Every idea names the exact words it is paid off by, and code finds them, word for word, in the
    first `thumbnails.intro_seconds` (45) of the transcript before anything is drawn. So does the launch title.
 4. **The launch hour.** The video goes public with the most clickable honest title and thumbnail (thumbnail 1, the
-   launch title). After `thumbnails.launch_minutes` (60) it changes to the pair it keeps: the settle title and one of
+   launch title). After `publish.youtube.launch_swap_minutes` (60) it changes to the pair it keeps: the settle title and one of
    the research looks. `packs.json` holds both pairs. Changing them on the platform is the publish step's job (or a
    person's); nothing here uploads anything.
 5. **The kept look rotates.** Board, list, proof (`thumbnails.keep_styles`): a video never keeps the same look as the

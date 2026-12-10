@@ -48,11 +48,11 @@ modules build). Everything else is optional and turns on when its settings or ke
 | Episode articles | an episode list (JSON import, or a Supabase table from `modules/search/schema.sql`), transcripts as text files | Supabase (optional) | `SUPABASE_URL`, `SUPABASE_SERVICE_KEY` (optional) |
 | YouTube | the `googleapis` package, a Google Cloud OAuth client with the YouTube Data API on, one token per channel, `yt-dlp` for captions | Google Cloud | `YOUTUBE_CLIENT_SECRET_FILE` plus the two variables each channel names |
 | Show notes | three small commands for your podcast host (list, get, update) set in `search.shownotes` | your podcast host | whatever your host commands use |
-| Search numbers | OpenSEO for Google and ranks; PostHog or two Supabase tables for visits | OpenSEO, PostHog (optional) | `OPENSEO_*`, `POSTHOG_API_KEY`, `POSTHOG_PROJECT_ID` |
+| Search numbers | OpenSEO for Google and ranks; PostHog or two Supabase tables for visits | OpenSEO, PostHog (optional) | `OPENSEO_*`, `POSTHOG_PERSONAL_API_KEY`, `POSTHOG_PROJECT_ID`, `POSTHOG_HOST` |
 
-Install the YouTube part with `npm install --prefix modules/search` (it adds `googleapis`, listed
-as optional). Every key name is in `modules/search/env.example` with a one line comment, and every
-brand setting is in `modules/search/brand.fields.yaml`.
+The YouTube part needs `googleapis`, an optional package that `node scripts/doctor.mjs --install`
+puts in for you. Every key name is in `.env.example` with a one line comment, and every
+brand setting is in `projects/example/brand.yaml`.
 
 ### What OpenSEO adds, and what it costs
 
