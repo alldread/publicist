@@ -11,7 +11,11 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const S = name => path.join(ROOT, 'scripts', name);
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'cw-push-'));
-const cleanEnv = (extra = {}) => ({ PATH: process.env.PATH, HOME: process.env.HOME, SOCIAL_MACHINE_ENV: path.join(os.tmpdir(), 'cw-no-such-env-file'), ...extra });
+// a throwaway review stamp key for this test process and every child it starts (never the real one)
+const STAMP_KEY_FILE = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'cw-stamp-')), 'review-stamp.key');
+process.env.SOCIAL_MACHINE_STAMP_KEY_FILE = STAMP_KEY_FILE;
+const { makeStamp } = await import(path.join(ROOT, 'modules', 'publish', 'approval.mjs'));
+const cleanEnv = (extra = {}) => ({ PATH: process.env.PATH, HOME: process.env.HOME, SOCIAL_MACHINE_ENV: path.join(os.tmpdir(), 'cw-no-such-env-file'), SOCIAL_MACHINE_STAMP_KEY_FILE: STAMP_KEY_FILE, ...extra });
 const run = (script, args, env = {}) => spawnSync(process.execPath, [S(script), ...args], { encoding: 'utf8', env: cleanEnv(env) });
 
 const POSTING = { timezone: 'America/Chicago', time: '09:00', skip_days: ['sunday'], calendar_order: ['text', 'clip', 'clip'], clip_channels: ['instagram', 'facebook', 'youtube'], facebook_link: 'https://example.com' };
@@ -98,6 +102,9 @@ test('plan: books around taken days and skip days, follows the order, dates extr
   // only what was approved is in the plan
   assert.deepEqual([...new Set(buildPlan(data, approve('c2'), opts).plan.map(p => p.id))], ['c2']);
   assert.throws(() => buildPlan(data, approve('nope'), opts), /not in data\.json/);
+  // a trial reel winner going round again is booked to Instagram only
+  const re = { mode: 'creative', creatives: [clip('r1', { refeed: true })] }; fs.writeFileSync(path.join(dir, re.creatives[0].assets[0]), 'x');
+  assert.deepEqual(buildPlan(re, approve('r1'), opts).plan.map(p => p.channel), ['instagram']);
 });
 
 test('guard: a link in an Instagram caption, a long dash and a missing file each stop the plan', async () => {
@@ -113,7 +120,7 @@ test('guard: a link in an Instagram caption, a long dash and a missing file each
 });
 
 // a throwaway client and gate folder for the command line tests
-function fixture({ stamped }) {
+function fixture({ stamped, forged = false }) {
   const home = tmp();
   const proj = path.join(home, 'projects', 'acme'); fs.mkdirSync(proj, { recursive: true });
   fs.writeFileSync(path.join(proj, 'brand.yaml'), fs.readFileSync(path.join(ROOT, 'projects', 'example', 'brand.yaml'), 'utf8').replace(/^slug: example/m, 'slug: acme'));
@@ -123,8 +130,8 @@ function fixture({ stamped }) {
   for (const c of data.creatives) fs.writeFileSync(path.join(gate, c.assets[0]), 'x');
   fs.writeFileSync(path.join(gate, 'data.json'), JSON.stringify(data));
   const sel = { mode: 'creative', approved: [{ id: 'c1', caption: 'Caption for c1.', channel: 'instagram', magnet: null }, { id: 't1', caption: 'Caption for t1.', channel: 'instagram', magnet: null }], rejected: ['c2'], fixes: [] };
-  if (stamped) sel._submitted = { at: new Date().toISOString(), via: 'review-server' };
-  fs.writeFileSync(path.join(gate, 'selections.json'), JSON.stringify(sel));
+  const out = stamped ? makeStamp(gate, sel) : forged ? { ...sel, _submitted: { at: new Date().toISOString(), via: 'review-server' } } : sel;
+  fs.writeFileSync(path.join(gate, 'selections.json'), JSON.stringify(out));
   return { home, gate, env: { SOCIAL_MACHINE_HOME: home, SOCIAL_MACHINE_CACHE_DIR: path.join(home, 'cache') } };
 }
 
@@ -137,6 +144,37 @@ test('week-push refuses picks that were not submitted from the review page', () 
   }
   fs.rmSync(path.join(f.gate, 'selections.json'));
   assert.match(run('week-push.mjs', ['plan', f.gate, '--client', 'acme'], f.env).stderr, /no selections\.json/);
+});
+
+test('week-push refuses a stamp typed by hand, picks edited after the submit, and data changed after the submit', () => {
+  const forged = fixture({ stamped: false, forged: true });
+  assert.match(run('week-push.mjs', ['plan', forged.gate, '--client', 'acme'], forged.env).stderr, /does not match: the file was written or changed by hand/);
+  const edited = fixture({ stamped: true });
+  const selPath = path.join(edited.gate, 'selections.json');
+  const sel = JSON.parse(fs.readFileSync(selPath, 'utf8')); sel.approved.push({ id: 'c2' }); sel.rejected = [];
+  fs.writeFileSync(selPath, JSON.stringify(sel));
+  assert.match(run('week-push.mjs', ['dry', edited.gate, '--client', 'acme'], edited.env).stderr, /does not match/);
+  const changed = fixture({ stamped: true });
+  const dataPath = path.join(changed.gate, 'data.json');
+  fs.writeFileSync(dataPath, fs.readFileSync(dataPath, 'utf8').replace('Caption for c1.', 'A new caption nobody saw.'));
+  assert.match(run('week-push.mjs', ['plan', changed.gate, '--client', 'acme'], changed.env).stderr, /data\.json changed after the reviewer submitted/);
+});
+
+test('buffer-push refuses a real send without the stamp, for an item not approved, and for a file that changed', () => {
+  const f = fixture({ stamped: true });
+  f.env.BUFFER_CH_EXAMPLE_INSTAGRAM = 'testchannel';                               // so the channel resolves and the approval check is reached
+  const base = ['--client', 'acme', '--channel', 'instagram', '--type', 'reel', '--auto', '--text', 'x', '--when', '2030-01-15T09:00:00-06:00'];
+  const media = id => ['--media', path.join(f.gate, `${id}.mp4`)];
+  assert.match(run('buffer-push.mjs', [...base, ...media('c1')], f.env).stderr, /needs --gate/);
+  assert.match(run('buffer-push.mjs', [...base, ...media('c2'), '--gate', f.gate, '--id', 'c2'], f.env).stderr, /not approved on the review page \(it was rejected\)/);
+  fs.writeFileSync(path.join(f.gate, 'c2.mp4'), 'the rejected cut');            // a different file from c1's
+  assert.match(run('buffer-push.mjs', [...base, ...media('c2'), '--gate', f.gate, '--id', 'c1'], f.env).stderr, /is not a file the reviewer approved/);
+  fs.writeFileSync(path.join(f.gate, 'c1.mp4'), 'a different cut');
+  assert.match(run('buffer-push.mjs', [...base, ...media('c1'), '--gate', f.gate, '--id', 'c1'], f.env).stderr, /not a file the reviewer approved/);
+  // approved and unchanged: the stamp passes, and only the missing key stops it
+  fs.writeFileSync(path.join(f.gate, 'c1.mp4'), 'x');
+  const ok = run('buffer-push.mjs', [...base, ...media('c1'), '--gate', f.gate, '--id', 'c1'], f.env);
+  assert.doesNotMatch(ok.stderr, /approved|stamp/); assert.match(ok.stderr, /SUPABASE_URL|BUFFER_API_KEY|channel/);
 });
 
 test('week-push plan and dry run work with no key; real refuses without a dry run and without a key', () => {
@@ -162,13 +200,14 @@ test('week-push plan and dry run work with no key; real refuses without a dry ru
 test('the review page stamps what it receives', async () => {
   const dir = tmp(); fs.writeFileSync(path.join(dir, 'index.html'), '<p>x</p>'); fs.writeFileSync(path.join(dir, 'data.json'), '{}');
   const port = 7900 + Math.floor(Math.random() * 80);
-  const child = spawn(process.execPath, [S('review-server.mjs'), dir, '--port', String(port)], { stdio: 'ignore' });
+  const child = spawn(process.execPath, [S('review-server.mjs'), dir, '--port', String(port)], { stdio: 'ignore', env: cleanEnv() });
   try {
     const post = () => new Promise((resolve, reject) => { const req = http.request({ host: '127.0.0.1', port, path: '/submit', method: 'POST' }, res => { res.resume(); res.on('end', () => resolve(res.statusCode)); }); req.on('error', reject); req.end(JSON.stringify({ mode: 'creative', approved: [{ id: 'a' }] })); });
     let code = 0; for (let i = 0; i < 40 && code !== 200; i++) { try { code = await post(); } catch { await new Promise(r => setTimeout(r, 100)); } }
     assert.equal(code, 200);
     const sel = JSON.parse(fs.readFileSync(path.join(dir, 'selections.json'), 'utf8'));
     assert.equal(sel._submitted.via, 'review-server'); assert.ok(Date.parse(sel._submitted.at));
+    assert.match(sel._submitted.sig, /^[0-9a-f]{64}$/);                             // signed with this computer's stamp key
     assert.deepEqual(sel.approved, [{ id: 'a' }]);
   } finally { child.kill(); }
 });
@@ -241,7 +280,7 @@ test('auto start: the next step from each state, and nothing is posted without t
   assert.match(prompt, /RUN MODE: auto produce/); assert.match(prompt, /Review folder: \/g/);
   assert.doesNotMatch(reviewWords({ name: 'Acme', count: 9, lastDay: '2030-01-20', left: 3 }).body, /[–—]/);
 
-  const plist = launchdPlist({ label: 'com.social-machine.auto.acme', node: '/usr/local/bin/node', script: '/p/week-auto.mjs', slug: 'acme', logFile: '/tmp/a&b.log', envPath: '/e/.env' });
+  const plist = launchdPlist({ label: 'com.socialmachine.acme.auto', node: '/usr/local/bin/node', script: '/p/week-auto.mjs', slug: 'acme', logFile: '/tmp/a&b.log', envPath: '/e/.env' });
   assert.match(plist, /<integer>900<\/integer>/); assert.match(plist, /a&amp;b\.log/);
   if (process.platform === 'darwin') {
     const file = path.join(tmp(), 'job.plist'); fs.writeFileSync(file, plist);
@@ -258,7 +297,7 @@ test('auto start is off for a project that has not turned it on, and install ref
     const i = run('week-auto.mjs', ['install', '--client', 'example'], env);
     assert.equal(i.status, 1); assert.match(i.stderr, /auto\.enabled is not true/);
   }
-  assert.match(run('week-auto.mjs', ['install', '--client', 'example', '--print'], env).stdout, /com\.social-machine\.auto\.example/);
+  assert.match(run('week-auto.mjs', ['install', '--client', 'example', '--print'], env).stdout, /com\.socialmachine\.example\.auto/);
 });
 
 test('the render script fails the batch on a leftover filler and renders the second hook when asked', () => {

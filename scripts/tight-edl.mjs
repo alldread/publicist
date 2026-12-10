@@ -30,6 +30,10 @@
  *            | "full" (vertical footage fills the frame) | none (the face crop over a dark lower panel)
  *     captionSize, captionWords, hookPos: "center", hookBg: "gradient"|"none", hookHold, hookFade,
  *     shift: 0|<px> (default max), handle: "@...", faceZoom, faceHint: "x,y", grade: "event"|"<file>"
+ *   Render keys, passed to coaching-clip: engine: "remotion" (the studio, modules/studio; the default when it is
+ *     installed) | "legacy" (the Playwright overlay); cues: "auto" (default) | "none" | "<cues.json>";
+ *     pack: "<proof pack json>" (proof-pack.mjs); cueUrls: { "<reference>": "https://..." } gives the web callouts
+ *     their real pages; cueTrack: "<track.json>" reuses a pointing.py track (passed as --cue-track).
  *   hookAlt: "..."  a second hook for the same moment. Also renders <slug>-hookalt.mp4, the same cut with
  *            this hook on screen, which the hook trial reel uses (trial-ladder.mjs).
  *   The probe dir holds <probe>.words.json ([{word,start,end}] in media seconds, from transcribe-words.mjs).
@@ -191,7 +195,8 @@ for (const [slug, p] of Object.entries(plan)) {
   const srcFlag = p.src ? `--src ${q(p.src)}` : p.recording ? `--recording ${p.recording}${p.track ? ` --track ${p.track}` : ''}` : `--video ${p.video}`;
   const clientFlag = CLIENT ? ` --client ${CLIENT}` : '';
   script += `echo "=== ${slug} ==="\n` + (p.rawOnly ? '' : `rm -f "$O/${slug}.mp4" "$O/${slug}.mp4.captions.txt"\n`);
-  const lookFlags = `${p.frame ? ` --frame ${p.frame}` : ''}${p.faceZoom ? ` --face-zoom ${p.faceZoom}` : ''}${p.faceHint ? ` --face-hint ${p.faceHint}` : ''}${p.captionSize ? ` --caption-size ${p.captionSize}` : ''}${p.captionWords ? ` --caption-words ${p.captionWords}` : ''}${p.hookPos ? ` --hook-pos ${p.hookPos}` : ''}${p.hookBg ? ` --hook-bg ${p.hookBg}` : ''}${p.hookHold != null ? ` --hook-hold ${p.hookHold}` : ''}${p.hookFade != null ? ` --hook-fade ${p.hookFade}` : ''}${p.handle ? ` --handle ${q(p.handle)}` : ''}${p.shift != null ? ` --shift ${p.shift}` : ''}${p.grade ? ` --grade ${q(p.grade)}` : ''}`;
+  const lookFlags = `${p.frame ? ` --frame ${p.frame}` : ''}${p.faceZoom ? ` --face-zoom ${p.faceZoom}` : ''}${p.faceHint ? ` --face-hint ${p.faceHint}` : ''}${p.captionSize ? ` --caption-size ${p.captionSize}` : ''}${p.captionWords ? ` --caption-words ${p.captionWords}` : ''}${p.hookPos ? ` --hook-pos ${p.hookPos}` : ''}${p.hookBg ? ` --hook-bg ${p.hookBg}` : ''}${p.hookHold != null ? ` --hook-hold ${p.hookHold}` : ''}${p.hookFade != null ? ` --hook-fade ${p.hookFade}` : ''}${p.handle ? ` --handle ${q(p.handle)}` : ''}${p.shift != null ? ` --shift ${p.shift}` : ''}${p.grade ? ` --grade ${q(p.grade)}` : ''}${p.engine ? ` --engine ${q(p.engine)}` : ''}${p.cues ? ` --cues ${q(p.cues)}` : ''}${p.pack ? ` --pack ${q(p.pack)}` : ''}${p.cueUrls ? ` --cue-urls "$O/${slug}.cue-urls.json"` : ''}${p.cueTrack ? ` --cue-track ${q(p.cueTrack)}` : ''}`;
+  if (p.cueUrls) fs.writeFileSync(`${O}/${slug}.cue-urls.json`, JSON.stringify(p.cueUrls));   // the web cards' pages, for context-cues.mjs
   const render = (hook, name) => `node "$S/coaching-clip.mjs" ${srcFlag}${clientFlag} ${cutFlags}${lookFlags} --hook ${q(hook)} --words "$O/${slug}.words.clip.json" --out "$O/${name}.mp4" && node "$S/clip-master.mjs" "$O/${name}.mp4" --in-place`;
   if (!p.rawOnly) script += `${render(p.hook, slug)} || { echo "FAILED ${slug}"; BAD="$BAD ${slug}"; }\n`;
   // a second version of the same cut with a different hook on screen, for the hook trial reel (plan key hookAlt).

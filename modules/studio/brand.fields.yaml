@@ -1,0 +1,33 @@
+# Studio fields for brand.yaml (merge into the client's brand.yaml). render.mjs --client <slug> reads them.
+# Every field is optional: without a brand the studio uses its neutral defaults (a warm yellow accent on near black,
+# Fraunces hooks, Montserrat captions, Inter labels).
+
+brand:
+  colors:
+    accent: "#E0A526"       # the highlight: the starred aha, the spoken caption word, card rules, the stage's glow
+    accent_soft: "#F2C45A"  # the lighter accent (gradients, the slide accent). Default: the accent lightened
+    light: "#F6F3EA"        # light text on dark
+    ink: "#14201A"          # dark panels, scrims, the night look, the slide background
+    paper: "#F6F3EA"        # the paper cards and the paper look
+    card: "#101A14"         # optional: dark card fill. Default: the ink darkened
+    alert: "#D93025"        # optional: the warning red in the 16:9 kit (a down arrow, a loss)
+    never: [purple, pink]   # hues the theme must not carry; render.mjs refuses a theme that has one
+  fonts:                    # Google Fonts family names only (fetch-fonts.mjs saves them for offline renders)
+    hook: Fraunces          # hooks on the full frame, coaching and card looks; the kit's display words
+    caption: Montserrat     # karaoke captions and the bars hook
+    body: Inter             # labels, pills, the kit's body text
+    display: Anton          # optional: the stage ink cards' big words
+    mono: Geist Mono        # optional: the typed lines and numbers
+    slides: Bricolage Grotesque   # optional: the long form slides and the typed cold open
+
+show_card:                  # the card look (the framed podcast clip) and the long form card look
+  label: The Sample Garden Show   # the small line over the topic. Default: empty
+  handle: "@alexsample.example"   # the pill under the topic. Default: empty
+  logo: kit/show-logo.png   # optional: a PNG with a transparent background, relative to the project folder
+
+# Drop in art (optional, never in the repo): put files in <project folder>/kit/ and render.mjs copies them in.
+#   kit/stage/studio.jpg, kit/stage/loft.jpg, kit/stage/gallery.jpg   painted sets for the stage presets (1080x1920;
+#                                                                      the long form crops the same picture). Without
+#                                                                      one, the set is drawn in code in the brand colours.
+#   kit/backdrop.jpg                                                  the 16:9 kit's glass look backdrop
+#   kit/logos/<name>.png                                              company logos the long form names (logo-fetch.mjs)

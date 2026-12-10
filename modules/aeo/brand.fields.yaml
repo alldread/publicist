@@ -1,0 +1,56 @@
+# AEO fields for brand.yaml (merge into projects/example/brand.yaml).
+# AEO = answer engine optimization: when someone asks ChatGPT, Gemini, Perplexity or Google's AI
+# a question in this brand's field, the brand should be the name the answer recommends.
+# No keys and no ids here: only the NAME of an env variable where one is needed.
+
+aeo:
+  names: [Alex Sample, Example Garden Co]   # how an answer names the brand (a mention). Default: name and brand_name
+  aliases:                                  # shows, newsletters, books or products that also count as the brand
+    - The Sample Garden Show
+    - The Potting Bench
+  domains: [example.com]                    # the brand's own sites; an answer quoting one is a citation. Default: the host of `site`
+  categories:                               # group the questions; one key per buyer type or territory
+    pricing: Pricing and margin
+    cash: Seasonal cash flow
+    staff: Hiring and keeping staff
+    advisors: Who to hire for help
+  queries:                                  # the questions buyers really ask AI. ids are STABLE: never renumber one you keep
+    - id: 1
+      category: pricing
+      text: How should an independent garden center price plants against the big box stores?
+      keywords: price|margin|big box      # words to search the podcast and call catalogs for, when making content for this question
+      showcase: true                       # showcase questions show their full text in the report
+    - id: 2
+      category: pricing
+      text: How do I stop discounting at my garden center without losing customers?
+      keywords: discount|markdown|sale
+    - id: 3
+      category: cash
+      text: How does a plant nursery get through the slow winter months without running out of cash?
+      keywords: slow season|winter|cash flow
+      showcase: true
+    - id: 4
+      category: cash
+      text: What should a garden center sell in the off season?
+      keywords: off season|winter|holiday
+    - id: 5
+      category: staff
+      text: How do I keep good seasonal staff coming back to my garden center every spring?
+      keywords: staff|hiring|seasonal
+    - id: 6
+      category: advisors
+      text: Who are the best consultants for independent garden centers?
+      keywords: consultant|coach|advisor
+      showcase: true
+  competitors:                              # also watched: sources.competitors. Add the firms the answers keep naming
+    - name: Example Competitor One
+      domain: examplecompetitorone.com
+    - name: Example Competitor Two
+      domain: examplecompetitortwo.com
+      aliases: [Competitor Two Academy]
+  engines: [gpt-live, gpt-memory, claude-live, pplx-live, gemini-live]   # each one runs only when its key is set
+  openseo:                                  # optional: the real ChatGPT, Gemini and Google AI Overview answers
+    project_env: OPENSEO_PROJECT_ID_EXAMPLE # the NAME of the env variable holding the OpenSEO project id
+
+paths:
+  aeo_log: research/aeo-race-log.md         # the race log: one dated table per graded run

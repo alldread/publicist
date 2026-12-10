@@ -1,0 +1,99 @@
+{
+  "version": 1,
+  "about": "An example for the invented brand Example Garden Co. Copy it to <brand folder>/funnel/visitor-personas.json and rewrite every type from your own site's numbers (/visitors does this with you). Nothing is ever sent while approved is false.",
+  "approved": false,
+  "approved_at": null,
+  "min_confidence": 0.6,
+  "priority": ["ready_to_talk", "pricing_worker", "podcast_listener", "reader", "first_look"],
+  "exclude_email_domains": ["example-bot-signups.test"],
+  "types": [
+    {
+      "id": "ready_to_talk",
+      "name": "The owner weighing a call",
+      "description": "Looked at how Alex works with garden centers more than once, or with the About page, but has not filled in the contact form.",
+      "signals": [
+        "viewed /work-with-alex 2 or more times",
+        "or viewed /work-with-alex plus /about",
+        "or viewed /work-with-alex on 2 or more different days",
+        "never sent the contact form (those people are skipped entirely)"
+      ],
+      "pages": ["/work-with-alex", "/about"],
+      "rule": [
+        { "paths": ["/work-with-alex"], "min_views": 2 },
+        { "paths": ["/work-with-alex"], "with_paths": ["/about"] },
+        { "paths": ["/work-with-alex"], "min_days": 2 }
+      ],
+      "email": {
+        "subject": "Is your garden center a fit",
+        "preview": "The honest filter before we talk.",
+        "link": "https://example.com/go/consult?src=email&post=type:ready_to_talk",
+        "body": "You spent some time on the page about how I work with garden centers, so here is the honest filter.\n\nIt works best when the shop already makes money in spring and the slow season is the problem.\n\nIf that is you, grab a short call: https://example.com/go/consult?src=email&post=type:ready_to_talk\n\nAlex"
+      },
+      "automation_env": "BEEHIIV_AUTOMATION_EXAMPLE_READY_TO_TALK"
+    },
+    {
+      "id": "pricing_worker",
+      "name": "The owner fixing their prices",
+      "description": "Came for the pricing worksheet or read the pricing pages.",
+      "signals": ["viewed /pricing-worksheet", "or asked for the PRICING magnet", "or came from a PRICING keyword DM"],
+      "pages": ["/pricing-worksheet", "/blog/pricing/*"],
+      "rule": [
+        { "paths": ["/pricing-worksheet", "/blog/pricing/*"] },
+        { "magnets": ["pricing"] },
+        { "kws": ["pricing"] }
+      ],
+      "email": {
+        "subject": "The one line most shops skip on the worksheet",
+        "preview": "Row 4, and why it matters in October.",
+        "link": "https://example.com/go/pricing?src=email&post=type:pricing_worker",
+        "body": "You picked up the pricing worksheet. The row most owners skip is the slow season markdown, and it is the one that pays for winter.\n\nHere is the worksheet again with that row filled in as an example: https://example.com/go/pricing?src=email&post=type:pricing_worker\n\nAlex"
+      },
+      "automation_env": "BEEHIIV_AUTOMATION_EXAMPLE_PRICING_WORKER"
+    },
+    {
+      "id": "podcast_listener",
+      "name": "The listener",
+      "description": "Came to the site for the podcast.",
+      "signals": ["viewed /podcast", "or came from a podcast link", "or the PODCAST keyword"],
+      "pages": ["/podcast"],
+      "rule": [{ "paths": ["/podcast", "/podcast/*"] }, { "srcs": ["podcast"] }, { "kws": ["podcast"] }],
+      "email": {
+        "subject": "Start with this episode",
+        "preview": "The one most owners tell me changed their spring.",
+        "link": "https://example.com/go/podcast?src=email&post=type:podcast_listener",
+        "body": "Thanks for listening. If you only hear one episode, make it the one on holding price in a rainy April.\n\nIt is here: https://example.com/go/podcast?src=email&post=type:podcast_listener\n\nAlex"
+      },
+      "automation_env": "BEEHIIV_AUTOMATION_EXAMPLE_PODCAST_LISTENER"
+    },
+    {
+      "id": "reader",
+      "name": "The reader",
+      "description": "Read articles on the blog.",
+      "signals": ["viewed /blog or any article", "or came from a blog link"],
+      "pages": ["/blog/*"],
+      "rule": [{ "paths": ["/blog/*"] }, { "srcs": ["blog"] }],
+      "email": {
+        "subject": "Three articles owners save",
+        "preview": "Start with the cash flow one.",
+        "link": "https://example.com/go/newsletter?src=email&post=type:reader",
+        "body": "You have been reading the blog. These three are the ones owners tell me they keep open on the counter.\n\nThe newsletter sends one like them each week: https://example.com/go/newsletter?src=email&post=type:reader\n\nAlex"
+      },
+      "automation_env": "BEEHIIV_AUTOMATION_EXAMPLE_READER"
+    },
+    {
+      "id": "first_look",
+      "name": "The first look",
+      "description": "Saw only the home page or the About page, then gave an email.",
+      "signals": ["only the home page, /about and legal pages"],
+      "pages": ["/", "/about"],
+      "rule": { "only_paths": ["/", "/about", "/privacy", "/terms"] },
+      "email": {
+        "subject": "Where to start",
+        "preview": "Two pages, five minutes.",
+        "link": "https://example.com/go/pricing?src=email&post=type:first_look",
+        "body": "Thanks for signing up. If you only have five minutes, the pricing worksheet is the place to start.\n\nhttps://example.com/go/pricing?src=email&post=type:first_look\n\nAlex"
+      },
+      "automation_env": "BEEHIIV_AUTOMATION_EXAMPLE_FIRST_LOOK"
+    }
+  ]
+}

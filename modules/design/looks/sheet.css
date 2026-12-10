@@ -1,0 +1,17 @@
+/* Look "sheet": a printed sheet. The display face speaks (statements, big figures), the label face
+   counts (labels, rows, list text), hairlines and a short tab open a ledger. Default ground: light.
+   Default emphasis: marker. Ported from a printed deal sheet system: one voice face that never goes
+   small, one data face that never goes big, never both inside one sentence. */
+.look-sheet{--ax:84px}
+.look-sheet .hook{font-weight:700;letter-spacing:-.018em;line-height:1.04}
+.look-sheet.f-square .hook{--hook-size:84px}
+.look-sheet .kicker{display:flex;flex-direction:column;gap:20px;letter-spacing:.06em;color:var(--fg)}
+.look-sheet .kicker::before{content:"";width:96px;height:8px;background:var(--hi)}
+.look-sheet .second{font-family:var(--font-label);font-weight:400;color:var(--fg2)}
+.look-sheet .items li{font-family:var(--font-label);font-weight:500;padding:28px 0}
+.look-sheet .items li::before{width:12px;height:12px;border-radius:0}
+.look-sheet .band{margin:0;padding:30px 0 34px;background:transparent;color:var(--fg);border-top:8px solid var(--hi);border-bottom:2px solid var(--rule)}
+.look-sheet .band .label{font-family:var(--font-label);color:var(--fg2)}
+.look-sheet .band .fig{font-weight:800}
+.look-sheet .stack{gap:36px}
+.look-sheet .stack.lay-cover{justify-content:space-between}

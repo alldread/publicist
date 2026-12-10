@@ -1,0 +1,13 @@
+# Cutout fields for brand.yaml. The cutout module reads only the brand colours (the gradient fallback for paintings and
+# backgrounds) and the long form's cutout block (modules/long-form/brand.fields.yaml: long_form.cutout).
+
+brand:
+  colors:
+    ink: "#14201A"          # the gradient's top colour when there is no GPU box and no picture of your own
+    accent_soft: "#F2C45A"  # the gradient's bottom colour (else accent)
+
+long_form:
+  cutout:
+    engine: auto            # auto | sam | local
+    subject: person, microphone, microphone stand
+    corridorkey: intro      # intro | all | off

@@ -1,0 +1,61 @@
+{
+  "_about": "Example topic map for the invented brand Example Garden Co (Alex Sample). Copy it to <brand folder>/search/topic-map.json and make it the brand's own. Each hub is a subject the brand should own: one hub article (hub: true) plus question pages. status: idea | drafted | staged | live | needs-review (the engine sets it). phrases are the searches a question answers (the first with the most monthly searches becomes the primary phrase). sources are words that find the right podcast and coaching moments in the catalogs. topic is the label the site shows; keywords and not help yt-desc-links.mjs and shownotes-links.mjs match a video or episode to this hub. A comparison question carries kind: comparison and sides [{ name, terms }]; the first side is the choice the author usually teaches.",
+  "hubs": [
+    {
+      "id": "pricing-and-margin",
+      "name": "Pricing and margin",
+      "topic": "Pricing and Margin",
+      "phrase": "garden center pricing",
+      "line": "Prices that hold their margin without racing the big box stores to the bottom.",
+      "framework": "",
+      "keywords": ["pricing", "price", "margin", "markup", "discount", "discounting"],
+      "not": [],
+      "questions": [
+        { "id": "pricing-hub", "hub": true, "q": "How should an independent garden center set its prices?", "phrases": ["garden center pricing", "how to price plants"], "sources": ["pricing", "margin", "markup"], "status": "idea" },
+        { "id": "stop-discounting", "q": "How do I stop discounting plants at the end of the season?", "phrases": ["stop discounting", "end of season plant sale"], "sources": ["discount", "season", "clearance"], "status": "idea" },
+        { "id": "markup-vs-margin", "q": "What markup do plant nurseries use?", "phrases": ["plant nursery markup", "nursery profit margin"], "sources": ["markup", "margin"], "status": "idea" }
+      ]
+    },
+    {
+      "id": "seasonal-cash-flow",
+      "name": "Seasonal cash flow",
+      "topic": "Cash Flow",
+      "phrase": "seasonal cash flow",
+      "line": "Steady cash through the slow months, planned before spring.",
+      "framework": "",
+      "keywords": ["cash", "cash flow", "slow season", "winter", "inventory"],
+      "not": [],
+      "questions": [
+        { "id": "cash-flow-hub", "hub": true, "q": "How does a seasonal business manage cash flow through winter?", "phrases": ["seasonal cash flow", "seasonal business cash flow"], "sources": ["cash", "winter", "slow season"], "status": "idea" },
+        { "id": "winter-revenue", "q": "How can a garden center make money in winter?", "phrases": ["garden center winter revenue", "nursery off season ideas"], "sources": ["winter", "holiday", "classes"], "status": "idea" }
+      ]
+    },
+    {
+      "id": "hiring-and-keeping-staff",
+      "name": "Hiring and keeping staff",
+      "topic": "People",
+      "phrase": "garden center staff",
+      "line": "Seasonal crews that come back next year, and leads who stay.",
+      "framework": "",
+      "keywords": ["hiring", "staff", "team", "employees", "seasonal workers"],
+      "not": [],
+      "questions": [
+        { "id": "staff-hub", "hub": true, "q": "How do you hire and keep good garden center staff?", "phrases": ["garden center staff", "hiring seasonal workers"], "sources": ["hiring", "staff", "team"], "status": "idea" },
+        { "id": "seasonal-vs-year-round", "q": "Seasonal staff or year round staff: which is better for a nursery?", "phrases": ["seasonal vs year round employees"], "sources": ["seasonal", "year round", "staff"], "status": "idea", "kind": "comparison", "sides": [{ "name": "year round staff", "terms": ["year round", "full time"] }, { "name": "seasonal staff", "terms": ["seasonal", "part time"] }] }
+      ]
+    },
+    {
+      "id": "standing-out",
+      "name": "Standing out next to the big box stores",
+      "topic": "Competing Locally",
+      "phrase": "compete with big box stores",
+      "line": "Win on expertise, experience and community, never on price alone.",
+      "framework": "",
+      "keywords": ["big box", "compete", "competition", "local", "community"],
+      "not": [],
+      "questions": [
+        { "id": "standing-out-hub", "hub": true, "q": "How can a small garden center compete with big box stores?", "phrases": ["compete with big box stores", "independent garden center marketing"], "sources": ["big box", "compete", "local"], "status": "idea" }
+      ]
+    }
+  ]
+}

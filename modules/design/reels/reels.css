@@ -1,0 +1,63 @@
+/* ===== Designed text reels: 1080x1920, words land one at a time, a visual in every scene =====
+   Built on looks/core.css tokens, so a reel wears the same look as the batch's stills.
+   Safe zone (Instagram Reels UI, Meta's guidance): the top 14% and the bottom 35% stay clear, and the
+   like/comment/share column on the right. Content box: x 72 to 930, y 330 to 1248. Checked by ig-render.mjs. */
+.canvas.f-reel{overflow:hidden}
+.f-reel .bgwrap{position:absolute;inset:0;overflow:hidden;z-index:0}
+.f-reel .bgl{position:absolute;inset:0}
+.f-reel .bgl .bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform-origin:50% 60%}
+.f-reel .bgl .shade{position:absolute;inset:0;background:color-mix(in oklab,var(--bg) 62%,transparent)}
+.f-reel .scene{--k:1;position:absolute;left:72px;right:150px;top:330px;bottom:672px;display:flex;flex-direction:column;justify-content:safe center;gap:calc(40px * var(--k));z-index:2}
+.f-reel .blk{opacity:0;will-change:transform,opacity}
+.f-reel .blk.in{opacity:1}
+.f-reel .w{display:inline-block;margin-right:.24em}
+.f-reel .xl{font:800 calc(124px * var(--k))/1.02 var(--font-display);letter-spacing:-.03em}
+.f-reel .l{font:700 calc(92px * var(--k))/1.06 var(--font-display);letter-spacing:-.022em}
+.f-reel .m{font:500 calc(58px * var(--k))/1.2 var(--font-text);color:var(--fg2)}
+.f-reel .pay,.f-reel em{font-style:normal;color:var(--hi);background:none;text-decoration:none;padding:0;margin:0}
+.f-reel .watermark{left:auto;right:150px;bottom:auto;top:280px}
+.f-reel.look-poster .xl{font-weight:900}
+.f-reel.look-sheet .xl,.f-reel.look-sheet .l{font-weight:700;letter-spacing:-.015em}
+.f-reel.look-sheet .m{font-family:var(--font-label)}
+.f-reel.look-sheet .scene::before{content:"";flex:none;width:96px;height:8px;background:var(--hi)}
+.f-reel.look-quiet .xl,.f-reel.look-quiet .l{font-weight:500;letter-spacing:-.03em}
+
+/* motion graphics: one block each, drawn by CSS keyframes the engine pauses and seeks */
+.f-reel .g{width:100%;color:var(--fg)}
+.f-reel .glabel{font:600 calc(48px * var(--k))/1.2 var(--font-label);color:var(--fg2);letter-spacing:.02em}
+.f-reel .g-count .gnum{font:800 calc(210px * var(--k))/.9 var(--font-display);letter-spacing:-.05em;font-variant-numeric:tabular-nums;color:var(--hi);margin-top:12px;white-space:nowrap}
+.f-reel .g-bar .track{position:relative;height:calc(120px * var(--k));background:var(--rule);margin-top:18px}
+.f-reel .g-bar .fill{position:absolute;left:0;top:0;bottom:0;width:var(--to);background:var(--fg);transform-origin:0 50%;transform:scaleX(0)}
+.f-reel .in .g-bar .fill{animation:sm-grow 1.6s cubic-bezier(.77,0,.175,1) .2s forwards}
+.f-reel .g-bar .goal{position:absolute;top:-14px;bottom:-14px;left:var(--goal,100%);width:8px;margin-left:-4px;background:var(--hi)}
+.f-reel .g-bar .glabel{margin-top:22px}
+.f-reel .g-rows{border-top:6px solid var(--fg)}
+.f-reel .g-rows div{display:flex;justify-content:space-between;gap:24px;padding:calc(26px * var(--k)) 0;border-bottom:2px solid var(--rule);font:700 calc(60px * var(--k))/1.05 var(--font-display);letter-spacing:-.02em;opacity:0}
+.f-reel .g-rows div b{font-weight:800;white-space:nowrap}
+.f-reel .g-rows div.hit b{color:var(--hi)}
+.f-reel .in .g-rows div{animation:sm-rise .5s cubic-bezier(.32,.72,0,1) forwards;animation-delay:var(--d)}
+.f-reel .g-chart svg{width:100%;height:460px;overflow:visible}
+.f-reel .g-chart path.line{fill:none;stroke:var(--fg);stroke-width:12;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:var(--len);stroke-dashoffset:var(--len)}
+.f-reel .in .g-chart path.line{animation:sm-draw 2.2s cubic-bezier(.32,.72,0,1) .2s forwards}
+.f-reel .g-chart circle{fill:var(--hi);opacity:0;transform-box:fill-box;transform-origin:center}
+.f-reel .in .g-chart circle{animation:sm-pop .4s cubic-bezier(.32,.72,0,1) 2.2s forwards}
+.f-reel .g-versus{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.f-reel .g-versus div{border:3px solid var(--rule);padding:calc(34px * var(--k)) 28px;font:700 calc(58px * var(--k))/1.08 var(--font-display);letter-spacing:-.02em;color:var(--fg2);opacity:0}
+.f-reel .g-versus div.pick{border-color:var(--hi);color:var(--fg)}
+.f-reel .g-versus .mid{grid-column:1/-1;border:0;padding:0;font:500 calc(44px * var(--k))/1.1 var(--font-text);text-decoration:line-through;text-decoration-color:var(--hi);text-decoration-thickness:5px}
+.f-reel .in .g-versus div{animation:sm-rise .5s cubic-bezier(.32,.72,0,1) forwards;animation-delay:var(--d)}
+.f-reel .g-stack{display:flex;flex-direction:column;gap:18px}
+.f-reel .g-stack div{position:relative;border:2px solid var(--rule);padding:26px 28px;font:600 calc(44px * var(--k))/1.15 var(--font-text);opacity:0}
+.f-reel .g-stack div u{position:absolute;right:22px;top:50%;margin-top:-28px;text-decoration:none;font:700 34px/1 var(--font-label);color:var(--hi);border:3px solid var(--hi);padding:10px 14px;opacity:0}
+.f-reel .in .g-stack div{animation:sm-rise .5s cubic-bezier(.32,.72,0,1) forwards;animation-delay:var(--d)}
+.f-reel .in .g-stack div u{animation:sm-stamp .45s cubic-bezier(.32,.72,0,1) forwards;animation-delay:calc(var(--d) + .45s)}
+.f-reel .g-pic{width:100%;height:560px;overflow:hidden}
+.f-reel .g-pic img{width:100%;height:100%;object-fit:cover}
+.f-reel .in .g-pic img{animation:sm-push 6s linear both}
+
+@keyframes sm-rise{from{opacity:0;transform:translateY(40px)}to{opacity:1;transform:none}}
+@keyframes sm-grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes sm-draw{to{stroke-dashoffset:0}}
+@keyframes sm-pop{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
+@keyframes sm-stamp{from{opacity:0;transform:scale(1.5)}to{opacity:1;transform:none}}
+@keyframes sm-push{from{transform:scale(1.1)}to{transform:scale(1)}}

@@ -1,0 +1,14 @@
+/* Look "poster": blunt and modern. One heavy display face hung off one left edge, the payoff on a
+   solid bar, a real picture of the subject cropped so large it leaves the frame. Default ground: dark.
+   Default emphasis: bar. Ported from a poster system whose rule was "the accent is a surface, not a
+   colour for words": the bar, a band for the one number, a half that carries the consequence. */
+.look-poster .hook{font-weight:900;letter-spacing:-.026em;line-height:1}
+.look-poster .lay-cover .hook{--hook-size:124px}
+.look-poster.f-square .hook{--hook-size:92px}
+.look-poster .kicker{color:var(--hi);letter-spacing:.1em}
+.look-poster .second{font-family:var(--font-display);font-weight:500;letter-spacing:-.01em;color:var(--fg2)}
+.look-poster .items li{font-family:var(--font-display);font-weight:700;letter-spacing:-.01em}
+.look-poster .band .fig{font-weight:900}
+.look-poster .stack{gap:40px}
+.look-poster .stack.lay-cover{justify-content:flex-end}
+.look-poster.has-pic-right .stack.lay-cover,.look-poster.has-pic-bottom .stack.lay-cover{justify-content:flex-start}

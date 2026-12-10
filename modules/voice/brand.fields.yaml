@@ -1,0 +1,36 @@
+# Voice fields for brand.yaml (merge into the brand's `voice:` block; `file`, `banned_phrases` and `house_rules`
+# are already there). No keys and no ids here: only the NAME of an env variable where one is needed.
+
+voice:
+  file: voice.md                          # how this person talks; the writer and the checker read it
+  method_notes: []                        # optional: more notes the checker may look up (paths in the brand folder)
+  speaker_label: Alex Sample              # how their name appears in speaker labelled podcast transcripts (default: name)
+  markers: ["here's the thing", "to me", "so what i do"]   # their signature phrases, for the blind test's numbers only
+  corpus:
+    fixes:                                # names the transcriber keeps misspelling: [wrong, right]
+      - ["Example Gardens Co", "Example Garden Co"]
+  writing_model:
+    persona: Alex Sample                  # who the model writes as (default: name)
+    url_env: VOICE_MODEL_URL              # the env variable holding the served model's address (default VOICE_MODEL_URL)
+    api: completion                       # completion (llama.cpp or serve-hf.py) or chat (any OpenAI style server)
+    template: chatml-nothink              # chatml-nothink for Qwen3 (default), chatml for other ChatML models
+    base_model: unsloth/Qwen3-14B-unsloth-bnb-4bit   # what to fine tune (any Unsloth model id)
+    epochs: 2
+    rank: 32
+    lr: 0.0001
+    gguf_arch: qwen3                      # llama.cpp architecture name for the adapter (llama for Llama 3)
+    port: 8191                            # the port the server listens on, on the GPU box
+    local_port: 18191                     # the tunnel's port on this computer
+    strip_dashes: true                    # house rule: no em dashes in what it writes
+    unhyphenate: false                    # house rule: "follow-up" -> "follow up"
+  elevenlabs:
+    voice_id_env: ELEVENLABS_VOICE_ID_EXAMPLE   # the NAME of the env variable holding this brand's ElevenLabs voice id
+    model: eleven_multilingual_v2
+    output_format: mp3_44100_128
+    stability: 0.45
+    similarity_boost: 0.9
+    style: 0.15
+    speaker_boost: true
+
+paths:
+  voice_corpus: voice-corpus              # drop .txt or .md of their own words here (talks, posts, emails)

@@ -10,6 +10,8 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const S = name => path.join(ROOT, 'scripts', name);
+// the review server signs each submit; give it a throwaway stamp key (children inherit this), never the real one
+process.env.SOCIAL_MACHINE_STAMP_KEY_FILE = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'cw-stamp-')), 'review-stamp.key');
 
 let chromium = null, browser = null;
 try { ({ chromium } = await import('playwright')); browser = await chromium.launch(); } catch { browser = null; }
@@ -112,6 +114,42 @@ test('Gate 2: creatives render, a caption is edited, one is sent to fix, one is 
   assert.equal(sel.approved[0].magnet, 'podcast');
   assert.deepEqual(sel.fixes.map(f => [f.id, f.note]), [['s1', 'The accent is on the wrong words.']]);
   assert.deepEqual(sel.undecided, ['k1'], 'the carousel nobody decided is not approved');
+  assert.equal(sel.fromPage, true, 'the page signed the submit');
+});
+
+test('A gate of replies, an episode and a recut: each card shows what is judged, and only the approved one passes the posting check', { skip }, async () => {
+  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'cw-gate-')), 'own');
+  assert.equal(gate('init', dir).status, 0);
+  fs.writeFileSync(path.join(dir, 'e1.mp3'), 'x'); fs.writeFileSync(path.join(dir, 'r2.mp4'), 'y');
+  fs.writeFileSync(path.join(dir, 'data.json'), JSON.stringify({
+    mode: 'creative', client: 'Alex Sample', dateline: 'Replies and the episode',
+    creatives: [
+      { id: 'q1', kind: 'reply', caption: 'Start with the cost of the slow month, then set the price.', context: { platform: 'YouTube', comment: 'How do you price for the slow season?', author: 'A viewer', videoTitle: 'Pricing in January', url: 'https://example.com/v/1' } },
+      { id: 'e1', kind: 'episode', title: 'Episode 12: the January problem', caption: 'Show notes.', assets: ['e1.mp3'] },
+      { id: 'r2', kind: 'recut', title: 'New hook', caption: 'A caption.', assets: ['r2.mp4'], duration: 21 },
+    ],
+  }));
+  assert.equal(gate('check', dir).status, 0, gate('check', dir).stderr);
+  const proc = await serve(dir, 7914);
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  try {
+    await page.goto('http://127.0.0.1:7914/');
+    await page.waitForSelector('#card-q1');
+    assert.match(await page.textContent('#card-q1'), /How do you price for the slow season\?/);
+    assert.match(await page.textContent('#card-q1'), /Comment reply/);
+    assert.equal(await page.$$eval('#card-e1 audio', a => a.length), 1);
+    if (process.env.SM_SHOTS) await page.screenshot({ path: path.join(process.env.SM_SHOTS, 'own-kinds-phone.png'), fullPage: true });
+    await page.click('#card-q1 .toggle .appr');
+    await page.click('#card-e1 .toggle .rej');
+    await page.click('#submitBtn');
+    await page.waitForSelector('#overlay.show');
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); proc.kill(); }
+  const check = (...a) => spawnSync(process.execPath, [path.join(ROOT, 'modules', 'publish', 'approval.mjs'), 'check', dir, ...a], { encoding: 'utf8' });
+  assert.equal(check('q1').status, 0, check('q1').stderr);
+  assert.match(check('e1').stderr, /it was rejected/);
+  assert.match(check('r2').stderr, /nobody approved it/);
 });
 
 test('the server only serves its own folder', { skip }, async () => {

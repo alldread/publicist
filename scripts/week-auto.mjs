@@ -32,6 +32,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { getKey, loadProject, projectGet, projectKey, cacheDir, PLUGIN_ROOT, ENV_PATH, wantsHelp } from '../lib/env.mjs';
 import { todayIn, addDays } from './schedule.mjs';
+import { verifyStamp } from '../modules/publish/approval.mjs';
 
 const SELF = path.dirname(fileURLToPath(import.meta.url));
 const USAGE = 'usage: week-auto.mjs <status|tick|start|reset|install|uninstall> --client <slug> [--dry-run] [--print]';
@@ -220,7 +221,7 @@ async function tick(C, dry) {
   if (lastDay === undefined && (s.phase || 'idle') === 'idle') { log('idle -> wait: Buffer could not be read, so the calendar is unknown; no run is started on a guess'); return; }
   const facts = { lastDay: lastDay || null, today: todayIn(C.tz), startDays: C.startDays,
     gateReady: Boolean(gateDir && fs.existsSync(path.join(gateDir, 'ready.json')) && fs.existsSync(path.join(gateDir, 'data.json'))),
-    selections: Boolean(sel), stamped: sel?._submitted?.via === 'review-server', runAlive: pidAlive(s.pid), runExit: runFile ? runFile.exit : null };
+    selections: Boolean(sel), stamped: Boolean(sel && verifyStamp(gateDir, { sel }).ok), runAlive: pidAlive(s.pid), runExit: runFile ? runFile.exit : null };
   const step = nextStep(s, facts);
   log(`${s.phase || 'idle'} -> ${step.do}: ${step.why}`);
   // once a day: the trial reels that have come due (their own switch decides whether anything is booked)
@@ -292,7 +293,7 @@ async function main() {
   }
   if (cmd === 'reset') { const s = readJson(C.STATE, {}); if (pidAlive(s.serverPid)) { try { process.kill(s.serverPid); } catch {} } writeJson(C.STATE, { phase: 'idle', resetAt: new Date().toISOString() }); console.log('[week-auto] back to idle'); return; }
 
-  const label = `com.social-machine.auto.${C.slug}`;
+  const label = `com.socialmachine.${C.slug}.auto`;   // the same label modules/loops/schedule-jobs.mjs uses for this job
   const plistPath = path.join(os.homedir(), 'Library', 'LaunchAgents', `${label}.plist`);
   if (cmd === 'install') {
     const plist = launchdPlist({ label, node: process.execPath, script: path.join(SELF, 'week-auto.mjs'), slug: C.slug, logFile: C.LOG, envPath: ENV_PATH });

@@ -1,0 +1,46 @@
+# modules/design: the brand.yaml fields this module reads. Every value in `design:` below is the
+# default; leave a field out to keep it. brand.colors and brand.fonts already exist in brand.yaml.
+
+watermark: "@alexsample.example"   # the one identity mark on a designed post (empty: none)
+
+brand:
+  colors:                          # every colour on a designed post is one of these tokens
+    ink: "#14201A"                 # the dark ground, and text on light grounds
+    paper: "#F6F3EA"               # the light ground
+    light: "#F6F3EA"               # text on the dark ground
+    accent: "#E0A526"              # the payoff (bar, colour or underline) and the number panels
+    accent_soft: "#F2C45A"         # the marker stroke on the sheet look
+    never: [purple, violet, pink]  # hue families that must not appear (red orange yellow green teal cyan blue indigo purple violet magenta pink)
+  fonts:                           # Google Fonts family names; fetched once by fonts.mjs
+    hook: Fraunces                 # display: headlines, big numbers
+    caption: Montserrat            # labels, small data, the watermark
+    body: Inter                    # body text and the second voice
+
+design:
+  looks: [poster, sheet, quiet]    # the looks this brand may use; the first is the default
+  custom_look: null                # a CSS file in the brand folder, used when a piece says look: "brand"
+  emphasis: null                   # bar | marker | color | underline (null: each look's own)
+  watermark: true                  # one watermark on every still and slide (false: none anywhere)
+  watermark_on_reels: false        # the platform already prints the account name on a reel
+  allow_gradients: false
+  reel_backgrounds: true           # a reel scene may play a picture or a clip behind the words
+  extra_colors: []                 # more hex colours the lint accepts (keep it short)
+  punctuation:
+    long_dash: false               # refuse em and en dashes on the creative and in captions
+    hyphen_between_letters: true   # false also refuses "well-known" (captions and creatives)
+    straight_quotes: warn          # warn | fail | off
+  words:
+    max_lines: 3                   # a block of hand set lines
+    max_words: 14                  # words in one block
+    banned_openers: [That, This, It, They, Because, And, But]
+  floors: { text: 28, body: 38, reel_text: 48 }   # px on the 1080 wide canvas
+  clearance: 28                    # px between any letter and any picture
+  visual_required: covers          # covers | all | off: a picture, number band, list or graphic
+  min_contrast: 4.5                # the brand's text colours on their grounds
+  cold_read: true                  # a fresh reader must pass the words before the render ships
+  grid_crop: true                  # warn when words sit in the strip the profile grid crops
+  reels:
+    seconds: [14, 20]
+    word_ms: 190                   # one word lands every this many ms
+    hook_word_ms: 160              # a little faster for the hook
+    safe_zone: { top: 0.14, bottom: 0.35, left: 60, right: 150 }   # fractions of height, px from the sides

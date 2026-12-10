@@ -5,7 +5,7 @@ argument-hint: "[client slug]"
 
 # /social-setup
 
-Create the project folder for one new client, so `/social-machine <slug>` can run their
+Create the project folder for one new client, so `/social-week <slug>` can run their
 week. You interview the user, then write the files. Arguments: `$ARGUMENTS` (an optional
 slug to start from).
 
@@ -131,5 +131,5 @@ Play the whole thing back in a short list and get a yes before writing.
      channel with its id, and you can tell them which id goes with which name. Do not
      write the ids anywhere yourself;
    - anything left as `TODO`;
-   - how to run the week: `/social-machine <slug>`, and `/social-machine <slug> test` for a
+   - how to run the week: `/social-week <slug>`, and `/social-week <slug> test` for a
      first run that schedules nothing.

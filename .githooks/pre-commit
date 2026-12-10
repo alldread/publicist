@@ -1,0 +1,4 @@
+#!/bin/sh
+# Blocks a commit when check-clean finds a key or a listed identifier anywhere in the repo.
+# Turned on with: git config core.hooksPath .githooks   (doctor.mjs --install does this)
+exec node "$(git rev-parse --show-toplevel)/scripts/check-clean.mjs"

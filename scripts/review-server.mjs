@@ -15,6 +15,7 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import { makeStamp } from '../modules/publish/approval.mjs';
 
 const argv = process.argv.slice(2);
 const dir = argv.find((a, i) => !a.startsWith('--') && !(i > 0 && ['--port', '--host'].includes(argv[i - 1])));
@@ -26,7 +27,7 @@ const hostFlag = argv.find(a => a.startsWith('--host'));
 const HOST = (hostFlag ? hostFlag.split('=')[1] || argv[argv.indexOf(hostFlag) + 1] : '') || '127.0.0.1';
 const ROOT = path.resolve(dir);
 
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.mp4': 'video/mp4', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.mp4': 'video/mp4', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.wav': 'audio/wav', '.mov': 'video/quicktime' };
 
 const DONE_PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -118,10 +119,11 @@ const server = http.createServer((req, res) => {
     req.on('end', () => {
       try {
         const picks = JSON.parse(body); // validate
-        // stamp it: only a submit from this page counts as the reviewer's approval. week-push.mjs refuses a
-        // selections.json without this stamp, so an approval typed in chat can never schedule anything.
-        if (picks && typeof picks === 'object' && !Array.isArray(picks)) picks._submitted = { at: new Date().toISOString(), via: 'review-server' };
-        fs.writeFileSync(path.join(ROOT, 'selections.json'), JSON.stringify(picks));
+        // stamp it: only a submit from this page counts as the reviewer's approval. The stamp is signed with this
+        // computer's stamp key and fingerprints data.json and every approved file (modules/publish/approval.mjs), so
+        // every poster refuses a selections.json typed in chat, edited by hand, or about files that changed since.
+        if (!picks || typeof picks !== 'object' || Array.isArray(picks)) throw new Error('the page sent something that is not a list of choices');
+        fs.writeFileSync(path.join(ROOT, 'selections.json'), JSON.stringify(makeStamp(ROOT, picks)));
         send(res, 200, DONE_PAGE, 'text/html; charset=utf-8');
         console.log('[review] selections received -> selections.json');
       } catch (e) {

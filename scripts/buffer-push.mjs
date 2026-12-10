@@ -31,6 +31,11 @@
  *   --category  YouTube category id (default: the project's posting.youtube_category_id, else 22).
  *   --when      required. ISO 8601 with an offset, e.g. 2030-01-15T09:00:00-06:00 (schedule.mjs prints these).
  *   --tag       a Buffer tag id (repeatable).
+ *   --gate      the review gate the post was approved in, and --id the item's id there. REQUIRED for a real send:
+ *               the review page's signed stamp must approve that id, and every local --media must be, byte for byte,
+ *               a file of that approved item (modules/publish/approval.mjs). week-push.mjs passes them for you.
+ *   --source    a file made mechanically from an approved one (a zoomed trial reel): the approved original to check.
+ *   --allow-chat-approval  the owner named this exact post in this session; logged, and loud. Never on a guess.
  *   --dry-run   check everything and print the payload. Uploads nothing, creates nothing, and needs no key.
  *               When a key is present and the media are already URLs it also asks Buffer to validate the payload.
  *
@@ -41,9 +46,10 @@ import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { getKey, clientSlug, loadProject, projectGet, projectKey, bufferCmd, wantsHelp } from '../lib/env.mjs';
+import { requireApproval, approvalArgs } from '../modules/publish/approval.mjs';
 
 const execFileP = promisify(execFile);
-const USAGE = 'usage: buffer-push.mjs --client <slug> --channel <name|id> --when <ISO with offset> [--text "..."] [--media <file|url>]... [--type post|reel|carousel|story] [--title "..."] [--first-comment "..."] [--auto|--notify] [--trial [manual|automatic]] [--tag <id>]... [--dry-run]';
+const USAGE = 'usage: buffer-push.mjs --client <slug> --channel <name|id> --when <ISO with offset> [--text "..."] [--media <file|url>]... [--type post|reel|carousel|story] [--title "..."] [--first-comment "..."] [--auto|--notify] [--trial [manual|automatic]] [--tag <id>]... (--gate <review dir> --id <item id> [--source <approved original>] | --dry-run)';
 const argv = process.argv.slice(2);
 if (wantsHelp(argv)) { console.log(USAGE); process.exit(0); }
 
@@ -124,6 +130,22 @@ async function hostMedia(src) {
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(\.\d+)?(Z|[+-]\d{2}:\d{2})$/.test(String(when))) die(`--when "${when}" is not ISO 8601 with an offset (example: 2030-01-15T09:00:00-06:00)`);
   if (Number.isNaN(Date.parse(String(when)))) die(`--when "${when}" is not a real date`);
   if (auto && notify) die('--auto and --notify cannot be used together');
+
+  // the human check: a real send needs the review page's signed approval for this item and these exact files.
+  // Checked before anything is uploaded, so an unapproved file never leaves this machine.
+  if (!dryRun) {
+    const ap = approvalArgs(argv);
+    const source = flag('source'); if (source === true) die('--source needs a file');
+    try {
+      const { item } = requireApproval({ ...ap, source: source || null });
+      for (const m of medias) {
+        if (/^https?:\/\//.test(m)) {
+          const known = [...(item.assets || []), ...(item.fullFiles || []), item.fullFile].filter(Boolean);
+          if (!ap.allowChat && !known.includes(m)) die(`${m} is not a file of the approved item "${ap.id}"`);
+        } else if (!source) requireApproval({ ...ap, file: m });
+      }
+    } catch (e) { die(`${e.message} Nothing was posted.`); }
+  }
 
   const urls = [];
   for (const m of medias) urls.push(await hostMedia(m));

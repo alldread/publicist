@@ -50,6 +50,13 @@
  * (hook + captions). One HTML template draws all of them and the --mock stills, so an approved
  * mock IS the production design.
  *
+ * Engines: --engine remotion (the default when modules/studio is installed) keeps the cut footage as
+ *   <slug>.base.mp4, writes the whole look to <slug>.edit.json and draws it with the studio
+ *   (modules/studio/render.mjs: hook, karaoke captions and callouts at the full frame rate). --engine legacy
+ *   keeps the Playwright overlay below. Callouts (remotion only): --cues auto (default; runs
+ *   modules/short-form/context-cues.mjs on the base clip) | none | <cues.json>; --pack <proof pack json>;
+ *   --cue-urls '<json {reference: url}>' (inline or a file); --cue-track <track.json> reuses a pointing.py track.
+ *
  * Needs: ffmpeg, Playwright (Chromium), and the social-machine python for facecrop.py.
  */
 import { cacheDir, tool, pythonBin, clientSlug, loadProject, projectGet, wantsHelp } from '../lib/env.mjs';
@@ -179,6 +186,15 @@ const tighten = tightenArg == null ? null : (tightenArg === true ? 0.9 : Number(
 const faceGroupArg = flag('face-group');
 const faceGroupSec = faceGroupArg == null ? 8 : (faceGroupArg === 'all' ? Infinity : Number(faceGroupArg));
 let outPath = flag('out');
+// the render engine: the studio when it is installed, else the Playwright overlay
+const STUDIO_OK = fs.existsSync(path.join(SELF, '..', 'modules', 'studio', 'node_modules', '@remotion', 'renderer'));
+const ENGINE = String(flag('engine', process.env.CLIP_ENGINE || (STUDIO_OK ? 'remotion' : 'legacy')));
+if (!['remotion', 'legacy'].includes(ENGINE)) die('--engine must be remotion or legacy');
+if (ENGINE === 'remotion' && !STUDIO_OK) die('--engine remotion needs the studio: cd modules/studio && npm install (or pass --engine legacy)');
+const CUES = String(flag('cues', 'auto'));            // auto | none | <cues.json>
+const CUE_URLS = flag('cue-urls');                    // JSON (inline or a file) mapping a reference to its page url
+const CUE_TRACK = flag('cue-track');                  // a track.json from pointing.py, else context-cues runs it on the base clip
+const PACK = flag('pack');                            // a proof pack (proof-pack.mjs): the brief already decided the visuals
 
 if (!videoId && !srcArg && !recordingId) die('need --video <vimeo id>, --recording <riverside id> or --src <file|url>');
 // a bars hook has to read in a half second glance: at most 6 words, checked before any ffmpeg runs
@@ -927,6 +943,47 @@ async function renderMocks(which) {
     }
     const MAX_S = Number((PROJECT && projectGet(PROJECT, 'clips.max_seconds')) || 40);
     if (total > MAX_S) process.stderr.write(`WARNING: clip is ${total.toFixed(1)}s (over the ${MAX_S}s ceiling; flag long:true on the scorecard or rescope)\n`);
+
+    if (ENGINE === 'remotion') {
+      // the studio path: keep the cut footage as <slug>.base.mp4, describe the look in <slug>.edit.json, render
+      const slug = path.basename(outPath).replace(/\.mp4$/i, '');
+      const dir = path.dirname(path.resolve(outPath));
+      const basePath = path.join(dir, `${slug}.base.mp4`);
+      fs.copyFileSync(top, basePath);
+      const plan = {
+        slug, base: basePath, duration: total, fps: FPS, size: [W, H], look: FULL ? 'fullframe' : (BARS ? 'bars' : 'coaching'),
+        ...(BARS ? { video: { w: W, h: VH }, frame: FRAME } : {}),   // the bars look centers the base at its own size between the black bars
+        hook: { text: String(hookRaw), holdS: HOOK_HOLD, fadeS: HOOK_FADE, shift: flag('shift', 'max'), pos: HOOK_POS, bg: HOOK_BG },
+        words, captions: { size: CAP_SIZE, perGroup: CAP_WORDS }, cues: [], track: null,
+      };
+      if (CUES !== 'none' && words.length) {
+        let cuesFile = CUES;
+        if (CUES === 'auto') {
+          cuesFile = path.join(dir, `${slug}.cues.json`);
+          const wordsPath = path.join(dir, `${slug}.words.clip.json`);
+          if (!fs.existsSync(wordsPath)) fs.writeFileSync(wordsPath, JSON.stringify(words));
+          const cueArgs = [path.join(SELF, '..', 'modules', 'short-form', 'context-cues.mjs'), '--words', wordsPath, '--base', basePath, '--out', cuesFile, ...(BARS ? ['--look', 'bars'] : []), ...CLIENT_ARGS];
+          if (typeof CUE_TRACK === 'string') cueArgs.push('--track', CUE_TRACK);
+          if (typeof CUE_URLS === 'string') cueArgs.push('--urls', CUE_URLS);
+          if (typeof PACK === 'string') cueArgs.push('--pack', PACK);
+          try { execFileSync(process.execPath, cueArgs, { stdio: ['ignore', 'ignore', 'inherit'] }); }
+          catch (e) { process.stderr.write(`callouts skipped (${String(e.message).split('\n')[0].slice(0, 120)})\n`); cuesFile = null; }
+        }
+        if (cuesFile && fs.existsSync(cuesFile)) {
+          const c = JSON.parse(fs.readFileSync(cuesFile, 'utf8'));
+          plan.cues = Array.isArray(c) ? c : (c.cues || []);
+          if (c.track && fs.existsSync(c.track)) plan.track = c.track;
+          if (c.matte && fs.existsSync(c.matte)) plan.matte = c.matte;   // the speaker's cutout: pages and photos go behind them
+        }
+      }
+      if (!plan.track && typeof CUE_TRACK === 'string' && fs.existsSync(CUE_TRACK)) plan.track = CUE_TRACK;
+      const editPath = path.join(dir, `${slug}.edit.json`);
+      fs.writeFileSync(editPath, JSON.stringify(plan, null, 1));
+      process.stderr.write(`rendering with the studio (${plan.cues.filter(c => c.render !== false).length} callout(s))...\n`);
+      execFileSync(process.execPath, [path.join(SELF, '..', 'modules', 'studio', 'render.mjs'), editPath, '--out', outPath, ...CLIENT_ARGS], { stdio: ['ignore', 'ignore', 'inherit'] });
+      console.log(outPath);
+      return;
+    }
 
     const groups = groupWords(words);
 

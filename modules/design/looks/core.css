@@ -1,0 +1,69 @@
+/* ===== Social Machine design kit: the core every look shares =====
+   The build writes the brand's tokens into :root (from brand.yaml brand.colors and brand.fonts):
+     --ink --paper --light --accent --accent-soft   colours
+     --font-display --font-label --font-text        faces
+   Everything below is built from those tokens, so a brand changes by changing its file, never this one.
+   Grounds: .g-dark (ink), .g-light (paper), .g-accent (accent). Formats: .f-portrait .f-square .f-reel.
+   Emphasis (the payoff, one per canvas): .em-bar (words on a solid bar), .em-marker (a highlighter
+   stroke behind the lower half), .em-color (the words in the accent), .em-underline (a thick rule). */
+
+.canvas{--ax:88px;--top:96px;--foot:150px;font-kerning:normal;-webkit-font-smoothing:antialiased;text-rendering:geometricPrecision;isolation:isolate}
+.canvas *{box-sizing:border-box;margin:0;padding:0}
+.g-dark  {--bg:var(--ink);   --fg:var(--light); --bar:var(--accent); --on-bar:var(--ink);  --hi:var(--accent)}
+.g-light {--bg:var(--paper); --fg:var(--ink);   --bar:var(--accent); --on-bar:var(--ink);  --hi:color-mix(in oklab,var(--accent) 62%,var(--ink))}
+.g-accent{--bg:var(--accent);--fg:var(--ink);   --bar:var(--ink);    --on-bar:var(--light);--hi:var(--ink)}
+.canvas{background:var(--bg);color:var(--fg);
+  --fg2:color-mix(in oklab,var(--fg) 70%,var(--bg));
+  --rule:color-mix(in oklab,var(--fg) 24%,var(--bg))}
+
+/* the stack: one left edge, everything flows (flex), nothing is pinned to a corner */
+.stack{position:absolute;left:var(--ax);right:var(--ax);top:var(--top);bottom:var(--foot);display:flex;flex-direction:column;gap:32px;z-index:2}
+.stack.lay-cover{justify-content:flex-start}
+.stack.lay-band{justify-content:center}
+.stack.lay-statement,.stack.lay-quote{justify-content:center}
+.stack.lay-list{justify-content:flex-start}
+.has-pic-right .stack{right:42%}
+.has-pic-bottom .stack{bottom:48%}
+
+.kicker{font:600 30px/1.2 var(--font-label);letter-spacing:.12em;text-transform:uppercase;color:var(--fg2)}
+.hook{display:flex;flex-direction:column;font:800 var(--hook-size,104px)/1.02 var(--font-display);letter-spacing:-.02em}
+.ln{display:block;white-space:nowrap}
+.big{font:800 var(--big-size,200px)/.92 var(--font-display);letter-spacing:-.04em;font-variant-numeric:lining-nums}
+.second{font:500 var(--second-size,44px)/1.28 var(--font-text);color:var(--fg2);text-wrap:pretty;max-width:26em}
+.second .ln2{display:block}
+.items{list-style:none;display:flex;flex-direction:column}
+.items li{font:600 var(--item-size,46px)/1.18 var(--font-text);padding:26px 0;border-top:2px solid var(--rule);display:flex;gap:28px;align-items:baseline;text-wrap:pretty}
+.items li:last-child{border-bottom:2px solid var(--rule)}
+.items li::before{content:"";flex:none;width:18px;height:18px;background:var(--hi);transform:translateY(-.12em)}
+.band{position:relative;margin:0 calc(-1 * var(--ax));padding:34px var(--ax) 40px;background:var(--bar);color:var(--on-bar)}
+.band .label{font:600 34px/1.15 var(--font-label);letter-spacing:.02em}
+.band .fig{font:800 var(--fig-size,200px)/.9 var(--font-display);letter-spacing:-.045em;margin-top:10px;white-space:nowrap}
+.rule{height:2px;background:var(--rule)}
+
+/* the payoff: the one emphasis on a canvas */
+.pay{position:relative}
+/* the bar is sized by the line (inline-block), never by the font's glyph box, so bars on two lines never cover a descender */
+.em-bar .pay{background:var(--bar);color:var(--on-bar);padding:0 .14em;margin:0 -.06em;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.em-bar .ln .pay{display:inline-block;line-height:.98;padding:.03em .14em .13em;margin:.05em -.14em .02em}
+.em-marker .pay{text-decoration:underline;text-decoration-color:var(--accent-soft);text-decoration-thickness:.36em;text-underline-offset:-.3em;text-decoration-skip-ink:none}
+.g-accent.em-marker .pay,.half.bottom .pay{text-decoration-color:var(--light)}
+.em-color .pay{color:var(--hi)}
+.em-underline .pay{text-decoration:underline;text-decoration-color:var(--hi);text-decoration-thickness:.09em;text-underline-offset:.12em}
+
+/* split slide: the consequence sits on the accent half */
+.half{position:absolute;left:0;right:0;display:flex;flex-direction:column;justify-content:flex-end;padding:0 var(--ax) 48px}
+.half.top{top:0;height:var(--horizon,50%);padding-top:var(--top)}
+.half.bottom{top:var(--horizon,50%);bottom:0;justify-content:flex-start;padding-top:44px;padding-bottom:var(--foot)}
+.half.bottom{background:var(--accent);color:var(--ink);--fg:var(--ink);--fg2:color-mix(in oklab,var(--ink) 74%,var(--accent));--bar:var(--ink);--on-bar:var(--light);--hi:var(--ink)}
+.half .hook{font-size:var(--hook-size,96px)}
+
+/* pictures: always an <img class="obj"> with explicit size and place, so the clearance check can see it */
+img.obj{position:absolute;display:block;z-index:1;object-fit:contain}
+.place-right img.obj,img.obj.place-right{right:-6%;bottom:6%;width:54%;height:64%;object-position:right bottom}
+img.obj.place-bottom{left:10%;bottom:9%;width:80%;height:40%;object-position:center bottom}
+img.obj.place-full{inset:0;width:100%;height:100%;object-fit:cover;z-index:0}
+.shade{position:absolute;inset:0;z-index:1;background:color-mix(in oklab,var(--bg) 58%,transparent)}
+
+/* the one identity mark */
+.watermark{position:absolute;left:var(--ax);bottom:64px;font:600 30px/1 var(--font-label);letter-spacing:.03em;color:var(--fg2);z-index:3}
+.half.bottom ~ .watermark,.g-accent .watermark{color:color-mix(in oklab,var(--ink) 74%,var(--accent))}

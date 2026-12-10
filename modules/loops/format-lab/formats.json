@@ -1,0 +1,20 @@
+{
+ "note": "The format tests a brand runs on TikTok (or any channel it names in loops.formats.channel). Copy this file into the brand folder and point loops.formats.config at it to change it. mode 'arms' rotates every enabled format at once and ranks them against the same clips; mode 'tests' runs the A/B tests below one at a time. A format reaches the channel only after (1) it is enabled (format-lab.mjs enable <id|group>) once samples were looked at, and (2) each variant file passed the review page. 'asShipped' posts the approved clip itself. 'patch' describes the one change; it is handed to the brand's renderer (loops.formats.render_cmd) or, without one, the variant waits for someone to make it and hand it in with format-lab.mjs made. 'maker' means a person or another tool always builds it.",
+ "mode": "arms",
+ "arms": [
+  { "id": "house", "name": "House look, as shipped", "asShipped": true, "enabled": true },
+  { "id": "cuts", "name": "House look with punch in cuts", "patch": { "style": { "punches": "auto" } }, "enabled": false },
+  { "id": "caption-big", "name": "Bigger captions, two words at a time", "patch": { "captions": { "size": 92, "perGroup": 2 } }, "enabled": false },
+  { "id": "caption-small", "name": "Smaller captions, more words at a time", "patch": { "captions": { "size": 56, "perGroup": 5 } }, "enabled": false },
+  { "id": "hook-stays", "name": "Hook stays on screen the whole clip", "patch": { "hook": { "holdS": 0, "fadeWhenSaid": false } }, "enabled": false },
+  { "id": "hook-box", "name": "Hook in a light label box", "patch": { "style": { "hookBg": "box-light" } }, "enabled": false },
+  { "id": "no-hook", "name": "No hook on screen", "patch": { "hook": { "text": "" } }, "enabled": false },
+  { "id": "sentence-captions", "name": "Sentence case captions, larger", "patch": { "style": { "capCase": "none" }, "captions": { "size": 76 } }, "enabled": false }
+ ],
+ "tests": [
+  { "id": "caption-big", "question": "Do bigger captions, two words at a time, hold viewers better than the house captions?", "a": { "name": "house captions", "asShipped": true }, "b": { "name": "big captions", "patch": { "captions": { "size": 92, "perGroup": 2 } } }, "enabled": false },
+  { "id": "caption-small", "question": "Do smaller captions, more words at a time, hold viewers better?", "a": { "name": "house captions", "asShipped": true }, "b": { "name": "small captions", "patch": { "captions": { "size": 56, "perGroup": 5 } } }, "enabled": false },
+  { "id": "hook-stays", "question": "Does a hook that stays on screen the whole clip hold viewers better than one that fades?", "a": { "name": "house hook", "asShipped": true }, "b": { "name": "hook stays", "patch": { "hook": { "holdS": 0, "fadeWhenSaid": false } } }, "enabled": false },
+  { "id": "background-graphic", "question": "Does a designed graphic behind the speaker hold viewers better than the plain footage?", "a": { "name": "plain footage", "asShipped": true }, "b": { "name": "graphic behind", "maker": "background" }, "enabled": false }
+ ]
+}

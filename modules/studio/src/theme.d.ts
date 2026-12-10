@@ -1,0 +1,13 @@
+type Palette = { GOLD: string; GOLD2: string; CREAM: string; INK: string; WHITE: string; CARD: string; PAPER: string; BLACK: string; YT_INK: string; YT_PANEL: string; YT_RED: string; GOLD_DEEP: string };
+type Fonts = { hook: string; caption: string; ui: string; display: string; mono: string; slides?: string };
+export type Brand = { colors?: Record<string, unknown>; fonts?: Record<string, string>; css_url?: string } | null | undefined;
+export const DEFAULT_COLORS: Palette;
+export const DEFAULT_FONTS: Fonts;
+export const COLORS: Palette;
+export const FONTS: Fonts;
+export const FONT_FAMILIES: Fonts;
+export function alpha(hex: string, a: number): string;
+export function mix(a: string, b: string, t: number): string;
+export function onBrand(fn: (c: Palette, f: Fonts) => void): void;
+export function applyBrand(brand: Brand): void;
+export const NOISE: string;

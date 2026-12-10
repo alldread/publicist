@@ -1,8 +1,11 @@
 # Designed posts
 
 How the single images, carousels and animated text reels are made. They are built as one
-HTML page per batch (start from `templates/ig-batch.html`) and turned into files by
-`ig-render.mjs`, which also enforces the mechanical rules below.
+HTML page per batch and turned into files by `ig-render.mjs`, which also enforces the
+mechanical rules below. The page is made by the design module from a `concepts.json`
+(`modules/design/build.mjs`, see `docs/design.md`), or by hand from `templates/ig-batch.html`.
+The full method, the looks and the reel timing are in `modules/design/rules/`; the module's
+`lint.mjs` checks the words and the page, and `cold-read.mjs` runs the cold read below.
 
 ## The look comes from the project
 
@@ -35,14 +38,15 @@ Three rounds at most, then drop the piece.
 |---|---|---|
 | Single image | 1080 by 1350 or 1080 by 1080 | Mix both in a batch. Not everything square. |
 | Carousel | the same, every slide one size | Every slide shares ONE background and type system. Vary the content, never the theme. |
-| Animated text reel | 1080 by 1920, 14 to 20 seconds, silent | At least three in a full batch. Frame 0 is the finished hook. No background of any kind behind the words unless the project's look calls for one. |
+| Animated text reel | 1080 by 1920, 14 to 20 seconds, silent | At least three in a full batch. The hook is already on screen at frame 0 (finished, or typing with its first words in). A visual in every scene (a motion graphic, or a picture or clip when the project's look allows backgrounds). Inside the Reels safe zone. Method: `modules/design/rules/reels-method.md`. |
 
 An animated reel is drawn by a `seek(t)` function, so every frame can be rendered exactly.
 It ships silent; the owner adds music on Instagram, which is why it is a reminder post.
 
 ## Always
 
-- **Exactly one watermark** per canvas, reading the project's `watermark`. No other
+- **Exactly one watermark** per canvas, reading the project's `watermark` (unless the project
+  sets `design.watermark: false`; reels carry none unless `design.watermark_on_reels`). No other
   identity mark: no name card, no tagline about the person, no avatar in a corner.
 - A real picture of the subject where the piece is about a thing (a product, a place, a
   company's real logo). Never a decorative or generated image standing in for a real one.

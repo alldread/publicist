@@ -1,0 +1,24 @@
+{
+  "_about": "Copy to <brand folder>/search/yt-boilerplate.json. Regex strings, case insensitive. The learned lists (min, uncertainMin, lines, uncertain) are filled by yt-desc-answers.mjs --learn once the channel has 20 or more videos.",
+  "own_handles": "alexsample\\.example|alexsample",
+  "own_profiles": "instagram\\.com/alexsample\\.example|tiktok\\.com/@alexsample\\.example|facebook\\.com/alexsample\\.example",
+  "own_promo": "example\\.com/(newsletter|pricing-worksheet|podcast)",
+  "own_channels": "youtube\\.com/@alexsample\\.example",
+  "cohost": "",
+  "soft_headers": "Connect with Alex|Find Alex online",
+  "own_headers": "Chapters|In this episode",
+  "families": {
+    "oldbio": "The old about the host paragraph"
+  },
+  "text_rules": [
+    ["oldbio", "^Alex Sample (has run|runs) Example Garden Co", "i"],
+    ["subscribe", "^subscribe to the sample garden show", "i"]
+  ],
+  "url_rules": [
+    ["social", "linktr\\.ee/alexsample", "i"]
+  ],
+  "min": 5,
+  "uncertainMin": 3,
+  "lines": [],
+  "uncertain": []
+}

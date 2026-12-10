@@ -1,0 +1,125 @@
+{
+  "pieces": [
+    {
+      "id": "k-may-discount",
+      "format": "carousel",
+      "look": "poster",
+      "ground": "dark",
+      "label": "Carousel: the May discount",
+      "aha": "A spring discount buys a full lot with the margin you needed in summer.",
+      "units": [
+        {
+          "text": "My May discount / filled the lot. / Profit fell by a quarter.",
+          "payoff": "Profit fell by a quarter.",
+          "picture": {
+            "src": "art/seedling.svg",
+            "place": "bottom",
+            "alt": "A seedling in a clay pot"
+          }
+        },
+        {
+          "text": "We ran 18% off / every flat last spring. / ~ We sold 9 percent more flats.",
+          "layout": "band",
+          "band": {
+            "label": "Profit on each flat, against last year",
+            "figure": "down a third"
+          },
+          "payoff": "down a third"
+        },
+        {
+          "text": "Now I discount only / the plants that would / not last the season.",
+          "payoff": "the plants that would not last the season.",
+          "layout": "statement"
+        }
+      ],
+      "caption": "Our busiest spring weekends were the worst money we made all year. The flats flew out at 18% off, and every one of them took a slice of the margin that carries us through August. Now the only stock that gets a discount is stock that would not make it to the next season anyway.",
+      "captionShape": "explain",
+      "hashtags": [
+        "#gardencenter"
+      ]
+    },
+    {
+      "id": "r-busiest-may",
+      "format": "reel",
+      "look": "sheet",
+      "ground": "dark",
+      "label": "Reel: my busiest May",
+      "aha": "The busiest month can be the least profitable when a discount drives it.",
+      "units": [
+        {
+          "text": "# My busiest May made the least money all year.",
+          "payoff": "made the least money all year.",
+          "graphic": {
+            "kind": "rows",
+            "rows": [
+              {
+                "label": "Flats sold",
+                "value": "up 9%"
+              },
+              {
+                "label": "Money kept",
+                "value": "down a third",
+                "hit": true
+              }
+            ]
+          }
+        },
+        {
+          "text": "I took 18% off every flat.",
+          "graphic": {
+            "kind": "count",
+            "label": "Gross margin, before and after the sale",
+            "from": "46%",
+            "to": "31%",
+            "dur": 1300
+          }
+        },
+        {
+          "text": "The lot was full every weekend. / ~ My margin was not.",
+          "payoff": "My margin was not.",
+          "graphic": {
+            "kind": "bar",
+            "to": 67,
+            "goal": 100,
+            "label": "31% is two thirds of the 46% I planned on"
+          }
+        },
+        {
+          "text": "# Now I discount only the stock I would lose anyway.",
+          "payoff": "only the stock I would lose anyway.",
+          "graphic": {
+            "kind": "versus",
+            "left": "Everything 18% off",
+            "right": "Only plants that will not last",
+            "pick": "right"
+          }
+        }
+      ],
+      "caption": "Full lot, empty margin.",
+      "captionShape": "line",
+      "hashtags": []
+    },
+    {
+      "id": "s-season",
+      "format": "portrait",
+      "look": "quiet",
+      "ground": "light",
+      "label": "Still: price for the season",
+      "aha": "A sale weekend mostly sells plants that would have sold at full price.",
+      "units": [
+        {
+          "text": "A sale weekend / sells the plants / you would have sold anyway.",
+          "payoff": "you would have sold anyway.",
+          "picture": {
+            "src": "art/tag.svg",
+            "place": "bottom",
+            "alt": "Three potted seedlings and one price tag"
+          }
+        }
+      ],
+      "caption": "How much of your last sale weekend would have sold at full price?",
+      "captionShape": "question",
+      "hashtags": []
+    }
+  ]
+}

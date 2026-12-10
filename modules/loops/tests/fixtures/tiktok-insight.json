@@ -1,0 +1,58 @@
+{
+ "video_retention_rate_realtime": {
+  "value": {
+   "list": [
+    {
+     "timestamp": 0,
+     "value": 1
+    },
+    {
+     "timestamp": 1000,
+     "value": 0.82
+    },
+    {
+     "timestamp": 2400,
+     "value": 0.7
+    }
+   ]
+  },
+  "is_after_7d": false
+ },
+ "realtime_total_video_views": {
+  "value": {
+   "value": 1234
+  }
+ },
+ "video_finish_rate_realtime": {
+  "value": {
+   "value": 0.21
+  }
+ },
+ "video_per_duration_realtime": {
+  "value": {
+   "value": 14.2
+  }
+ },
+ "video_total_duration_realtime": {
+  "value": {
+   "value": 17522.8
+  }
+ },
+ "realtime_new_followers": {
+  "value": {
+   "value": 3
+  }
+ },
+ "video_traffic_source_percent_realtime": {
+  "value": [
+   {
+    "key": "For You",
+    "value": 0.83
+   },
+   {
+    "key": "Search",
+    "value": 0.05
+   }
+  ]
+ }
+}

@@ -36,10 +36,19 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { getKey, loadProject, projectGet, projectKey, bufferCmd, cacheDir, wantsHelp } from '../lib/env.mjs';
 import { offsetAt, todayIn, addDays, arrange } from './schedule.mjs';
+import { verifyStamp } from '../modules/publish/approval.mjs';
+import { trialBufferIds } from '../modules/loops/trial-ids.mjs';
 
 const SELF = path.dirname(fileURLToPath(import.meta.url));
 const USAGE = 'usage: week-push.mjs <check|plan|dry|real> <gateDir> --client <slug> [--after-last] [--start YYYY-MM-DD] [--max-days N] [--allow-chat-approval]';
 export const KINDS = ['clip', 'reel', 'ig-carousel', 'ig-image'];
+/** Kinds a review gate can carry that week-push never books: each has its own poster, which checks the same stamp. */
+export const OTHER_POSTERS = {
+  'long-video': 'publish it with modules/publish/youtube.mjs upload (see docs/publish.md)',
+  episode: 'publish it with modules/publish/podcast/release.mjs (see /podcast)',
+  recut: 'the clip loop posts it (see /cliploop)',
+  reply: 'the reply queue sends it at a human pace (see /replies)',
+};
 const MATRIX_KEY = { clip: 'clip', reel: 'silent_reel', 'ig-carousel': 'carousel', 'ig-image': 'static' };
 const MODES = ['auto', 'notify', 'draft'];
 const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
@@ -171,6 +180,7 @@ export function checkData(data, { gateDir = null, exists = fs.existsSync, matrix
   for (const c of data.creatives) {
     const who = c.id || '(no id)';
     if (!c.id) out.push('a creative has no id'); else if (ids.has(c.id)) out.push(`${who}: the id is used twice`); ids.add(c.id);
+    if (OTHER_POSTERS[c.kind]) continue;
     if (!KINDS.includes(c.kind)) { out.push(`${who}: kind "${c.kind}" is not one of ${KINDS.join(', ')} (an animated text reel is "reel", never "clip")`); continue; }
     if (!String(c.caption || '').trim()) out.push(`${who}: no caption`);
     let files = [];
@@ -219,6 +229,7 @@ export function buildPlan(data, selections, opts) {
   const picked = [];
   for (const a of selections.approved || []) {
     const base = byId.get(a.id); if (!base) throw new Error(`the selections approve "${a.id}", which is not in data.json`);
+    if (OTHER_POSTERS[base.kind]) continue;                            // posted by its own module, never through Buffer here
     const c = { ...base, caption: typeof a.caption === 'string' && a.caption.trim() ? a.caption : base.caption };
     const proposed = base.magnet?.id || null;
     const chosen = a.magnet === undefined ? proposed : (a.magnet && typeof a.magnet === 'object' ? a.magnet.id : a.magnet) || null;
@@ -248,7 +259,8 @@ export function buildPlan(data, selections, opts) {
     const t = textsFor(p.c, { magnet, ctaLines, rotation: n++, facebookLink: posting.facebook_link || '' });
     const files = filesOf(p.base, opts.gateDir || '', p.sel.pick || null);
     const edited = p.sel.channel && p.sel.channel !== (p.base.channel || 'instagram') ? p.sel.channel : null;   // only a channel changed at the gate narrows the table
-    const pushes = pushesFor(p.c.kind, matrix, { channelLabel: edited, draft: p.draft, fileCount: files.length });
+    let pushes = pushesFor(p.c.kind, matrix, { channelLabel: edited, draft: p.draft, fileCount: files.length });
+    if (p.base.refeed) { pushes = pushes.filter(r => r.channel === 'instagram'); notes.push(`${p.c.id}: a trial reel winner going round again, so Instagram only.`); }
     if (!pushes.length) notes.push(`${p.c.id}: the project has no channel for a ${p.c.kind}, so it is not posted anywhere.`);
     const went = [];
     for (const r of pushes) {
@@ -300,11 +312,8 @@ export function bufferQueue(channelId, fromMs, toMs, statuses = ['scheduled']) {
   return JSON.parse(r.out).items || [];
 }
 
-/** Buffer post ids that are trial reels: they sit in the same queue but followers never see them, so they hold no day. */
-export function trialIds(slug) {
-  const st = readJson(path.join(cacheDir(slug), 'trials', 'state.json'), {});
-  return new Set(Object.values(st.clips || {}).flatMap(c => Object.values(c.steps || {}).map(s => s.postId).filter(Boolean)));
-}
+/** Buffer post ids that are trial reels (the ladder's and the format test's): they sit in the same queue but followers never see them, so they hold no day. */
+export function trialIds(slug) { return trialBufferIds(slug); }
 
 async function load(gateDir, argv, { needPicks = true } = {}) {
   const has = n => argv.includes(`--${n}`);
@@ -319,7 +328,12 @@ async function load(gateDir, argv, { needPicks = true } = {}) {
   if (!needPicks) return { project, posting, channels, data };
   const sel = readJson(path.join(gateDir, 'selections.json'));
   if (!sel) throw new Error(`no selections.json in ${gateDir}. Nothing is scheduled until the review page is submitted. An approval typed in chat is not a pick list: reopen the page, or ask which ones were rejected`);
-  if (sel._submitted?.via !== 'review-server' && !has('allow-chat-approval')) throw new Error('selections.json was not submitted from the review page (it carries no stamp). Have the reviewer submit the page; use --allow-chat-approval only when they said in this session exactly which ones to post');
+  const chat = has('allow-chat-approval');
+  if (!chat) {
+    // the signed stamp, data.json unchanged since the submit (modules/publish/approval.mjs). buffer-push checks each file again.
+    const v = verifyStamp(gateDir, { sel });
+    if (!v.ok) throw new Error(`${v.why}${/no stamp/.test(v.why) ? ' Use --allow-chat-approval only when they said in this session exactly which ones to post' : ''}`);
+  }
 
   // what the main channel already holds: those days are taken
   const main = channels.instagram ? 'instagram' : Object.keys(channels)[0];
@@ -337,11 +351,16 @@ async function load(gateDir, argv, { needPicks = true } = {}) {
   const built = buildPlan(data, sel, { gateDir, posting, channels, magnets: projectGet(project, 'lead_magnets', []), start, taken, maxDays });
   if (queueNote) built.notes.unshift(queueNote);
   guardPlan(built.plan, { skip: (posting.skip_days || []).map(s => String(s).toLowerCase()) });
-  return { project, posting, channels, data, sel, ...built, start, taken, lastDay, main, hash: planHash(built.plan) };
+  // the items in this gate that are not Buffer posts (a long video, a podcast episode, a recut, a reply) have their own posters
+  const own = (sel.approved || []).map(a => data.creatives.find(c => c.id === a.id)).filter(c => c && OTHER_POSTERS[c.kind]);
+  for (const c of own) built.notes.push(`${c.id}: a ${c.kind} is not booked here; ${OTHER_POSTERS[c.kind]}`);
+  return { project, posting, channels, data, sel, chat, ...built, start, taken, lastDay, main, hash: planHash(built.plan) };
 }
 
-function pushOne(p, slug, dry) {
+function pushOne(p, slug, dry, { gateDir, chat = false } = {}) {
   const a = [path.join(SELF, 'buffer-push.mjs'), '--client', slug, '--channel', p.channel, '--text', p.text, '--when', p.when, ...p.files.flatMap(f => ['--media', f])];
+  if (gateDir) a.push('--gate', gateDir, '--id', p.id);                // buffer-push checks the stamp and each file again
+  if (chat) a.push('--allow-chat-approval');
   if (p.type) a.push('--type', p.type);
   if (p.title) a.push('--title', p.title);
   if (p.firstComment) a.push('--first-comment', p.firstComment);
@@ -385,7 +404,7 @@ async function main() {
   }
   const dryFile = path.join(gateDir, 'push-results-dry.json'), realFile = path.join(gateDir, 'push-results-real.json');
   if (cmd === 'dry') {
-    const res = L.plan.map(p => { const r = pushOne(p, slug, true); console.log(r.ok ? 'ok ' : 'ERR', r.id.padEnd(22), r.channel.padEnd(10), r.mode.padEnd(6), r.ok ? '' : r.tail); return r; });
+    const res = L.plan.map(p => { const r = pushOne(p, slug, true, { gateDir, chat: L.chat }); console.log(r.ok ? 'ok ' : 'ERR', r.id.padEnd(22), r.channel.padEnd(10), r.mode.padEnd(6), r.ok ? '' : r.tail); return r; });
     writeJson(dryFile, { hash: L.hash, at: new Date().toISOString(), results: res });
     const bad = res.filter(r => !r.ok).length; log(`dry run: ${res.length - bad} ok, ${bad} failed (plan ${L.hash})`); showExtras(); if (bad) process.exit(1); return;
   }
@@ -398,7 +417,7 @@ async function main() {
   const res = [...done];
   for (const p of L.plan) {
     if (have.has(`${p.id}|${p.channel}`)) continue;                     // resume: never a second copy
-    const r = pushOne(p, slug, false); res.push(r); writeJson(realFile, res);
+    const r = pushOne(p, slug, false, { gateDir, chat: L.chat }); res.push(r); writeJson(realFile, res);
     console.log(r.ok ? 'ok ' : 'ERR', r.id.padEnd(22), r.channel.padEnd(10), r.mode.padEnd(6), r.ok ? r.post_id : r.tail);
   }
   const bad = res.filter(r => !r.ok);
@@ -416,7 +435,9 @@ async function main() {
   if (!bad.length && projectGet(L.project, 'trials.enabled')) {
     const reg = L.calendar.filter(c => c.kind === 'clip' && !c.draft && c.channels.includes('instagram')).map(c => {
       const src = L.data.creatives.find(x => x.id === c.id);
-      return { id: c.id, mainAt: c.when, mainPostId: res.find(r => r.id === c.id && r.channel === 'instagram')?.post_id || null, file: c.files[0], caption: c.texts.instagram, hookAltFile: src.hookAltFile || null };
+      return { id: c.id, gateDir, mainAt: c.when, mainPostId: res.find(r => r.id === c.id && r.channel === 'instagram')?.post_id || null, file: c.files[0], caption: c.texts.instagram,
+        hookAltFile: src.hookAltFile || null, hookAltChange: src.hookAltChange || null, firstComment: L.plan.find(p => p.id === c.id && p.channel === 'instagram')?.firstComment || null, tiktokCaption: c.texts.tiktok || null,
+        planFile: src.planFile || null, duration: src.duration || null };
     });
     const regFile = path.join(gateDir, 'trials-register.json'); writeJson(regFile, reg);
     const t = sh(process.execPath, [path.join(SELF, 'trial-ladder.mjs'), 'register', regFile, '--client', slug]);

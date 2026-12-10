@@ -1,0 +1,74 @@
+{
+ "text": "Most garden centers lose money in July and nobody tells them why. I spent twelve years running one, so I know the feeling. Here is what changed everything for us. We stopped discounting the plants people already wanted. Instead we raised the price on the best sellers by ten percent. Nobody complained, and our margin went up that same week. Then we took that money and paid our best staff more. They stayed through the slow season for the first time. That one change gave us steadier cash than any sale ever did. The big box stores cannot copy a team that knows every plant. So the next time you reach for a discount, raise a price instead. Try it on three plants this weekend and watch what happens.",
+ "answer": {
+  "long": {
+   "keep": [
+    {
+     "from": 0,
+     "to": 128,
+     "why": "the whole talk"
+    }
+   ],
+   "chapters": [
+    {
+     "at": 0,
+     "title": "Why July hurts"
+    }
+   ],
+   "title": "Raise a price instead of running a sale",
+   "description": "Most garden centers lose money in July. Here is the one change that gave us steadier cash. Try it on three plants this weekend.",
+   "cards": [
+    {
+     "kind": "icon",
+     "at": 41,
+     "icon": "tag",
+     "label": "Raise prices"
+    },
+    {
+     "kind": "icon",
+     "at": 66,
+     "icon": "people",
+     "label": "Pay staff"
+    }
+   ]
+  },
+  "shorts": [
+   {
+    "hook": "We stopped *discounting*",
+    "beat": "raise prices on best sellers instead of discounting",
+    "landing": "Nobody complained, and our margin went up that same week.",
+    "keep": [
+     {
+      "from": 30,
+      "to": 92
+     }
+    ],
+    "score": {
+     "c": 5,
+     "u": 4,
+     "e": 4,
+     "conf": 82
+    },
+    "cards": [
+     {
+      "kind": "title",
+      "from": 30,
+      "to": 33
+     },
+     {
+      "kind": "icon",
+      "at": 41,
+      "icon": "tag",
+      "label": "Ten percent"
+     },
+     {
+      "kind": "icon",
+      "at": 66,
+      "icon": "people",
+      "label": "Pay staff"
+     }
+    ]
+   }
+  ]
+ }
+}

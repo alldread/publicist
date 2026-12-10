@@ -23,13 +23,15 @@
  *       typed in chat never means "everything", so with no file the run must ask which items
  *       were approved before it schedules anything. Otherwise prints approved, to fix, rejected
  *       and the ids nobody decided (those are NOT approved), and whether the file carries the
- *       review page's own stamp (`fromPage`). Only a stamped file can be scheduled.
+ *       review page's own signed stamp (`fromPage`, checked by modules/publish/approval.mjs). Only a stamped
+ *       file can be scheduled or posted.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { lintBatch, bannedFor } from './caption-lint.mjs';
 import { durationProblem, scorecardProblem, CLIP_CEILING } from './clip-rules.mjs';
+import { verifyStamp } from '../modules/publish/approval.mjs';
 
 const SELF = path.dirname(fileURLToPath(import.meta.url));
 const USAGE = 'usage: gate.mjs init <gateDir> | check <gateDir> [--client <slug>] | read <gateDir> [--json]';
@@ -43,6 +45,12 @@ const dir = path.resolve(dirArg);
 const die = (m, code = 1) => { console.error(`error: ${m}`); process.exit(code); };
 
 const KINDS = ['clip', 'reel', 'ig-carousel', 'ig-image'];
+// kinds with their own poster (modules/publish and modules/loops). Same page, same signed stamp, lighter checks:
+//   long-video  a long YouTube video: assets [the mp4], title, caption = the description
+//   episode  a podcast episode: assets [the audio or video], title, caption = the show notes
+//   recut    a clip loop round: assets [the mp4], duration, context { lineage, round, change }
+//   reply    a comment reply: caption = the reply, context { platform, comment, author, url }, no assets
+const OWN_KINDS = ['long-video', 'episode', 'recut', 'reply'];
 const SHAPES = ['line', 'tease', 'question', 'word', 'list', 'blurb', 'explain', 'pull', 'story'];
 const isUrl = s => /^https?:\/\//i.test(String(s));
 
@@ -73,8 +81,20 @@ if (cmd === 'init') {
     if (seen.has(id)) problems.push(`id "${id}" is used twice`);
     seen.add(id);
     if (!/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(String(id))) problems.push(`id "${id}": use letters, digits, dashes and underscores only`);
-    if (d.mode === 'creative') {
-      if (!KINDS.includes(x.kind)) problems.push(`${id}: kind must be one of ${KINDS.join(', ')} (an animated text reel is always "reel"), not ${JSON.stringify(x.kind)}`);
+    if (d.mode === 'creative' && OWN_KINDS.includes(x.kind)) {
+      if (!String(x.caption || '').trim()) problems.push(`${id}: the ${x.kind === 'reply' ? 'reply text' : 'caption'} is empty`);
+      if (x.kind === 'reply') {
+        if (!x.context || !String(x.context.comment || '').trim()) problems.push(`${id}: a reply needs context.comment (the comment it answers)`);
+      } else {
+        const assets = x.assets || [];
+        if (!assets.length && !x.fullFile) problems.push(`${id}: no assets`);
+        for (const a of assets) if (!isUrl(a) && !fs.existsSync(path.join(dir, String(a).split('#')[0]))) problems.push(`${id}: asset "${a}" is not in the gate folder`);
+        if (['long-video', 'episode'].includes(x.kind) && !String(x.title || '').trim()) problems.push(`${id}: a ${x.kind} needs a title`);
+        if (String(x.title || '').length > 100) problems.push(`${id}: the title is ${String(x.title).length} characters; YouTube allows 100`);
+        if (x.kind === 'recut' && !(Number(x.duration) > 0)) problems.push(`${id}: a recut needs duration (seconds)`);
+      }
+    } else if (d.mode === 'creative') {
+      if (!KINDS.includes(x.kind)) problems.push(`${id}: kind must be one of ${[...KINDS, ...OWN_KINDS].join(', ')} (an animated text reel is always "reel"), not ${JSON.stringify(x.kind)}`);
       const assets = Array.isArray(x.variants) && x.variants.length >= 2 ? x.variants.map(v => v.file) : (x.assets || []);
       if (!assets.length) problems.push(`${id}: no assets`);
       for (const a of assets) if (!isUrl(a) && !fs.existsSync(path.join(dir, String(a).split('#')[0]))) problems.push(`${id}: asset "${a}" is not in the gate folder`);
@@ -97,12 +117,12 @@ if (cmd === 'init') {
   }
   if (d.mode === 'creative') {
     // the caption rules as a check: shape bands, hashtags, long dashes, links, the client's banned phrases, the mix
-    for (const p of lintBatch(items.filter(x => x && x.id && String(x.caption || '').trim()), { banned: await bannedFor(CLIENT) })) problems.push(`${p.id}: the caption ${p.problem}`);
+    for (const p of lintBatch(items.filter(x => x && x.id && !OWN_KINDS.includes(x.kind) && String(x.caption || '').trim()), { banned: await bannedFor(CLIENT) })) problems.push(`${p.id}: the caption ${p.problem}`);
     const longs = items.filter(x => x.kind === 'clip' && x.long).length; if (longs > 1) problems.push(`${longs} clips are flagged long; a batch carries at most one`);
   }
   if (Array.isArray(d.magnets)) for (const m of d.magnets) if (!m || !m.id || !m.keyword) problems.push('magnets[]: every entry needs id and keyword');
   if (!fs.existsSync(path.join(dir, 'index.html'))) problems.push('index.html is missing (run: gate.mjs init)');
-  if (d.mode === 'creative' && !fs.existsSync(path.join(dir, 'qc-report.md'))) problems.push('qc-report.md is missing: the creative check must be written down and put in the gate folder before the gate opens');
+  if (d.mode === 'creative' && items.some(x => !OWN_KINDS.includes(x.kind)) && !fs.existsSync(path.join(dir, 'qc-report.md'))) problems.push('qc-report.md is missing: the creative check must be written down and put in the gate folder before the gate opens');
   if (problems.length) { console.error(`GATE CHECK FAILED (${problems.length}):\n` + problems.map(p => `  - ${p}`).join('\n')); process.exit(1); }
   console.log(`gate check OK: ${d.mode}, ${items.length} item(s)`);
 } else if (cmd === 'read') {
@@ -119,11 +139,12 @@ if (cmd === 'init') {
   const decided = new Set([...approved.map(a => a.id), ...fixes.map(f => f.id), ...rejected]);
   const undecided = ids.filter(id => !decided.has(id));
   const unknown = [...decided].filter(id => !ids.includes(id));
-  const fromPage = !!(s._submitted && s._submitted.via === 'review-server');
+  const stamp = verifyStamp(dir, { sel: s });
+  const fromPage = stamp.ok;
   const out = { mode: d.mode, submittedAt: s.submittedAt || (s._submitted && s._submitted.at) || null, fromPage, approved, fixes, rejected, undecided, unknown };
   if (asJson) { console.log(JSON.stringify(out, null, 2)); }
   else {
-    console.log(`${d.mode} gate, submitted ${out.submittedAt || '(no time)'}${fromPage ? ' from the review page' : ' (NOT stamped by the review page: week-push.mjs will refuse it)'}`);
+    console.log(`${d.mode} gate, submitted ${out.submittedAt || '(no time)'}${fromPage ? ' from the review page' : ` (NOT a valid review page stamp, so every poster will refuse it: ${stamp.why})`}`);
     console.log(`  approved (${approved.length}): ${approved.map(a => a.id).join(', ') || 'none'}`);
     if (d.mode === 'creative') console.log(`  to fix   (${fixes.length}): ${fixes.map(f => `${f.id} [${f.note || 'no note'}]`).join('; ') || 'none'}`);
     console.log(`  rejected (${rejected.length}): ${rejected.join(', ') || 'none'}`);

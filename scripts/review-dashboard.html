@@ -639,8 +639,9 @@ function setTab(id, push=true){
   window.scrollTo({top: Math.min(window.scrollY, mast ? mast.offsetTop + mast.offsetHeight : 0)});
 }
 
-const KIND = { clip:'Clip', reel:'Reel', 'ig-carousel':'Carousel', 'ig-image':'Image' };
+const KIND = { clip:'Clip', reel:'Reel', 'ig-carousel':'Carousel', 'ig-image':'Image', 'long-video':'Long video', episode:'Podcast episode', recut:'Recut', reply:'Comment reply' };
 const isVideo = a => /\.(mp4|m4v|mov|webm)(\?|#|$)/i.test(String(a||''));
+const isAudio = a => /\.(mp3|m4a|wav|aac|ogg)(\?|#|$)/i.test(String(a||''));
 
 // A clip may come as a PAIR: two versions of the same cut (data.json variants:[{label, file}, {label, file}]).
 // Both play side by side and the reviewer picks one (the first by default). The pick travels with the approval.
@@ -655,6 +656,14 @@ function variantsFor(c){
 
 function mediaFor(c){
   const assets = c.assets||[];
+  // a comment reply has no media: show the comment it answers, so the reply is judged against it
+  if(c.kind==='reply'){
+    const x = c.context||{};
+    const where = [x.platform, x.videoTitle].filter(Boolean).join(' · ');
+    return `<blockquote class="media" style="display:block;margin:0;padding:var(--pad);background:var(--surface-2);color:var(--ink);text-align:left;aspect-ratio:auto"><p style="margin:0 0 var(--s-2)">${esc(x.comment||'')}</p><cite style="font-style:normal;color:var(--ink-3);font-size:var(--t-sub)">${esc(x.author||'')}${where?' on '+(x.url?link(x.url,where):esc(where)):''}</cite></blockquote>`;
+  }
+  // a podcast episode may be audio only
+  if(isAudio(assets[0])) return `<div class="media" style="aspect-ratio:auto;padding:var(--pad)"><audio controls preload="metadata" style="width:100%" src="${esc(assets[0])}"></audio></div>`;
   if(Array.isArray(c.variants) && c.variants.length>=2) return variantsFor(c);
   // a reel is a video too (its asset is an mp4); only a clip used to get a player, so reels showed a broken image
   // "#t=0.001" makes Safari paint the first frame (the hook is on frame 0) instead of a black box
@@ -694,20 +703,23 @@ function renderCreative(d){
     const durChip = (dur||c.long) ? chip([dur, c.long?'long clip':over?'over '+maxS+' seconds':''].filter(Boolean).join(', '), c.long?'warn':over?'bad':'good') : '';
     const fl = c.fillers ? chip('Fillers cut '+(c.fillers.cut!=null?c.fillers.cut:'?')+', left '+(c.fillers.after!=null?c.fillers.after:'?'), c.fillers.after>0?'warn':'good') : '';
     const sc = c.scorecard;
-    const title = c.hook || c.label;
+    const title = c.hook || c.label || c.title;
+    // the kinds with their own poster (a reply, an episode, a recut, a long video) go where their module sends them: no channel or magnet to pick
+    const own = ['long-video','episode','recut','reply'].includes(c.kind);
+    const capLabel = { reply:'Reply', episode:'Show notes', 'long-video':'Description' }[c.kind] || 'Caption';
     h += `<div class="card" id="card-${c.id}">
       <div class="card-top"><span class="idx">${i+1} of ${n} · ${esc(KIND[c.kind]||c.kind||'')}</span>${c.proposedSlot?chip('Proposed: '+c.proposedSlot):''}</div>
       ${title?`<div class="hook">${esc(title)}</div>`:''}
       ${mediaFor(c)}
       ${(durChip||sc||c.captionShape||c.lane||fl)?`<div class="chips">${durChip}${fl}${sc?chip(`C${sc.c} · U${sc.u} · E${sc.e} · ${sc.conf}%`):''}${c.captionShape?chip('Caption: '+c.captionShape):''}${laneChip(c.lane)}</div>`:''}
       ${kv([['Why it runs long', esc(c.long_why)], ['Source', c.source&&c.source.label ? (c.source.url?link(c.source.url,c.source.label):esc(c.source.label)) : '']])}
-      <label class="field"><span class="label">Caption</span><textarea class="cap capedit" data-id="${c.id}">${esc(c.caption||'')}</textarea></label>
-      <div class="row2">
+      <label class="field"><span class="label">${capLabel}</span><textarea class="cap capedit" data-id="${c.id}">${esc(c.caption||'')}</textarea></label>
+      ${own?'':`<div class="row2">
         <label class="field"><span class="label">Channel</span><span class="sel"><select class="chan" data-id="${c.id}">
           ${chans.map(o=>`<option value="${esc(o)}" ${o===chan?'selected':''}>${esc(CHANNEL_NAME[o]||o)}</option>`).join('')}
         </select></span></label>
         ${magnetSelect(d, c.id, state.items[c.id].magnet)}
-      </div>
+      </div>`}
       ${decisionButtons(c.id)}
     </div>`;
   });

@@ -1,0 +1,28 @@
+# Thumbnail fields for brand.yaml (merge into the client's brand.yaml). Every field is optional; the defaults are shown.
+# It also reads: name, one_line, audience.who, voice.house_rules (the no dashes rule), long_form.avoid_topics,
+# brand.colors.accent (the payoff colour) and brand.colors.ink (the gradient background).
+
+thumbnails:
+  intro_seconds: 45         # every thumbnail and the launch title must be paid off by a line said this early
+  launch_minutes: 60        # how long the launch pair (the most clickable honest title and thumbnail) stays up
+  keep_styles: [board, list, proof]   # the research looks the kept pair rotates through, never the last video's
+  accent: "#E0A526"         # the payoff word on the scene looks (default brand.colors.accent, else a warm gold)
+  bar_color: "#C8683C"      # the word bar on the research looks (default a warm rust)
+  fonts:                    # Google Fonts families (fetched once at first use, SIL Open Font License)
+    display: Anton          # the big scene words
+    marker: Permanent Marker   # the whiteboard handwriting
+    sans: Figtree           # the cards and lists (700 and 800)
+  subject: person           # what the still cutout keeps
+  scene_topic: the subject of the video   # what the painted backgrounds are about, e.g. "garden retail and money"
+  what_wins: >-             # what wins in this niche, told to the planner (your own research, if you have it)
+    show the claim people believe and then contradict it, or say what it means for the viewer; the title says what
+    happens, the thumbnail says what it means or shows the most shocking fact; a number reads biggest; never repeat
+    the title.
+  research: >-              # what tends to perform for the research looks
+    On teaching channels the packaging that tends to hold up is the framework itself: the lesson on a whiteboard
+    behind the speaker with two or three blunt lowercase words, one surprising sum on a card, or a numbered list where
+    only the first item can be read. Glossy stock money pictures tend to do worst.
+
+paths:
+  thumb_backgrounds: thumbs/backgrounds   # optional: your own background pictures, used in name order before any
+                                          # painting; relative to the project folder

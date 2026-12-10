@@ -1,0 +1,50 @@
+# modules/text-posts: the brand.yaml fields this module reads. Every value below is the default;
+# leave a field out to keep it. Merge into the brand file at the top level.
+
+channels:                          # each names the env variable holding its Buffer channel id
+  linkedin:
+    buffer_channel_env: BUFFER_CH_EXAMPLE_LINKEDIN
+  twitter:
+    buffer_channel_env: BUFFER_CH_EXAMPLE_TWITTER
+  threads:
+    buffer_channel_env: BUFFER_CH_EXAMPLE_THREADS
+
+text_posts:
+  mode: auto                       # auto: publishes itself at its time; draft: a dated Buffer draft
+  linkedin:
+    enabled: true
+    days: [1, 2, 3, 4]             # 0 Sunday to 6 Saturday, in posting.timezone
+    times: ["12:30"]
+    per_day: 1
+    per_week: 4
+    min_chars: 1000                # a li-text post shorter than this is refused
+    deck_pages: [7, 10]
+    video_min_seconds: 180
+  twitter:
+    enabled: true
+    days: [1, 2, 3, 4, 5, 6]
+    times: ["07:00", "10:00", "13:00"]
+    per_day: 3
+    per_week: 10
+    premium: true                  # long posts and longer video need Premium
+    max_chars: 280
+    video_max_seconds: 140
+    premium_video_max_seconds: 180
+  threads:
+    enabled: false
+    days: [1, 2, 3, 4, 5]
+    times: ["09:00", "17:00"]
+    per_day: 2
+    per_week: 6
+    max_chars: 500
+  rules:
+    hashtags: 0                    # how many a post may carry
+    no_bait: true                  # refuse "reply below", "follow for more" and the like
+    require_source: true           # every card names where its words came from
+    voices: [transcript, model, owner]
+    tracked_links: true            # links to the brand's site must be /go/ links naming the post
+    tracked_path: /go/
+    link_delay_minutes: 10         # an x-link goes this long after its notBefore
+
+# Also read: site (to spot links to the brand's own site), voice.banned_phrases,
+# design.punctuation.long_dash, posting.timezone.

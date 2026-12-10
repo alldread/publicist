@@ -3,7 +3,7 @@ description: Run one client's whole week of content. Research, approve direction
 argument-hint: "<client slug> [straight] [test]"
 ---
 
-# /social-machine
+# /social-week
 
 Run a client's entire week of content in one pass: research competitors, trends and news;
 pull the client's own newsletter, podcast and recorded calls; get the directions approved

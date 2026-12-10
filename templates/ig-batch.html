@@ -6,7 +6,11 @@
 <meta name="color-scheme" content="light dark">
 <title>Designed posts: batch page</title>
 <!--
-  The batch page for one week's designed posts. Copy this file into the week's folder as
+  The batch page for one week's designed posts, written by hand.
+  The easier way: write the posts as data in concepts.json and let the design module build this
+  page for you, with the brand's looks, the type fitted, the reel engine and the checks
+  (node modules/design/build.mjs <batch> --client <slug>; see docs/design.md).
+  To write it by hand instead: copy this file into the week's folder as
   index.html, replace the three sample creatives with the real ones, then run
     node scripts/ig-render.mjs <index.html> --client <slug>
   which checks the page and writes the PNGs and the reel MP4s.
@@ -17,7 +21,8 @@
     - exactly one .watermark per canvas, and it reads the project's watermark
     - no text under 28px, no text outside the canvas, no long dashes, no slide counters
     - a reel registers window.REELS[id] = { duration, seek(t) }; seek is a pure function of t
-      and frame 0 already shows the finished hook
+      (it may return a promise) and frame 0 already shows the hook (finished, or already typing)
+    - with a client, a reel sits inside the platform's safe zone at every scene (see ig-render.mjs)
 
   Fill the tokens below from the project's brand block. One batch, one type system.
 -->

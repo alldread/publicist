@@ -1,8 +1,8 @@
 {
   "name": "social-machine",
-  "version": "1.1.0",
+  "version": "1.0.0",
   "private": true,
-  "description": "A weekly content run for Claude Code: research, two review gates, short vertical clips, designed posts, captions and Buffer scheduling, one project file per client.",
+  "description": "Run a whole social media operation from Claude Code: research, editing, design, voice, search, funnels and scheduling, always checked by a human.",
   "type": "module",
   "license": "UNLICENSED",
   "engines": {
@@ -10,7 +10,7 @@
   },
   "scripts": {
     "doctor": "node scripts/doctor.mjs",
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs modules/*/tests/*.test.mjs"
   },
   "dependencies": {
     "@bufferapp/cli": "^1.1.0",

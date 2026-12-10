@@ -1,0 +1,81 @@
+# Publishing (modules/publish). Merge into brand.yaml. Every number shown is the default; leave a line out to keep it.
+# Names of env variables only, never values. Times are wall clock times in posting.timezone.
+# Nothing here posts by itself: every poster checks the review page's signed approval first.
+
+publish:
+  youtube:                              # long videos and replies on YouTube (youtube.mjs)
+    token_file_env: YOUTUBE_TOKEN_FILE_EXAMPLE   # names the variable holding where this brand's sign in is saved
+                                        # (left out: ~/.config/social-machine/youtube-token-<brand>.json)
+    channel_id_env: YOUTUBE_CHANNEL_ID_EXAMPLE   # optional: every upload first checks the sign in is this channel
+    day: saturday                       # the weekly long video slot
+    time: "09:00"
+    per_week: 1                         # long videos a week (extra ones take the next week's slot)
+    category_id: 22                     # YouTube category (22 is People and Blogs); falls back to posting.youtube_category_id
+    notify_subscribers: true            # tell subscribers when it goes public
+    launch_swap_minutes: 60             # with a launch title and thumbnail: swap to the keeper pair this long after it
+                                        # goes public. Leave the line out to never swap (the yt-swap job stays off)
+  instagram:                            # Instagram reels straight through the Graph API (instagram.mjs); Buffer is the usual way
+    token_env: INSTAGRAM_TOKEN_EXAMPLE  # names the variable holding a long lived token with instagram_content_publish
+    user_id_env: INSTAGRAM_USER_ID_EXAMPLE   # names the variable holding the Instagram account id
+  phone:                                # posting drafts from a spare iPhone through iPhone Mirroring (Mac only)
+    enabled: false
+    earliest: "09:00"                   # never post a draft before this
+    give_up: "13:00"                    # after this the day's draft is left and you get a note
+  reminders:                            # a phone note when a post that needs finishing by hand comes due
+    enabled: false
+    lead_minutes: 10                    # this long before it is due
+    late_minutes: 60                    # a missed one is still sent up to this late
+  watch:                                # the daily check for dropped balls (watch.mjs)
+    enabled: false
+    quiet_days: { instagram: 5, tiktok: 5, youtube: 5, linkedin: 7 }   # warn when a channel has nothing queued this long
+    recording_days: 8                   # warn when no new recording has landed in intake.folder this long
+    long_video_warn_days: 2             # warn this many days before an empty long video slot
+
+intake:                                 # picking up new recordings (intake.mjs)
+  enabled: false
+  folder: ~/Movies/Recordings           # where your recorder saves (OBS names like "2030-01-14 10-00-00.mkv" are read for the time)
+  window: "21:00-07:00"                 # copy only inside these hours, so a big copy never slows a working day
+  min_minutes: 4                        # shorter takes are tests and are skipped
+  min_mb_per_minute: 100                # takes thinner than this are a test or a blank picture and are skipped
+  send_to: local                        # local, or gpu (copies to the GPU computer set up in lib/gpu.mjs)
+  # dest: ~/Movies/intake               # where local copies go (default: the brand's cache folder)
+  # on_new: node my-edit.mjs --file {file} --client {slug}   # run after each copy; {file} and {slug} are filled in
+
+archive:                                # after a long video is public, keep the finals and clean up the work files
+  # finals_folder: ~/Videos/Finals      # needed to archive; left out, nothing is archived
+  after_days: 7                         # this many days after it went public
+
+# jobs:                                 # optional: force a timed job on or off, whatever the settings above say
+#   watch: true                         # names are the ones schedule-jobs.mjs list shows
+#   phone: false
+
+# Podcast publishing (modules/publish/podcast). Names of env variables only.
+podcast:
+  show: The Sample Garden Show          # the show's name as listeners know it
+  host_platform: captivate              # captivate, or manual (any other podcast host: you upload the approved audio yourself)
+  captivate_show_env: CAPTIVATE_SHOW_ID_EXAMPLE   # names the variable holding the id of your show on Captivate
+  vocabulary: "The Sample Garden Show with Alex Sample. Garden centers, nurseries, pricing, margin, seasonal cash flow."   # helps the transcriber spell names
+  release:
+    weekday: tuesday                    # one episode a week goes live on this day
+    time: "07:00"                       # at this time, in posting.timezone
+  youtube:
+    enabled: true                       # the video (or an audiogram) also goes to YouTube
+    go_public: manual                   # manual: on release day you get a one tap link to set it Public. auto: youtube.mjs make-public does it
+    playlist_env: YOUTUBE_PLAYLIST_EXAMPLE_PODCAST   # optional: names the variable holding the podcast playlist id
+    channel_url: https://www.youtube.com/@alexsample.example   # linked while the newest video is not public yet
+  links:                                # where people listen; used in the show notes and the newest episode pointer
+    apple: https://example.com/podcast/apple
+    spotify: https://example.com/podcast/spotify
+    site: https://example.com/podcast
+  audiogram:
+    card: podcast/card.png              # the still an audio only episode sits on (relative to the brand folder)
+  autopilot:
+    enabled: false                      # off until you turn it on AND install the timer
+    inbox: podcast/inbox                # drop an episode's audio (and video, same base name) here to have it prepared
+    riverside_maker: false              # true: the optional browser clicker exports new Riverside recordings itself
+    riverside_studio_slug: example-garden-show   # the studio's name in Riverside web addresses (only for the maker)
+    reruns: false                       # true: with nothing new on release day and nothing queued, prepare an old episode
+    review_port: 7851                   # the review page's port on this computer
+    # review_url: https://...           # the address you open the review at from your phone, if you have one
+paths:
+  podcast_ledger: podcast/ledger.md     # every episode staged and released (the no repeats list)

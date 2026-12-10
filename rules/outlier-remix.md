@@ -1,7 +1,7 @@
 # Outlier Remix: start short form from what is already winning
 
 Short clips do not start from a blank page. They start from a post that is already beating
-its creator's normal numbers by a wide margin, in the client's own field. `/social-machine`
+its creator's normal numbers by a wide margin, in the client's own field. `/social-week`
 reads this file in research (step 1a2), when it picks and hooks clips (3a) and before it
 builds the second gate.
 

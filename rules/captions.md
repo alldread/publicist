@@ -117,3 +117,9 @@ something this client actually said.
 
 Write the Instagram caption first. The Facebook, YouTube and TikTok versions are made from
 it when the batch is pushed, by the table in `rules/posting.md`, section 6.
+
+When a post needs its own words on a channel, give it `captions: { ig, fb, tiktok, yt }`
+instead of one `caption`. `caption-lint.mjs` checks each on its own channel: the shape band
+only on Instagram, no link on Instagram, and no "Comment KEYWORD" line on Facebook (Facebook
+gets the real link). A brand that sets `design.punctuation.hyphen_between_letters: false`
+also has hyphens between letters refused in its captions.

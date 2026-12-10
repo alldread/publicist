@@ -1,7 +1,7 @@
 # Posting and channel rules
 
 How an approved batch goes out: which channel, which Buffer mode, the calendar, and which
-posts are scheduled versus left as drafts. `/social-machine` reads this file before it builds
+posts are scheduled versus left as drafts. `/social-week` reads this file before it builds
 the calendar and before it pushes anything. The numbers and names that differ per client
 (posting time, timezone, calendar order, clip channels, skip days) come from the project's
 `posting:` block; where this file and the project disagree, the project wins.

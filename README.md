@@ -73,7 +73,7 @@ Then type:
 ```
 
 If Claude Code lists the commands with the plugin's name in front
-(`/social-machine:social-setup` and `/social-machine:social-machine`), those are the same
+(`/social-week:social-setup` and `/social-week:social-week`), those are the same
 two commands.
 
 The first time, Claude sets up the tools the plugin needs. This downloads about 1 GB once
@@ -147,10 +147,10 @@ sentences the client actually said. Captions are only as good as that file.
 ## Run a week
 
 ```
-/social-machine <client>
+/social-week <client>
 ```
 
-For example `/social-machine harbor-dental`. Then:
+For example `/social-week harbor-dental`. Then:
 
 1. Wait while it researches. This is the long part.
 2. A page opens in your browser: **Gate 1**. Read the research, approve the directions
@@ -163,9 +163,9 @@ For example `/social-machine harbor-dental`. Then:
 
 Two variations:
 
-- `/social-machine <client> test` does everything except touch Buffer, Drive or the ledger.
+- `/social-week <client> test` does everything except touch Buffer, Drive or the ledger.
   Use it for your first run with a new client.
-- `/social-machine <client> straight` skips Gate 1. Claude picks the directions itself and
+- `/social-week <client> straight` skips Gate 1. Claude picks the directions itself and
   you only see Gate 2. Gate 2 can never be skipped.
 
 **Silent reels and carousels wait for you.** They go to Buffer as reminders, because the
@@ -229,7 +229,7 @@ packages by itself, which takes under a minute.
 
 | Folder | What it holds |
 |---|---|
-| `commands/` | The two commands: `/social-machine` and `/social-setup`. |
+| `commands/` | The two commands: `/social-week` and `/social-setup`. |
 | `rules/` | The method, in plain language: how clips are cut, how captions are written, how designed posts are made, how the week is framed, how clips start from posts that are already winning, how posts go out. Read these to understand why it does what it does. Change them to change the method for every client. |
 | `scripts/` | The tools the commands call. Each one explains itself with `--help`. |
 | `templates/` | The starting page for designed posts. |

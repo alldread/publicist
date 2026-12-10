@@ -1,0 +1,78 @@
+# Growth loops (modules/loops): trial reels, format tests, the TikTok retention clip loop and comment replies.
+# Merge into brand.yaml. Every value shown is the default; leave a line out to keep it.
+# Names of env variables only, never values. Times are wall clock times in posting.timezone.
+# Nothing here posts by itself: every item is approved on the review page first, and each loop is off until you turn it on.
+
+trials:                           # Instagram trial reels (trial-ladder.mjs): each approved clip also goes to non followers
+  enabled: false                  # off until you turn it on. On means up to three more reels per clip.
+  graduation: manual              # manual: Instagram never shares a trial to followers by itself. automatic: it may.
+  times: ["12:00", "18:00"]       # when trial reels go out (never on a posting.skip_days day)
+  first_extra_times: ["15:00", "21:00"]   # extra times the first trial may use when the usual two are taken
+  zoom_after_days: 7              # the zoomed in trial: this many days after the clip's main post
+  hook_after_days: 14             # the second hook trial: this many days after the clip's main post
+  step_gap_days: 6                # at least this many days between two trials of the same clip
+  refeed_after_days: 90           # a winner may go round again after this many days
+  lookahead_days: 3               # book trials this many days ahead
+  metrics:
+    source: manual                # manual: you type the numbers in (trial-ladder.mjs record). graph: read from Instagram
+    token_env: IG_GRAPH_TOKEN_EXAMPLE   # names the variable holding the Instagram Graph API token (graph only)
+    user_env: IG_USER_ID_EXAMPLE        # names the variable holding the Instagram account id (graph only)
+
+loops:
+  formats:                        # format tests (format-lab.mjs): the same clip in two looks, to learn which look wins
+    enabled: false                # off until you turn it on
+    channel: tiktok               # where the test posts go
+    times: ["11:00", "13:00", "15:00", "17:00", "19:00"]   # the slots a test post may take
+    ig_trial_times: ["15:00", "21:00"]   # the slots a test may use as an Instagram trial reel
+    lookahead_days: 3             # book this many days ahead
+    pairs_needed: 12              # an A against B test is decided after this many pairs
+    wins_needed: 9                # and one look has to win at least this many of them
+    min_posts_per_format: 5       # a look is not ranked until it has this many posts
+    # render_cmd: node my-render.mjs   # makes a variant: reads SM_PLAN, SM_SOURCE_PLAN, SM_PATCH, SM_CLIP; writes SM_OUT
+    # buffer_tag_env: BUFFER_TAG_FORMATLAB_EXAMPLE   # names the variable holding a Buffer tag id for test posts
+    # config: format-lab.json     # your own list of looks (relative to the brand folder); default modules/loops/format-lab/formats.json
+  clip_loop:
+    enabled: false                # off until you turn it on
+    start_date:                   # clips posted on TikTok from this day on get a lineage (YYYY-MM-DD; empty: the first run's day)
+    tiktok_handle: ""             # the brand's TikTok handle as plain text, e.g. "@alexsample.example". The reader refuses any other login.
+    lab_handle: ""                # optional second TikTok account for format tests; never judged by the loop
+    slots: ["12:00", "17:00"]     # when a round may post on TikTok
+    days: [mon, tue, wed, thu, fri, sat]   # the days rounds and winners may post
+    max_per_day: 2                # loop posts a day at most
+    target_hold: 0.70             # the share still watching at 3 seconds a cut must reach; under it the opening gets a round
+    max_rounds: 3                 # rounds per clip before the best cut is sent on
+    min_views: 150                # a clip is not judged before it has this many TikTok views
+    min_age_hours: 48             # nor before it is this old
+    opening_only: true            # true: rounds only change the opening. false: mid clip drops and weak endings are recut too
+    hook_max_words: 16            # a new hook line is at most this many words (6 on the bars look)
+    winner_time: "12:00"          # Facebook and the YouTube Short of a winner go out at this time, one winner a day
+    winner_channels: [instagram, facebook, youtube]   # where a winner goes (Instagram as a trial reel)
+    youtube_title_suffix: ""      # added to a winner's YouTube title when the clip has no title of its own, e.g. " | Alex Sample"
+    round_maker_check: true       # a headless Claude run (commands/cliploop.md) looks at every made round's frames before review
+    run_times: ["06:15", "13:00"] # when the scheduled tick runs
+    # buffer_tag_env: BUFFER_TAG_CLIPLOOP_EXAMPLE   # names the variable holding a Buffer tag id put on loop posts
+
+replies:                          # comment replies (replies.mjs): drafted in the brand's voice, approved by you, sent at a human pace
+  platforms: [youtube]            # only YouTube for now
+  draft_every_hours: 12           # draft a new batch this often, when no review is waiting (0: only when you run draft)
+  batch: 12                       # at most this many comments read per batch
+  max_chars: 420                  # longer replies are left out
+  no_dashes: true                 # replies with a dash are left out
+  # revoice_cmd: node my-voice.mjs   # optional trained writing model: reads the point on stdin, prints the reply.
+  #                                  # Without it, Claude words the reply from voice.md.
+  pacing:                         # how a person would answer: when, how often, how many
+    awake: ["07:30", "21:00"]     # nothing is ever posted outside these hours
+    windows: [["07:30", "10:30"], ["12:00", "15:00"], ["17:30", "20:30"]]   # a sitting may start inside these
+    sitting_minutes: [7, 15]      # how long one sitting lasts
+    per_sitting: [1, 4]           # replies in one sitting
+    day_cap: 8                    # replies in one day, whatever the sittings allow
+    day_off_chance: { weekday: 0.12, weekend: 0.3 }   # some days nobody shows up
+    window_chance: { weekday: 0.75, weekend: 0.55 }   # how likely each window gets a sitting
+    weekend: [saturday, sunday]
+    min_wait_minutes: 20          # never sooner than this after a comment
+    max_wait_minutes: 240         # each comment waits somewhere between the two
+    max_age_days: 7               # older comments are left alone
+    reply_share: 0.65             # of the comments worth an answer, the share that gets one
+    author_gap_days: 14           # one reply to a person, then none to them for this long
+    first_reply_seconds: [60, 200]   # the first reply of a sitting, after it starts
+    gap_seconds: [70, 260]        # between replies in a sitting

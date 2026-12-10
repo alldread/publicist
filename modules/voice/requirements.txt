@@ -1,0 +1,6 @@
+# The voice print (speaker.py, spkgate.py, gate.py) on this computer. CPU is fine. Training needs gpu/requirements-gpu.txt on the GPU box instead.
+numpy
+soundfile
+torch
+torchaudio
+speechbrain>=1.0

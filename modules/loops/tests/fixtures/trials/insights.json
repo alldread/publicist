@@ -1,0 +1,11 @@
+{
+ "note": "An invented insights answer, the shape the Graph API returns for /<media>/insights.",
+ "data": [
+  { "name": "views", "period": "lifetime", "values": [{ "value": 4210 }] },
+  { "name": "reach", "period": "lifetime", "values": [{ "value": 3900 }] },
+  { "name": "likes", "period": "lifetime", "values": [{ "value": 120 }] },
+  { "name": "comments", "period": "lifetime", "values": [{ "value": 8 }] },
+  { "name": "saved", "period": "lifetime", "values": [{ "value": 31 }] },
+  { "name": "shares", "period": "lifetime", "total_value": { "value": 12 } }
+ ]
+}

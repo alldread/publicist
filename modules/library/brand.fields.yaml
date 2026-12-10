@@ -1,0 +1,21 @@
+# Library fields for brand.yaml. Folders can be on any drive; nothing is copied or moved.
+
+library:
+  roots:                                   # where the footage lives. `name` is how the catalog refers to each folder
+    - { path: ~/Footage/Example Garden Co, name: footage }
+    - { path: /path/to/external/drive/Archive, name: archive }   # an external drive works too; unplugged drives are skipped
+  sources:                                 # optional: name groups of folders. First match wins; others group by top folder
+    - { match: "Events/", slug: events, label: Live workshops, kind: event, order: time }      # audience on camera: never named
+    - { match: "Course/", slug: course, label: Pricing course, kind: course, order: number }   # lessons sort by their number
+    - { match: "Social/", slug: takes, label: Social takes, kind: takes, order: time }
+    - { match: "/Q ?and ?A/i", slug: qa, label: Member Q and A, kind: qa, order: time }        # /regex/ works too
+  exclude: ["Old Projects/"]               # prefixes or /regex/ to leave out
+  raw_folders: [raw, unremuxed]            # copies in these folders lose to the finished file
+  vocabulary: "Example Garden Co, The Potting Bench, hanging baskets, bedding annuals, perennials"   # spelling help for the transcriber
+  public_names: [Jamie Grower]             # people who may be named in event tags (the brand's own name is always allowed)
+  min_seconds: 20                          # shorter files are listed, not transcribed
+  take_seconds: 60                         # shorter files are "takes": the whole file is the clip
+
+paths:
+  footage_catalog: catalogs/footage.md     # the catalog note (Markdown)
+  tags: catalogs/tags                      # tag files: <tags>/footage|podcast|coaching/<id>.json

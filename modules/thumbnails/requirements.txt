@@ -1,0 +1,8 @@
+# Python packages for the thumbnails module, in the social-machine python (~/.config/social-machine/venv):
+#   ~/.config/social-machine/venv/bin/python -m pip install -r modules/thumbnails/requirements.txt
+# It also uses the cutout module's packages (rembg, mediapipe) for the still cutout and the face finder.
+pillow>=10.0              # thumb_click.py, thumb_board.py: the drawing
+numpy>=1.26
+scipy>=1.11               # the cutout clean up (connected shapes, the wall patch beside the head)
+opencv-python-headless>=4.9   # thumb_faces.py, thumb_match.py
+mediapipe>=0.10.14        # thumb_faces.py: the face landmarker (the model file is fetched once)
