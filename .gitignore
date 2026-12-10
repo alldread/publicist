@@ -26,6 +26,7 @@ npm-debug.log*
 *.wav
 *.webm
 *.png
+!assets/publicist-icon-512.png
 *.jpg
 *.jpeg
 *.gif

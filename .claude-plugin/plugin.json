@@ -23,5 +23,6 @@
     "manychat"
   ],
   "homepage": "https://github.com/alldread/publicist",
-  "repository": "https://github.com/alldread/publicist"
+  "repository": "https://github.com/alldread/publicist",
+  "icon": "./assets/publicist-icon-512.png"
 }

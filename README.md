@@ -1,4 +1,4 @@
-# Publicist
+# <img src="assets/publicist-icon.svg" width="48" height="48" alt="Publicist icon: a megaphone with a teal approval seal"> Publicist
 
 **Your whole social media team, inside Claude Code. Nothing posts until you say yes.**
 
