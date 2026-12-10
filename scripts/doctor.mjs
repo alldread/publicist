@@ -154,8 +154,12 @@ if (fs.existsSync(ENV_PATH)) {
   const r = run(getKey('CLAUDE_BIN', 'claude'), ['--version']);
   add(r.status === 0 ? 'ok' : 'fail', `Claude Code ${r.status === 0 ? r.stdout.trim() : 'not found'}`, 'install Claude Code (claude.com/claude-code), or set CLAUDE_BIN in the env file to where it is');
 }
+const usesSpeech = await (async () => {
+  const s = clientSlug(argv); if (!s) return true;
+  try { const YAML = (await import('yaml')).default; const m = (YAML.parse(fs.readFileSync(path.join(projectDir(s), 'brand.yaml'), 'utf8')) || {}).modules || {}; return Object.entries(m).some(([k, v]) => (v === true || v === 'on') && /clip|short|long|podcast|library|trial|format|loop|voice/.test(k)); } catch { return true; }
+})();
 const need = [
-  ['OPENAI_API_KEY', 'word timing for clip captions', 'fail'],
+  ['OPENAI_API_KEY', 'word timing for clip captions', usesSpeech ? 'fail' : 'warn'],
   ['BUFFER_API_KEY', 'needed to post: scheduling to Buffer', 'warn'],
   ['SUPABASE_URL', 'needed to post: hosting media for Buffer', 'warn'],
   ['SUPABASE_SERVICE_KEY', 'needed to post: hosting media for Buffer', 'warn'],
