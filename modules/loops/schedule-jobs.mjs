@@ -9,7 +9,7 @@
  *                                                          the ones no longer wanted. Linux: print the crontab lines to add.
  *   schedule-jobs.mjs uninstall --client <slug>            remove every job of this brand
  *
- * Labels: com.socialmachine.<slug>.<job>. Logs: <cache>/<slug>/logs/<job>.log.
+ * Labels: com.publicist.<slug>.<job>. Logs: <cache>/<slug>/logs/<job>.log.
  * A job is wanted when its brand setting is on (the table below). The brand can force one on or off with a
  * `jobs:` block, for example  jobs: { podcast-latest: true, replies: false }.
  * Times are in the brand's zone (posting.timezone) and are turned into this computer's clock when installed.
@@ -48,7 +48,7 @@ export const JOBS = [
   { job: 'podcast-latest', what: 'the newest episode pointer', cmd: ['modules/publish/podcast/latest.mjs', 'run'], when: { every: 360 }, wanted: () => false },
 ];
 
-export const labelOf = (slug, job) => `com.socialmachine.${slug}.${job}`;
+export const labelOf = (slug, job) => `com.publicist.${slug}.${job}`;
 
 /** Is the job wanted for this brand? The `jobs:` block wins over the default switch. */
 export function isWanted(project, j) {
@@ -87,7 +87,7 @@ ${sched}
   <key>EnvironmentVariables</key>
   <dict>
     <key>PATH</key><string>${x(pathEnv)}</string>
-    <key>SOCIAL_MACHINE_ENV</key><string>${x(envPath)}</string>
+    <key>PUBLICIST_ENV</key><string>${x(envPath)}</string>
   </dict>
 </dict>
 </plist>

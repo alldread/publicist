@@ -85,7 +85,7 @@ test('sources: --dry-run spends nothing and needs no key', () => {
   const r = spawnSync(process.execPath, [path.join(HERE, '..', 'radar-sources.mjs'), 'apify', 'hashtag', 'spring', '--dry-run'], { encoding: 'utf8', env: { ...process.env, APIFY_TOKEN: '' } });
   const out = JSON.parse(r.stdout);
   assert.equal(out.dryRun, true); assert.equal(out.wouldRun.actor, 'clockworks~tiktok-scraper');
-  const r2 = spawnSync(process.execPath, [path.join(HERE, '..', 'radar-sources.mjs'), 'apify', 'hashtag', 'spring'], { encoding: 'utf8', env: { ...process.env, APIFY_TOKEN: '', SOCIAL_MACHINE_ENV: '/nonexistent' } });
+  const r2 = spawnSync(process.execPath, [path.join(HERE, '..', 'radar-sources.mjs'), 'apify', 'hashtag', 'spring'], { encoding: 'utf8', env: { ...process.env, APIFY_TOKEN: '', PUBLICIST_ENV: '/nonexistent' } });
   assert.match(JSON.parse(r2.stdout).error, /APIFY_TOKEN/);
   assert.equal(r2.status, 0);
 });
@@ -101,7 +101,7 @@ test('headless: due check, the prompt names the brand, every preset names its to
   assert.ok(!PRESETS.ideas.tools.some((t) => t.startsWith('mcp__')), 'ideas spends nothing');
 });
 test('headless: --dry-run prints the exact call with the model named', () => {
-  const r = spawnSync(process.execPath, [path.join(HERE, '..', 'run-headless.mjs'), 'radar', '--client', 'example', '--dry-run', '--force'], { encoding: 'utf8', env: { ...process.env, SOCIAL_MACHINE_MODEL: '', SOCIAL_MACHINE_ENV: '/nonexistent' } });
+  const r = spawnSync(process.execPath, [path.join(HERE, '..', 'run-headless.mjs'), 'radar', '--client', 'example', '--dry-run', '--force'], { encoding: 'utf8', env: { ...process.env, PUBLICIST_MODEL: '', PUBLICIST_ENV: '/nonexistent' } });
   assert.equal(r.status, 0, r.stderr);
   const out = JSON.parse(r.stdout);
   assert.deepEqual(out.wouldRun.slice(1, 4), ['--print', '--model', 'opus']);

@@ -82,7 +82,7 @@ node "$PLUGIN/modules/voice/corpus.mjs" dataset --client <slug>
 ```
 
 Optional, to add audio that has other people in it: first make a voice print from two or more clean clips of them
-alone (`python modules/voice/speaker.py enroll --wav a.wav --wav b.wav --out ~/.cache/social-machine/<slug>/voice/voiceprint.json`,
+alone (`python modules/voice/speaker.py enroll --wav a.wav --wav b.wav --out ~/.cache/publicist/<slug>/voice/voiceprint.json`,
 16 kHz mono wavs), then `corpus.mjs audio <files...>` (mixed) or `corpus.mjs tracks --mine me.wav --others guest.wav`.
 
 **Train and serve on the GPU box:**

@@ -268,7 +268,7 @@ test('the reader without a brand or a login stops cleanly and never opens a brow
   const home = tmp('sm-home-');
   fs.mkdirSync(path.join(home, 'projects', 'demo'), { recursive: true });
   fs.writeFileSync(path.join(home, 'projects', 'demo', 'brand.yaml'), 'name: Sam Example\nslug: demo\n');
-  const r = runNode('modules/loops/tiktok-metrics.mjs', ['catalog', '--client', 'demo'], { SOCIAL_MACHINE_HOME: home });
+  const r = runNode('modules/loops/tiktok-metrics.mjs', ['catalog', '--client', 'demo'], { PUBLICIST_HOME: home });
   assert.equal(r.status, 2, r.stderr);
   assert.match(r.stderr, /tiktok_handle is not set/);
 });

@@ -144,7 +144,7 @@ test('page: escapes text and shows takes with copy buttons', () => {
 
 test('cli: commit, kill and page through a temp folder with no brand', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sm-radar-'));
-  const env = { ...process.env, SM_TODAY: '2026-03-10', SM_ALLOW_NO_PROJECT: '1', SOCIAL_MACHINE_CLIENT: '', SOCIAL_MACHINE_NOTIFY_CMD: 'true' };
+  const env = { ...process.env, SM_TODAY: '2026-03-10', SM_ALLOW_NO_PROJECT: '1', PUBLICIST_CLIENT: '', PUBLICIST_NOTIFY_CMD: 'true' };
   const runFile = path.join(dir, 'run.json');
   fs.writeFileSync(runFile, JSON.stringify({ result: 'ok', newTrends: [card('shelf', 3)], notes: { rejected: rej(3) } }));
   const run = (...a) => spawnSync(process.execPath, [SCRIPT, ...a, '--dir', dir], { env, encoding: 'utf8' });

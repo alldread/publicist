@@ -201,7 +201,7 @@ function sandbox() {
   const yaml = `name: Alex Sample\nbrand_name: Example Garden Co\nslug: testbrand\nsite: https://example.com\nposting:\n  timezone: America/Chicago\naeo:\n  categories: { pricing: Pricing and margin }\n  queries:\n    - { id: 1, category: pricing, text: "How should a garden center price plants?", showcase: true }\n    - { id: 2, category: pricing, text: "How do I stop discounting?" }\n    - { id: 3, category: pricing, text: "What margin should a nursery make?" }\n  engines: [gpt-live, claude-live]\n`;
   fs.writeFileSync(path.join(dir, 'brand.yaml'), yaml);
   const cache = path.join(home, 'cache');
-  const env = { PATH: `${path.dirname(process.execPath)}:/usr/bin:/bin`, HOME: home, SOCIAL_MACHINE_ENV: path.join(home, 'no-env'), SOCIAL_MACHINE_HOME: home, SOCIAL_MACHINE_CACHE_DIR: cache };
+  const env = { PATH: `${path.dirname(process.execPath)}:/usr/bin:/bin`, HOME: home, PUBLICIST_ENV: path.join(home, 'no-env'), PUBLICIST_HOME: home, PUBLICIST_CACHE_DIR: cache };
   const run = (...args) => spawnSync(process.execPath, [path.join(ROOT, 'modules', 'aeo', 'aeo-check.mjs'), ...args, '--client', 'testbrand'], { encoding: 'utf8', env });
   return { home, dir, cache, run };
 }

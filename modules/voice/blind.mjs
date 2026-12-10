@@ -11,7 +11,7 @@
  *   metrics           automatic numbers for the same sets: sentence length, short sentence share, signature phrases per
  *                     1,000 words (voice.markers in brand.yaml), and a small style classifier trained on their TRAIN
  *                     passages against the tidy drafts (higher = more like them).
- * Files: ~/.cache/social-machine/<client>/voice/blind/
+ * Files: ~/.cache/publicist/<client>/voice/blind/
  */
 import fs from 'node:fs';
 import path from 'node:path';

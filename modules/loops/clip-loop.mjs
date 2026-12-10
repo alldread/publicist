@@ -1173,8 +1173,8 @@ async function main({ project, slug, flags, args }) {
       if (!DRY && !flags['no-maker'] && (needMaker || (cfg.roundMakerCheck && madeUnchecked.length))) {
         const bin = getKey('CLAUDE_BIN', 'claude');
         const brief = fs.readFileSync(script('commands/cliploop.md'), 'utf8').replace(/\$PLUGIN/g, PLUGIN_ROOT).replace(/\$CLIENT/g, slug);
-        log(`round maker: claude -p --model ${getKey('SOCIAL_MACHINE_MODEL', 'opus')} (${madeUnchecked.length} made round(s) to check${needMaker ? ', edit plans to render' : ''})`);
-        const r = run(bin, ['-p', '--model', getKey('SOCIAL_MACHINE_MODEL', 'opus'), '--allowedTools', 'Bash,Read,Write,Edit,Glob,Grep'], { input: `Brand slug: ${slug}\nPlugin folder: ${PLUGIN_ROOT}\n\n${brief}`, cwd: PLUGIN_ROOT, timeout: 60 * 60000, stdio: ['pipe', 'inherit', 'inherit'] });
+        log(`round maker: claude -p --model ${getKey('PUBLICIST_MODEL', 'opus')} (${madeUnchecked.length} made round(s) to check${needMaker ? ', edit plans to render' : ''})`);
+        const r = run(bin, ['-p', '--model', getKey('PUBLICIST_MODEL', 'opus'), '--allowedTools', 'Bash,Read,Write,Edit,Glob,Grep'], { input: `Brand slug: ${slug}\nPlugin folder: ${PLUGIN_ROOT}\n\n${brief}`, cwd: PLUGIN_ROOT, timeout: 60 * 60000, stdio: ['pipe', 'inherit', 'inherit'] });
         if (r.code !== 0) { partial = true; warn(`the round maker exited ${r.code ?? 'without a code'} (${r.err.slice(0, 160)}); the made rounds still go to review`); }
         L = await loadLoop();
       }

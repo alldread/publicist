@@ -27,7 +27,7 @@
  *   2. YouTube's own captions through yt-dlp (optional system tool; uploaded captions first, then auto)
  *
  * Quota: listing costs about 1 unit per 50 videos, each update 50 plus 1 for the live read before it.
- * Model: claude -p with SOCIAL_MACHINE_MODEL (default opus).
+ * Model: claude -p with PUBLICIST_MODEL (default opus).
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -459,7 +459,7 @@ export function checkGenerated(raw, { duration, blocks }) {
   return { answer, chapters, errors: [...validateAnswer(answer, text), ...validateChapters(chapters, duration, { blocks })] };
 }
 
-const ask = (prompt) => run('claude', ['-p', '--model', getKey('SOCIAL_MACHINE_MODEL', 'opus'), '--output-format', 'text'], { cwd: os.tmpdir(), input: prompt, timeout: 10 * 60000 });
+const ask = (prompt) => run('claude', ['-p', '--model', getKey('PUBLICIST_MODEL', 'opus'), '--output-format', 'text'], { cwd: os.tmpdir(), input: prompt, timeout: 10 * 60000 });
 
 // Returns { answer, chapters } that passed every check, or { skip: reason }.
 async function generate(video, transcript, channelName) {

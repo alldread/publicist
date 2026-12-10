@@ -11,7 +11,7 @@ timing, the um and pause cut, the hook on screen from frame 0, word by word capt
 article, a company's logo, a photo of the thing. Pictures only, never a card of words.
 
 **Nothing is posted from this command.** The preview comes back in this session. Posting
-goes through the weekly run (`/social-machine`) and its review gate, where only what the
+goes through the weekly run (`/publicist`) and its review gate, where only what the
 owner approves is ever scheduled.
 
 Arguments: `$ARGUMENTS`
@@ -24,10 +24,10 @@ Arguments: `$ARGUMENTS`
 
 - `PLUGIN` = `${CLAUDE_PLUGIN_ROOT}`. If it is not filled in, find the folder that holds
   `scripts/doctor.mjs` under `~/.claude/plugins/` and use it.
-- `PROJECT` = the client's folder (`~/SocialMachine/projects/<slug>/`). Read `brand.yaml`
+- `PROJECT` = the client's folder (`~/Publicist/projects/<slug>/`). Read `brand.yaml`
   (colors, fonts, `clips.*`, `show_card.*`) and `voice.md` before writing a
   hook.
-- `OUT` = `~/.cache/social-machine/<slug>/clips/<today>/` (the default). Keep the path free
+- `OUT` = `~/.cache/publicist/<slug>/clips/<today>/` (the default). Keep the path free
   of spaces.
 - The method, read before the first clip of a session:
   - `$PLUGIN/rules/clips.md` (the tight cut, the scorecard, the three layers of checking)
@@ -37,7 +37,7 @@ Arguments: `$ARGUMENTS`
     credible sources)
   - `$PLUGIN/modules/short-form/rules/short-form-method.md` (hooks, picking the moment)
   - `$PLUGIN/modules/short-form/rules/captions.md` (only if a caption is asked for)
-- Keys live in `~/.config/social-machine/.env`. Never print a key or an id.
+- Keys live in `~/.config/publicist/.env`. Never print a key or an id.
 
 ## What you are given
 
@@ -127,7 +127,7 @@ plan. Takes mode also prints which take won each line.
    means ship the plain version) and look at the card stills:
 
    ```zsh
-   PY="${SOCIAL_MACHINE_PYTHON:-$HOME/.config/social-machine/venv/bin/python}"
+   PY="${PUBLICIST_PYTHON:-$HOME/.config/publicist/venv/bin/python}"
    "$PY" "$PLUGIN/modules/short-form/card-mock.py" OUT/<slug>.edit.json --out-dir OUT
    ```
 

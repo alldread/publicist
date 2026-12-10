@@ -13,9 +13,9 @@ const S = name => path.join(ROOT, 'scripts', name);
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'cw-push-'));
 // a throwaway review stamp key for this test process and every child it starts (never the real one)
 const STAMP_KEY_FILE = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'cw-stamp-')), 'review-stamp.key');
-process.env.SOCIAL_MACHINE_STAMP_KEY_FILE = STAMP_KEY_FILE;
+process.env.PUBLICIST_STAMP_KEY_FILE = STAMP_KEY_FILE;
 const { makeStamp } = await import(path.join(ROOT, 'modules', 'publish', 'approval.mjs'));
-const cleanEnv = (extra = {}) => ({ PATH: process.env.PATH, HOME: process.env.HOME, SOCIAL_MACHINE_ENV: path.join(os.tmpdir(), 'cw-no-such-env-file'), SOCIAL_MACHINE_STAMP_KEY_FILE: STAMP_KEY_FILE, ...extra });
+const cleanEnv = (extra = {}) => ({ PATH: process.env.PATH, HOME: process.env.HOME, PUBLICIST_ENV: path.join(os.tmpdir(), 'cw-no-such-env-file'), PUBLICIST_STAMP_KEY_FILE: STAMP_KEY_FILE, ...extra });
 const run = (script, args, env = {}) => spawnSync(process.execPath, [S(script), ...args], { encoding: 'utf8', env: cleanEnv(env) });
 
 const POSTING = { timezone: 'America/Chicago', time: '09:00', skip_days: ['sunday'], calendar_order: ['text', 'clip', 'clip'], clip_channels: ['instagram', 'facebook', 'youtube'], facebook_link: 'https://example.com' };
@@ -132,7 +132,7 @@ function fixture({ stamped, forged = false }) {
   const sel = { mode: 'creative', approved: [{ id: 'c1', caption: 'Caption for c1.', channel: 'instagram', magnet: null }, { id: 't1', caption: 'Caption for t1.', channel: 'instagram', magnet: null }], rejected: ['c2'], fixes: [] };
   const out = stamped ? makeStamp(gate, sel) : forged ? { ...sel, _submitted: { at: new Date().toISOString(), via: 'review-server' } } : sel;
   fs.writeFileSync(path.join(gate, 'selections.json'), JSON.stringify(out));
-  return { home, gate, env: { SOCIAL_MACHINE_HOME: home, SOCIAL_MACHINE_CACHE_DIR: path.join(home, 'cache') } };
+  return { home, gate, env: { PUBLICIST_HOME: home, PUBLICIST_CACHE_DIR: path.join(home, 'cache') } };
 }
 
 test('week-push refuses picks that were not submitted from the review page', () => {
@@ -250,7 +250,7 @@ test('trial ladder: first the day before, zoom a week after, hook only with a se
 
 test('trial ladder does nothing while the project has it off', () => {
   const home = tmp();
-  const r = run('trial-ladder.mjs', ['tick', '--client', 'example'], { SOCIAL_MACHINE_CACHE_DIR: path.join(home, 'cache') });
+  const r = run('trial-ladder.mjs', ['tick', '--client', 'example'], { PUBLICIST_CACHE_DIR: path.join(home, 'cache') });
   assert.equal(r.status, 0, r.stderr); assert.match(r.stdout, /off for example: nothing booked/);
 });
 
@@ -275,12 +275,12 @@ test('auto start: the next step from each state, and nothing is posted without t
   assert.equal(nextStep({ phase: 'posting', startedAt: started }, f({ runExit: 2 }), now).do, 'fail');
   assert.equal(nextStep({ phase: 'stuck', stuckWhy: 'x' }, f({ today: '2030-01-25' })).do, 'wait');   // a stuck loop never starts another run
 
-  const prompt = headlessPrompt('---\ndescription: x\n---\n\n# /social-machine\nArguments: `$ARGUMENTS`\n', { slug: 'acme', mode: 'produce', runDate: '2030-01-16', gateDir: '/g' });
+  const prompt = headlessPrompt('---\ndescription: x\n---\n\n# /publicist\nArguments: `$ARGUMENTS`\n', { slug: 'acme', mode: 'produce', runDate: '2030-01-16', gateDir: '/g' });
   assert.doesNotMatch(prompt, /^---\ndescription/); assert.match(prompt, /Arguments: `acme straight`/);
   assert.match(prompt, /RUN MODE: auto produce/); assert.match(prompt, /Review folder: \/g/);
   assert.doesNotMatch(reviewWords({ name: 'Acme', count: 9, lastDay: '2030-01-20', left: 3 }).body, /[–—]/);
 
-  const plist = launchdPlist({ label: 'com.socialmachine.acme.auto', node: '/usr/local/bin/node', script: '/p/week-auto.mjs', slug: 'acme', logFile: '/tmp/a&b.log', envPath: '/e/.env' });
+  const plist = launchdPlist({ label: 'com.publicist.acme.auto', node: '/usr/local/bin/node', script: '/p/week-auto.mjs', slug: 'acme', logFile: '/tmp/a&b.log', envPath: '/e/.env' });
   assert.match(plist, /<integer>900<\/integer>/); assert.match(plist, /a&amp;b\.log/);
   if (process.platform === 'darwin') {
     const file = path.join(tmp(), 'job.plist'); fs.writeFileSync(file, plist);
@@ -289,7 +289,7 @@ test('auto start: the next step from each state, and nothing is posted without t
 });
 
 test('auto start is off for a project that has not turned it on, and install refuses', () => {
-  const home = tmp(); const env = { SOCIAL_MACHINE_CACHE_DIR: path.join(home, 'cache') };
+  const home = tmp(); const env = { PUBLICIST_CACHE_DIR: path.join(home, 'cache') };
   const t = run('week-auto.mjs', ['tick', '--client', 'example'], env);
   assert.equal(t.status, 0, t.stderr); assert.match(t.stdout, /off for example/);
   assert.ok(!fs.existsSync(path.join(home, 'cache', 'example', 'auto', 'state.json')), 'a tick that is off writes nothing');
@@ -297,7 +297,7 @@ test('auto start is off for a project that has not turned it on, and install ref
     const i = run('week-auto.mjs', ['install', '--client', 'example'], env);
     assert.equal(i.status, 1); assert.match(i.stderr, /auto\.enabled is not true/);
   }
-  assert.match(run('week-auto.mjs', ['install', '--client', 'example', '--print'], env).stdout, /com\.socialmachine\.example\.auto/);
+  assert.match(run('week-auto.mjs', ['install', '--client', 'example', '--print'], env).stdout, /com\.publicist\.example\.auto/);
 });
 
 test('the render script fails the batch on a leftover filler and renders the second hook when asked', () => {

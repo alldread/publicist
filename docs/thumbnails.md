@@ -8,11 +8,11 @@ launch pair for the first hour and the pair the video keeps. The method: `module
 ## Setup
 
 ```bash
-~/.config/social-machine/venv/bin/python -m pip install -r "$PLUGIN/modules/thumbnails/requirements.txt" \
+~/.config/publicist/venv/bin/python -m pip install -r "$PLUGIN/modules/thumbnails/requirements.txt" \
   -r "$PLUGIN/modules/cutout/requirements.txt"
 ```
 
-Fonts are Google Fonts (SIL Open Font License), fetched once into `~/.cache/social-machine/fonts` on first use. The face
+Fonts are Google Fonts (SIL Open Font License), fetched once into `~/.cache/publicist/fonts` on first use. The face
 landmarker model is fetched once too.
 
 ## Run it

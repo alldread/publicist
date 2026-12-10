@@ -16,13 +16,13 @@ Usage:
   python pointing.py --video <clip.mp4> --matte <alpha.mp4>   ONLY the person matte (MediaPipe selfie segmenter):
         runs on any computer, no GPU needed; softer edges than a GPU segmenter (drop a better matte in as <base>.alpha.mp4).
 Models: downloaded from Google's MediaPipe model bucket on first use into <cache>/models/ (the cache is
-SOCIAL_MACHINE_CACHE_DIR, default ~/.cache/social-machine): hand_landmarker.task, blaze_face_short_range.tflite,
+PUBLICIST_CACHE_DIR, default ~/.cache/publicist): hand_landmarker.task, blaze_face_short_range.tflite,
 pose_landmarker_lite.task, selfie_segmenter.tflite. They are never committed to the repo.
 """
 import argparse, json, os, subprocess, sys
 
 HOME = os.path.expanduser('~')
-MODELS = os.path.join(os.path.expanduser(os.environ.get('SOCIAL_MACHINE_CACHE_DIR') or os.path.join(HOME, '.cache', 'social-machine')), 'models')
+MODELS = os.path.join(os.path.expanduser(os.environ.get('PUBLICIST_CACHE_DIR') or os.path.join(HOME, '.cache', 'publicist')), 'models')
 FFMPEG = os.environ.get('FFMPEG_PATH') or 'ffmpeg'
 FFPROBE = os.environ.get('FFPROBE_PATH') or 'ffprobe'
 MODEL_URLS = {

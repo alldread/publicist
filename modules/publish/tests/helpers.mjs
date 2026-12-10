@@ -13,11 +13,11 @@ export const tmp = (p = 'sm-test-') => fs.mkdtempSync(path.join(os.tmpdir(), p))
 const KEYDIR = tmp('sm-stamp-');
 export const STAMP_KEY_FILE = path.join(KEYDIR, 'review-stamp.key');
 export const NO_ENV = path.join(os.tmpdir(), 'sm-no-such-env-file');
-process.env.SOCIAL_MACHINE_STAMP_KEY_FILE = STAMP_KEY_FILE;
-process.env.SOCIAL_MACHINE_ENV = NO_ENV;
+process.env.PUBLICIST_STAMP_KEY_FILE = STAMP_KEY_FILE;
+process.env.PUBLICIST_ENV = NO_ENV;
 
 /** A clean environment for a child process: no keys, the throwaway stamp key, a throwaway cache. */
-export const cleanEnv = (extra = {}) => ({ PATH: process.env.PATH, HOME: process.env.HOME, SOCIAL_MACHINE_ENV: NO_ENV, SOCIAL_MACHINE_STAMP_KEY_FILE: STAMP_KEY_FILE, SOCIAL_MACHINE_CACHE_DIR: tmp('sm-cache-'), ...extra });
+export const cleanEnv = (extra = {}) => ({ PATH: process.env.PATH, HOME: process.env.HOME, PUBLICIST_ENV: NO_ENV, PUBLICIST_STAMP_KEY_FILE: STAMP_KEY_FILE, PUBLICIST_CACHE_DIR: tmp('sm-cache-'), ...extra });
 
 /** Run a script under the repo root with a clean environment. */
 export const runNode = (rel, args = [], env = {}) => spawnSync(process.execPath, [path.join(ROOT, rel), ...args], { encoding: 'utf8', env: cleanEnv(env), timeout: 60000 });

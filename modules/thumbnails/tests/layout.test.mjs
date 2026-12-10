@@ -68,7 +68,7 @@ const fontFiles = FONT_DIR && { display: path.join(FONT_DIR, 'Anton-400.ttf'), m
 const canRender = fs.existsSync(PY) && fontFiles && Object.values(fontFiles).every((f) => fs.existsSync(f))
   && spawnSync(PY, ['-c', 'import PIL, numpy, scipy'], { encoding: 'utf8' }).status === 0;
 
-test('every look renders a 1280x720 JPEG from a drawn stand in figure', { skip: canRender ? false : 'needs SOCIAL_MACHINE_PYTHON with pillow, numpy and scipy, and THUMB_FONT_DIR with the fonts' }, () => {
+test('every look renders a 1280x720 JPEG from a drawn stand in figure', { skip: canRender ? false : 'needs PUBLICIST_PYTHON with pillow, numpy and scipy, and THUMB_FONT_DIR with the fonts' }, () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sm-thumb-test-'));
   try {
     // the stand in: a head and shoulders shape on the right of a 1920x1080 frame, its alpha, and a background

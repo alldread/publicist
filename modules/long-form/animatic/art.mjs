@@ -45,8 +45,8 @@ async function sketch(dir, photos) {
     try {
       let src = photo;
       if (!problem) {
-        const up = await upload(photo, 'social-machine/art');
-        src = await runToFile(editImage(up, `${SKETCH_STYLE} ${note}`.trim(), { seed: Number(flag('seed', 7)), prefix: 'social-machine/art' }), path.join(tmp, 'sketch.png'), { label: `the sketch of ${name}`, match: /\.png$/i });
+        const up = await upload(photo, 'publicist/art');
+        src = await runToFile(editImage(up, `${SKETCH_STYLE} ${note}`.trim(), { seed: Number(flag('seed', 7)), prefix: 'publicist/art' }), path.join(tmp, 'sketch.png'), { label: `the sketch of ${name}`, match: /\.png$/i });
       }
       await cutoutStill(src, out, { engine: 'rembg', log: say });
       console.log(`pose: ${out}`);

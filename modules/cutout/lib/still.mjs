@@ -6,7 +6,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { tool, pythonBin } from '../../../lib/env.mjs';
 import { upload, runToFile, stillMask, comfyProblem } from './comfy.mjs';
 
-/** The rembg command next to the social-machine python (installed from modules/cutout/requirements.txt). */
+/** The rembg command next to the publicist python (installed from modules/cutout/requirements.txt). */
 export function rembgBin() {
   const b = path.join(path.dirname(pythonBin()), 'rembg');
   return fs.existsSync(b) ? b : null;
@@ -18,7 +18,7 @@ export function rembg(input, out) {
     : spawnSync(pythonBin(), ['-m', 'rembg.cli', 'i', input, out], { encoding: 'utf8', maxBuffer: 1 << 26 });
   if (r.status !== 0 || !fs.existsSync(out)) {
     const why = (r.stderr || r.stdout || r.error?.message || '').trim().split('\n').pop();
-    throw new Error(`rembg failed (${why || `exit ${r.status}`}); install modules/cutout/requirements.txt into the social-machine python (docs/cutout.md)`);
+    throw new Error(`rembg failed (${why || `exit ${r.status}`}); install modules/cutout/requirements.txt into the publicist python (docs/cutout.md)`);
   }
   return out;
 }
@@ -32,7 +32,7 @@ export function applyMask(input, mask, out) {
 export async function samStill(input, out, { subject = 'person' } = {}) {
   const problem = await comfyProblem();
   if (problem) throw new Error(`the SAM cutout needs ComfyUI: ${problem}`);
-  const name = await upload(input, 'social-machine/still');
+  const name = await upload(input, 'publicist/still');
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'sm-still-'));
   try {
     const mask = await runToFile(stillMask(name, subject), path.join(work, 'mask.png'), { label: 'the still cutout', match: /\.png$/i });

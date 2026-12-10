@@ -30,7 +30,7 @@ do) is in `modules/aeo/rules/aeo-method.md`.
 ## What it needs
 
 Nothing is required beyond Claude Code: with no keys at all, the Claude engine still runs.
-Each extra engine turns on when its key is in `~/.config/social-machine/.env`.
+Each extra engine turns on when its key is in `~/.config/publicist/.env`.
 
 | Key | Turns on | Where to get it | Rough cost |
 |---|---|---|---|
@@ -68,7 +68,7 @@ installs nothing by itself.
 ## What to check by eye
 
 - **The first run's answers.** Open two or three answer files in
-  `~/.cache/social-machine/<client>/aeo/<date>/` and the matching rows in the race log. Does
+  `~/.cache/publicist/<client>/aeo/<date>/` and the matching rows in the race log. Does
   the verdict match what you read? If the client is called something the module does not
   know (a nickname, an old business name), add it to `aliases`.
 - **Who wins instead.** The names that keep winning are your competitor research. Are they

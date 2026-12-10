@@ -1,4 +1,4 @@
-/* ===== Social Machine design kit: the core every look shares =====
+/* ===== Publicist design kit: the core every look shares =====
    The build writes the brand's tokens into :root (from brand.yaml brand.colors and brand.fonts):
      --ink --paper --light --accent --accent-soft   colours
      --font-display --font-label --font-text        faces

@@ -6,11 +6,11 @@ backgrounds. The long form looks, the thumbnails and the animatic use it; each s
 ## Setup
 
 ```bash
-~/.config/social-machine/venv/bin/python -m pip install -r "$PLUGIN/modules/cutout/requirements.txt"
+~/.config/publicist/venv/bin/python -m pip install -r "$PLUGIN/modules/cutout/requirements.txt"
 ```
 
 Model files are never in the repo. MediaPipe's selfie segmenter and face landmarker (Google, Apache 2.0) are fetched once
-into `~/.config/social-machine/models` on first use; rembg fetches its own model on first use.
+into `~/.config/publicist/models` on first use; rembg fetches its own model on first use.
 
 ## Scripts
 

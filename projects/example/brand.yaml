@@ -3,7 +3,7 @@
 # /social-setup, and change every value.
 #
 # RULE: no keys, tokens or ids in this file. Where an id is needed, write the NAME of the
-# variable that holds it in ~/.config/social-machine/.env (CAPS_AND_UNDERSCORES).
+# variable that holds it in ~/.config/publicist/.env (CAPS_AND_UNDERSCORES).
 
 name: Alex Sample                 # the person on camera, as the audience knows them
 slug: example                     # lowercase, no spaces; also the folder name

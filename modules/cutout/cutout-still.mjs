@@ -5,7 +5,7 @@
  *   node cutout-still.mjs <imagePathOrUrl> --out <file.png> [--engine auto|rembg|sam] [--subject "person"]
  *
  * Engines:
- *   rembg  on this computer (the rembg package in the social-machine python; its model, about 170 MB, downloads once)
+ *   rembg  on this computer (the rembg package in the publicist python; its model, about 170 MB, downloads once)
  *   sam    SAM 3 through ComfyUI on the GPU box: a tight cutout of what --subject names (best for people; a video matte
  *          made for motion keeps a strip of the room beside the head, which shows on a still)
  *   auto   sam when ComfyUI answers, else rembg (the default)
@@ -29,7 +29,7 @@ if (!src || !out) { console.error('usage: cutout-still.mjs <imageUrlOrPath> --ou
 
 let input = src, tmp = null;
 if (/^https?:\/\//.test(src)) {
-  const res = await fetch(src, { headers: { 'User-Agent': 'social-machine' } });
+  const res = await fetch(src, { headers: { 'User-Agent': 'publicist' } });
   if (!res.ok) { console.error(`download HTTP ${res.status}`); process.exit(1); }
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sm-cut-'));
   input = path.join(tmp, `src${path.extname(new URL(src).pathname) || '.png'}`);

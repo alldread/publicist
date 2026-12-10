@@ -27,10 +27,10 @@ Arguments: `$ARGUMENTS`
 - `PLUGIN` = `${CLAUDE_PLUGIN_ROOT}`. The scripts are in `$PLUGIN/modules/aeo/`.
 - The questions, the names that count as the brand, its own sites and the competitors are
   in the client's `brand.yaml` under `aeo:` (see `$PLUGIN/modules/aeo/brand.fields.yaml`).
-- Answers, grades and reports: `~/.cache/social-machine/<slug>/aeo/YYYY-MM-DD/`.
+- Answers, grades and reports: `~/.cache/publicist/<slug>/aeo/YYYY-MM-DD/`.
 - The race log (one table per graded run): the client folder's `paths.aeo_log`, by default
   `research/aeo-race-log.md`.
-- Keys are optional and live in `~/.config/social-machine/.env`. Never print a key.
+- Keys are optional and live in `~/.config/publicist/.env`. Never print a key.
 
 | Script | What it does |
 |---|---|

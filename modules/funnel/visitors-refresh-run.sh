@@ -5,7 +5,7 @@
 #
 # Runs commands/visitors.md through `claude -p` with read only tools plus the scripts it needs.
 # It proposes changes on a review page and never edits the personas file itself.
-# The model comes from SOCIAL_MACHINE_MODEL (default opus) and is always passed explicitly.
+# The model comes from PUBLICIST_MODEL (default opus) and is always passed explicitly.
 # This script installs nothing.
 
 set -u
@@ -18,7 +18,7 @@ fi
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
 KEY() { node -e "import(process.argv[1]).then(m => console.log(m.getKey(process.argv[2], process.argv[3])))" "$ROOT/lib/env.mjs" "$1" "$2"; }
-MODEL="$(KEY SOCIAL_MACHINE_MODEL opus)"
+MODEL="$(KEY PUBLICIST_MODEL opus)"
 [ -n "$MODEL" ] || MODEL=opus
 CLAUDE="$(KEY CLAUDE_BIN claude)"
 command -v "$CLAUDE" >/dev/null 2>&1 || { echo "[visitors-refresh] the claude command was not found (set CLAUDE_BIN)"; exit 1; }

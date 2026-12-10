@@ -28,15 +28,15 @@ then write the answer into the project file so the next run has it.
   `$PLUGIN/scripts`, the method in `$PLUGIN/rules`, the page template in
   `$PLUGIN/templates`). If that variable is not filled in, find the folder that holds
   `scripts/doctor.mjs` under `~/.claude/plugins/` and use it.
-- `PROJECT` = the client's folder: `~/SocialMachine/projects/<slug>/` (or under
-  `SOCIAL_MACHINE_HOME` if that is set). It holds `brand.yaml`, `voice.md`, the ledger and
+- `PROJECT` = the client's folder: `~/Publicist/projects/<slug>/` (or under
+  `PUBLICIST_HOME` if that is set). It holds `brand.yaml`, `voice.md`, the ledger and
   the research files. The sample in `$PLUGIN/projects/example/` shows every field.
 - `WEEK` = `PROJECT/<paths.output>/YYYY-MM-DD/` for today's date: the research brief, the
   idea slate, the scorecards, the batch page for designed posts, the hub note.
-- `CACHE` = `~/.cache/social-machine/<slug>/`: transcripts, word timings, rendered clips
+- `CACHE` = `~/.cache/publicist/<slug>/`: transcripts, word timings, rendered clips
   (`CACHE/clips/YYYY-MM-DD/`) and the two gate folders (`CACHE/gates/YYYY-MM-DD-gate1`,
   `-gate2`). Heavy video never goes in the project folder.
-- Keys live in `~/.config/social-machine/.env`. **Never print a key or an id, never write
+- Keys live in `~/.config/publicist/.env`. **Never print a key or an id, never write
   one into the project folder or the chat.** The project file names variables; the scripts
   read the values.
 

@@ -118,7 +118,7 @@ review pages: nothing is booked until you approve it.
 ## The timed jobs
 
 Everything that runs by itself is one launchd job per brand on a Mac (a crontab line on Linux),
-named `com.socialmachine.<brand>.<job>`. One script lists, installs and removes them:
+named `com.publicist.<brand>.<job>`. One script lists, installs and removes them:
 
 ```
 node $PLUGIN/modules/loops/schedule-jobs.mjs list      --client <slug>   # what is wanted, what is loaded
@@ -148,7 +148,7 @@ for example `jobs: { watch: true, phone: false }`.
 | `podcast-autopilot` | 10:00 | `podcast.autopilot.enabled` |
 | `podcast-latest` | every 6 hours | only through `jobs:` |
 
-Logs go to `~/.cache/social-machine/<brand>/logs/<job>.log`.
+Logs go to `~/.cache/publicist/<brand>/logs/<job>.log`.
 
 ## Settings and keys
 

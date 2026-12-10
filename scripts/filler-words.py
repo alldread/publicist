@@ -11,7 +11,7 @@ is a filler. Letters of a real word in a gap mean a word whisper missed (flagged
 a word tail (left alone).
 
 Usage:
-  <social-machine python> filler-words.py --audio <wav|mp4|m4a|https url> --words <json> --out <json>
+  <publicist python> filler-words.py --audio <wav|mp4|m4a|https url> --words <json> --out <json>
         [--start A] [--dur D]          media seconds of the range to pull (default: whole file)
         [--check]                      print one summary line (for a finished clip)
         [--voice-db 20] [--min-fill 0.12] [--max-fill 0.9] [--pad-in 0.06] [--pad-out 0.10]

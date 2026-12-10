@@ -11,7 +11,7 @@
  *   fonts.mjs css --client <slug>            print the CSS the build would use (local when fetched)
  *   fonts.mjs status --client <slug>         which families are on this computer
  *
- * Files land in <cache>/fonts/<family-slug>/ (cache: SOCIAL_MACHINE_CACHE_DIR, default ~/.cache/social-machine).
+ * Files land in <cache>/fonts/<family-slug>/ (cache: PUBLICIST_CACHE_DIR, default ~/.cache/publicist).
  * Only the latin subset is kept. The build embeds fetched fonts into the batch page, so the page
  * and the zip of it travel with their fonts.
  */

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * review-server.mjs: serve a review gate on this machine and catch the reviewer's
- * approve / edit / submit choices, so the /social-machine command can carry on by itself.
+ * approve / edit / submit choices, so the /publicist command can carry on by itself.
  *
  * Serves a build directory (index.html + data.json + asset PNGs/MP4s) over http, with
  * HTTP range support so clips scrub/play in the browser. A POST /submit writes

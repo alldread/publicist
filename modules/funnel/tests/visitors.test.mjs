@@ -209,9 +209,9 @@ function sandbox() {
   fs.writeFileSync(personas, JSON.stringify({ ...EXAMPLE, approved: true }));
   const env = {
     PATH: process.env.PATH, HOME: process.env.HOME,
-    SOCIAL_MACHINE_ENV: path.join(root, 'no-env-file'),
-    SOCIAL_MACHINE_CACHE_DIR: path.join(root, 'cache'),
-    SOCIAL_MACHINE_STAMP_KEY_FILE: path.join(root, 'stamp.key'),
+    PUBLICIST_ENV: path.join(root, 'no-env-file'),
+    PUBLICIST_CACHE_DIR: path.join(root, 'cache'),
+    PUBLICIST_STAMP_KEY_FILE: path.join(root, 'stamp.key'),
     FUNNEL_DB: 'local',
     VISITOR_PERSONAS: personas,
     VISITOR_LEDGER: path.join(root, 'ledger.json'),
@@ -278,7 +278,7 @@ test('send: refuses without a stamped approval; a genuine submit reaches the sen
   assert.match(s.stderr, /stamp|review page/);
 
   // a genuine submit, signed the way the review page signs it
-  process.env.SOCIAL_MACHINE_STAMP_KEY_FILE = env.SOCIAL_MACHINE_STAMP_KEY_FILE;
+  process.env.PUBLICIST_STAMP_KEY_FILE = env.PUBLICIST_STAMP_KEY_FILE;
   const { makeStamp } = await import('../../publish/approval.mjs');
   fs.writeFileSync(path.join(dir, 'selections.json'), JSON.stringify(makeStamp(dir, { approved: [{ id: idReady }], rejected: [idReader] })));
   s = run(env, ['send', '--review', dir, '--dry-run']);

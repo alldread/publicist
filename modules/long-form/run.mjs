@@ -25,7 +25,7 @@
 // Later, by hand: slides.mjs (place a slide deck), overlays.mjs --force (redraft the graphics), splice-head.mjs (a new
 // opening without a full render), vert-plan.mjs (vertical clips from the finished long video).
 //
-// Job folder: <cache>/<client>/long-form/<job>/ (cache: ~/.cache/social-machine, SOCIAL_MACHINE_CACHE_DIR moves it).
+// Job folder: <cache>/<client>/long-form/<job>/ (cache: ~/.cache/publicist, PUBLICIST_CACHE_DIR moves it).
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -52,7 +52,7 @@ const die = (m) => { console.error(`[long-form] ${m}`); process.exit(1); };
 
 const slug = clientSlug(argv);
 if (!slug) die('no client given: pass --client <slug>');
-process.env.SOCIAL_MACHINE_CLIENT = slug;   // the steps read it through clientSlug()
+process.env.PUBLICIST_CLIENT = slug;   // the steps read it through clientSlug()
 
 let settings;
 try { settings = await loadSettings(); } catch (e) { die(e.message); }

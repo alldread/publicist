@@ -69,7 +69,7 @@ then `bank.mjs list` and `bank.mjs use <bank-id> <piece-id>` once the week books
 - Tag files: `<paths.tags>/footage/<id>.json` (also `podcast/` and `coaching/`). These are the durable record:
   change a tag there, never in the note, then `build` again. `build` refuses to replace a tagged note with an empty
   one.
-- Transcripts, the inventory and the manifest: `~/.cache/social-machine/<slug>/footage/`. They can always be made
+- Transcripts, the inventory and the manifest: `~/.cache/publicist/<slug>/footage/`. They can always be made
   again.
 
 ## What to check by eye

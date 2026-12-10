@@ -12,9 +12,9 @@ import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const MOD = path.resolve(HERE, '..');
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'sm-library-'));
-const ENV = { SOCIAL_MACHINE_ENV: path.join(TMP, 'none.env'), SOCIAL_MACHINE_HOME: TMP, SOCIAL_MACHINE_CACHE_DIR: path.join(TMP, 'cache') };
+const ENV = { PUBLICIST_ENV: path.join(TMP, 'none.env'), PUBLICIST_HOME: TMP, PUBLICIST_CACHE_DIR: path.join(TMP, 'cache') };
 Object.assign(process.env, ENV);
-for (const k of ['OPENAI_API_KEY', 'GROQ_API_KEY', 'GPU_HOST', 'SOCIAL_MACHINE_CLIENT']) delete process.env[k];
+for (const k of ['OPENAI_API_KEY', 'GROQ_API_KEY', 'GPU_HOST', 'PUBLICIST_CLIENT']) delete process.env[k];
 const hasFfmpeg = spawnSync('ffmpeg', ['-version']).status === 0 && spawnSync('ffprobe', ['-version']).status === 0;
 
 const PROJECT = path.join(TMP, 'projects', 'demo');

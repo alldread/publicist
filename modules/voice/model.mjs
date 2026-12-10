@@ -7,7 +7,7 @@
  *                                              prompt. modules/voice/gpu/serve-hf.py answers the same two calls.
  *        VOICE_MODEL_API=chat                  an OpenAI style server (vLLM, Ollama, LM Studio): POST /v1/chat/completions.
  *   2. Claude, headless, with the brand's voice.md, when no model is served. Same fact lock and checker after it.
- *      The model is getKey('SOCIAL_MACHINE_MODEL', 'opus'), always passed explicitly.
+ *      The model is getKey('PUBLICIST_MODEL', 'opus'), always passed explicitly.
  *
  *   const w = await writer(project);           // { kind: 'model' | 'claude', generate({text, mode, keep, attempt}) }
  */
@@ -33,7 +33,7 @@ export function settings(project) {
     templateName: wm.template || 'chatml-nothink',
     baseModel: wm.base_model || 'unsloth/Qwen3-14B-unsloth-bnb-4bit',
     voiceFile: project ? project.path('voice_file', projectGet(project, 'voice.file', 'voice.md')) : null,
-    claudeModel: getKey('SOCIAL_MACHINE_MODEL', 'opus'),
+    claudeModel: getKey('PUBLICIST_MODEL', 'opus'),
     temperatures: wm.temperatures || [0.7, 0.6, 0.5],
   };
 }
@@ -69,7 +69,7 @@ export async function generateRemote(cfg, { text, mode = 'draft', keep = [], att
 }
 
 /** Run Claude headless and return its stdout. `--model` is always explicit. */
-export function claudeText(prompt, { model = getKey('SOCIAL_MACHINE_MODEL', 'opus'), timeoutMs = 300000 } = {}) {
+export function claudeText(prompt, { model = getKey('PUBLICIST_MODEL', 'opus'), timeoutMs = 300000 } = {}) {
   return new Promise((resolve, reject) => {
     const p = spawn('claude', ['-p', '--model', model, '--output-format', 'text'], { cwd: os.tmpdir(), stdio: ['pipe', 'pipe', 'pipe'] });
     let out = '', err = '';

@@ -161,7 +161,7 @@ Finish with one short message: how many ideas, their titles, and the path to `id
 node "$PLUGIN/modules/research/run-headless.mjs" ideas --client <slug> --every-hours 144
 ```
 
-It runs this command headless with the model in `SOCIAL_MACHINE_MODEL`, skips itself when the
+It runs this command headless with the model in `PUBLICIST_MODEL`, skips itself when the
 last good run is under six days old, and holds a lock so two runs never overlap. If it fails,
 mark the board so the page says so:
 `node "$PLUGIN/modules/ideas/ideas-state.mjs" mark-failed --client <slug>`. Installing it on a

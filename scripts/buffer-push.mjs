@@ -94,7 +94,7 @@ async function hostMedia(src) {
   if (dryRun) return `<would upload ${path.basename(src)}, ${(fs.statSync(src).size / 1e6).toFixed(1)} MB>${ext}`;
   const supaUrl = getKey('SUPABASE_URL');
   const supaKey = getKey('SUPABASE_SERVICE_KEY');
-  const bucket = getKey('SUPABASE_BUCKET', 'social-machine');
+  const bucket = getKey('SUPABASE_BUCKET', 'publicist');
   if (!supaUrl || !supaKey) die(`cannot host local media "${path.basename(src)}": set SUPABASE_URL and SUPABASE_SERVICE_KEY in the env file, or pass an http(s) URL`);
   const key = `${new Date().toISOString().slice(0, 10)}/${Date.now()}-${path.basename(src)}`.replace(/\s+/g, '_');
   const res = await fetch(`${supaUrl.replace(/\/$/, '')}/storage/v1/object/${bucket}/${encodeURI(key)}`, {

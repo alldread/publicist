@@ -49,7 +49,7 @@ test('scriptConfig: defaults with no brand, files and lists read from a brand', 
   assert.equal(d.wpm, 175); assert.equal(d.intro, ''); assert.deepEqual(d.pointers, []);
   assert.equal(d.docs.enabled, false); assert.equal(d.docs.share, 'none');
   const { loadProject } = await import('../../../lib/env.mjs');
-  process.env.SOCIAL_MACHINE_HOME = path.join(FIX, 'home');
+  process.env.PUBLICIST_HOME = path.join(FIX, 'home');
   const c = scriptConfig(await loadProject('sample'));
   assert.equal(c.intro, INTRO, 'the intro is read from the file the brand names');
   assert.match(c.voiceText, /How Alex talks/);

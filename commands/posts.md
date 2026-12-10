@@ -27,17 +27,17 @@ Arguments: `$ARGUMENTS`
 
 - `PLUGIN` = `${CLAUDE_PLUGIN_ROOT}`. If it is not filled in, find the folder that holds
   `scripts/doctor.mjs` under `~/.claude/plugins/` and use it.
-- `PROJECT` = the client's folder (`~/SocialMachine/projects/<slug>/`). Read `brand.yaml`
+- `PROJECT` = the client's folder (`~/Publicist/projects/<slug>/`). Read `brand.yaml`
   (`brand.colors`, `brand.fonts`, `watermark`, `design:`, `text_posts:`, `channels:`) and
   `voice.md` before writing a word.
-- `BATCH` = `~/.cache/social-machine/<slug>/posts/<today>/` (keep the path free of spaces).
+- `BATCH` = `~/.cache/publicist/<slug>/posts/<today>/` (keep the path free of spaces).
 - The method, read before the first post of a session:
   - `$PLUGIN/modules/design/rules/designed-posts-method.md` (the words, the checks)
   - `$PLUGIN/modules/design/rules/reels-method.md` (only for reels)
   - `$PLUGIN/modules/design/rules/looks.md` (which look fits)
   - `$PLUGIN/rules/captions.md` (the caption shapes)
   - `$PLUGIN/modules/text-posts/rules/text-posts.md` (only for text posts)
-- Keys live in `~/.config/social-machine/.env`. Never print a key or an id.
+- Keys live in `~/.config/publicist/.env`. Never print a key or an id.
 
 ## Designed posts
 

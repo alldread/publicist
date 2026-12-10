@@ -88,7 +88,7 @@ class Phone:
                                   stderr=subprocess.DEVNULL, cwd=os.path.expanduser('~'), text=True, bufsize=1, env=env)
         self.n = 0
         self.rpc('initialize', {'protocolVersion': '2024-11-05', 'capabilities': {},
-                                'clientInfo': {'name': 'social-machine-phone', 'version': '1'}}, timeout=180)
+                                'clientInfo': {'name': 'publicist-phone', 'version': '1'}}, timeout=180)
         self.rpc('notifications/initialized', {}, notify=True)
 
     def rpc(self, method, params=None, notify=False, timeout=120):

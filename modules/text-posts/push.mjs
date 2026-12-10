@@ -281,7 +281,7 @@ async function hostFile(src, gateDir, dry) {
   const ext = path.extname(f).toLowerCase();
   if (!MIME[ext]) throw new Error(`unsupported file type ${ext} (${path.basename(f)})`);
   if (dry) return `<would upload ${path.basename(f)}>${ext}`;
-  const url = getKey('SUPABASE_URL'), key = getKey('SUPABASE_SERVICE_KEY'), bucket = getKey('SUPABASE_BUCKET', 'social-machine');
+  const url = getKey('SUPABASE_URL'), key = getKey('SUPABASE_SERVICE_KEY'), bucket = getKey('SUPABASE_BUCKET', 'publicist');
   if (!url || !key) throw new Error(`cannot host ${path.basename(f)}: set SUPABASE_URL and SUPABASE_SERVICE_KEY in the env file, or give an http(s) URL`);
   const name = `${new Date().toISOString().slice(0, 10)}/${Date.now()}-${path.basename(f)}`.replace(/\s+/g, '_');
   const res = await fetch(`${url.replace(/\/$/, '')}/storage/v1/object/${bucket}/${encodeURI(name)}`, { method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': MIME[ext], 'x-upsert': 'true' }, body: fs.readFileSync(f) });

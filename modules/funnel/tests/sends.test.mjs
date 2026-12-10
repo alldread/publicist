@@ -11,8 +11,8 @@ import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const FUNNEL = path.resolve(HERE, '..');
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sm-sends-'));
-process.env.SOCIAL_MACHINE_STAMP_KEY_FILE = path.join(root, 'stamp.key');
-process.env.SOCIAL_MACHINE_ENV = path.join(root, 'no-env-file');
+process.env.PUBLICIST_STAMP_KEY_FILE = path.join(root, 'stamp.key');
+process.env.PUBLICIST_ENV = path.join(root, 'no-env-file');
 const { proposeRound, sendApproved } = await import('../common.mjs');
 const { makeStamp, stampKey } = await import('../../publish/approval.mjs');
 stampKey({ create: true });   // the key the review page makes on its first submit
@@ -78,9 +78,9 @@ test('only approved, unchanged items go, each once; a failed one can be tried ag
 
 const env = {
   PATH: process.env.PATH, HOME: process.env.HOME,
-  SOCIAL_MACHINE_ENV: path.join(root, 'no-env-file'),
-  SOCIAL_MACHINE_CACHE_DIR: path.join(root, 'cache'),
-  SOCIAL_MACHINE_STAMP_KEY_FILE: path.join(root, 'stamp.key'),
+  PUBLICIST_ENV: path.join(root, 'no-env-file'),
+  PUBLICIST_CACHE_DIR: path.join(root, 'cache'),
+  PUBLICIST_STAMP_KEY_FILE: path.join(root, 'stamp.key'),
   FUNNEL_DB: 'local',
 };
 const node = (script, args) => spawnSync(process.execPath, [path.join(FUNNEL, script), ...args, '--client', 'example'], { env, encoding: 'utf8' });

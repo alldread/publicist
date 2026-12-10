@@ -29,7 +29,7 @@ export async function ensureFont(family, weight = 400) {
   const file = path.join(fontDir(), fileName(family, weight));
   if (fs.existsSync(file) && fs.statSync(file).size > 1000) return file;
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  const r = await fetch(cssUrl(family, weight), { headers: { 'User-Agent': 'social-machine-fonts' }, signal: AbortSignal.timeout(30000) });
+  const r = await fetch(cssUrl(family, weight), { headers: { 'User-Agent': 'publicist-fonts' }, signal: AbortSignal.timeout(30000) });
   if (!r.ok) throw new Error(`Google Fonts does not know "${family}" at weight ${weight} (HTTP ${r.status}); fix thumbnails.fonts in brand.yaml`);
   const url = ttfFrom(await r.text());
   if (!url) throw new Error(`Google Fonts sent no TTF for "${family}"; put a TTF at ${file} by hand`);

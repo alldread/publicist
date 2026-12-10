@@ -51,7 +51,7 @@ async function http(route, opts = {}) {
 }
 
 /** Put a file in ComfyUI's input folder. Returns the name a LoadImage / LoadVideo node takes ("sub/name.ext"). */
-export async function upload(file, subfolder = 'social-machine') {
+export async function upload(file, subfolder = 'publicist') {
   const name = path.basename(file);
   if (direct()) {
     const fd = new FormData();
@@ -96,7 +96,7 @@ async function get(route) {
  * by LoadVideo are left out). A big video decode can keep ComfyUI's web server quiet for minutes: waited out (15 min).
  */
 export async function runWorkflow(workflow, { label = 'ComfyUI', onTick, maxMin = 240 } = {}) {
-  const res = await post('/prompt', { prompt: workflow, client_id: 'social-machine' });
+  const res = await post('/prompt', { prompt: workflow, client_id: 'publicist' });
   if (!res?.prompt_id) throw new Error(`${label}: ComfyUI refused the job (${JSON.stringify(res?.error || res?.node_errors || res).slice(0, 200)})`);
   const id = res.prompt_id;
   const t0 = Date.now();
@@ -148,7 +148,7 @@ export async function runToFile(workflow, dest, { label, match = /./, onTick } =
 // ---- the graphs written in code (pictures) ----
 
 /** Z-Image Turbo, text to picture. */
-export function textToImage(text, { w = 1344, h = 768, seed = 1, steps = 8, prefix = 'social-machine/picture' } = {}) {
+export function textToImage(text, { w = 1344, h = 768, seed = 1, steps = 8, prefix = 'publicist/picture' } = {}) {
   return {
     1: { class_type: 'UNETLoader', inputs: { unet_name: MODELS.zimage(), weight_dtype: 'default' } },
     2: { class_type: 'CLIPLoader', inputs: { clip_name: MODELS.zimageClip(), type: 'lumina2', device: 'default' } },
@@ -164,7 +164,7 @@ export function textToImage(text, { w = 1344, h = 768, seed = 1, steps = 8, pref
 }
 
 /** Qwen Image edit: a picture changed by an instruction (the empty room behind the speaker, a sketch of a photo). */
-export function editImage(source, text, { seed = 7, prefix = 'social-machine/edit' } = {}) {
+export function editImage(source, text, { seed = 7, prefix = 'publicist/edit' } = {}) {
   return {
     1: { class_type: 'UNETLoader', inputs: { unet_name: MODELS.qwenEdit(), weight_dtype: 'default' } },
     2: { class_type: 'CLIPLoader', inputs: { clip_name: MODELS.qwenEditClip(), type: 'qwen_image', device: 'default' } },
@@ -179,7 +179,7 @@ export function editImage(source, text, { seed = 7, prefix = 'social-machine/edi
 }
 
 /** SAM 3 on one still: a white on black mask of `subject`. */
-export function stillMask(source, subject = 'person', { prefix = 'social-machine/still-mask' } = {}) {
+export function stillMask(source, subject = 'person', { prefix = 'publicist/still-mask' } = {}) {
   return {
     1: { class_type: 'LoadImage', inputs: { image: source } },
     4: { class_type: 'CheckpointLoaderSimple', inputs: { ckpt_name: MODELS.sam3() } },

@@ -26,14 +26,14 @@ from another client's project.**
 
 - `PLUGIN` = `${CLAUDE_PLUGIN_ROOT}`. The scripts for this command are in
   `$PLUGIN/modules/research/`; the method is `$PLUGIN/modules/research/rules/podcast-radar.md`.
-- `PROJECT` = the client's folder (`~/SocialMachine/projects/<slug>/`, or under
-  `SOCIAL_MACHINE_HOME`). Read `brand.yaml` (above all `audience`, `content.avoid`,
+- `PROJECT` = the client's folder (`~/Publicist/projects/<slug>/`, or under
+  `PUBLICIST_HOME`). Read `brand.yaml` (above all `audience`, `content.avoid`,
   `research.podradar`, `sources.podcast`, `sources.newsletter`) and `voice.md`.
 - `BOARD` = `paths.podradar` in brand.yaml, default `PROJECT/research/podradar/`. Written only by
   `podradar-state.mjs`. Never edit `topics.json` by hand.
-- `CACHE` = `~/.cache/social-machine/<slug>/podradar/`. This run's files go in
+- `CACHE` = `~/.cache/publicist/<slug>/podradar/`. This run's files go in
   `CACHE/runs/<today>/`.
-- Keys live in `~/.config/social-machine/.env`. Never print a key.
+- Keys live in `~/.config/publicist/.env`. Never print a key.
 
 **Read the method first, every run:** `$PLUGIN/modules/research/rules/podcast-radar.md`. The
 gates below are judged against it, the audience in brand.yaml and the voice in `voice.md`.
@@ -133,7 +133,7 @@ Log every candidate that fell, at least 3, in `rejected[]`.
 
 To find a receipt, search the client's catalogs (`catalog-episodes.mjs` and
 `catalog-coaching.mjs` build them; the notes are in the project folder and the manifests in
-`~/.cache/social-machine/<slug>/podcast/` and `.../coaching/`), the brand's frameworks
+`~/.cache/publicist/<slug>/podcast/` and `.../coaching/`), the brand's frameworks
 (`research.podradar.frameworks` or the headings of `scripts.frameworks_file`), and the
 newsletter at `sources.newsletter.archive_url`.
 

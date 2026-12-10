@@ -1,6 +1,6 @@
 # The studio (the shared renderer)
 
-The studio draws every finished video in Social Machine. It is a Remotion project in
+The studio draws every finished video in Publicist. It is a Remotion project in
 `modules/studio/`. The cut chain makes the footage and writes a small JSON file called an
 **edit plan**. The studio then draws the hook, the word by word captions, the callouts, the
 stage cards and the show card over the footage at its full frame rate, and writes an MP4.
@@ -21,7 +21,7 @@ There is nothing else to install. The first render does three things by itself:
   download its own.
 
 None of the sounds, fonts or pictures live in the repo. They all sit in one cache folder:
-`~/.cache/social-machine/studio/public`, or the folder `STUDIO_PUBLIC_DIR` names.
+`~/.cache/publicist/studio/public`, or the folder `STUDIO_PUBLIC_DIR` names.
 
 The fonts are Google Fonts, fetched by the render browser. To render with no network, save
 them once:

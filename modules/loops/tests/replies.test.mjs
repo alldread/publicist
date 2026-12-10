@@ -118,7 +118,7 @@ function brandHome(replies = {}) {
   fs.writeFileSync(path.join(proj, 'brand.yaml'), YAML.stringify(y));
   fs.copyFileSync(path.join(src, 'voice.md'), path.join(proj, 'voice.md'));
   const cache = path.join(home, 'cache');
-  return { home, cache, env: { SOCIAL_MACHINE_HOME: home, SOCIAL_MACHINE_CACHE_DIR: cache, SOCIAL_MACHINE_NOTIFY_CMD: 'true', HOME: home } };
+  return { home, cache, env: { PUBLICIST_HOME: home, PUBLICIST_CACHE_DIR: cache, PUBLICIST_NOTIFY_CMD: 'true', HOME: home } };
 }
 const replies = (b, args) => runNode('modules/loops/replies.mjs', [...args, '--client', 'acme'], b.env);
 const writeState = (b, state) => { const d = path.join(b.cache, 'acme', 'state'); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, 'replies.json'), JSON.stringify({ enabled: true, replied: {}, skipped: {}, drafted: {}, queue: [], gates: [], lastDraftAt: new Date().toISOString(), ...state })); };

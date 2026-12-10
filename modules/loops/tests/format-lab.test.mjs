@@ -120,7 +120,7 @@ function brandHome() {
   y.slug = 'acme'; y.loops = { ...(y.loops || {}), formats: { ...((y.loops || {}).formats || {}), enabled: true, channel: 'tiktok' } };
   fs.writeFileSync(path.join(proj, 'brand.yaml'), YAML.stringify(y));
   const cache = path.join(home, 'cache');
-  return { home, cache, env: { SOCIAL_MACHINE_HOME: home, SOCIAL_MACHINE_CACHE_DIR: cache, SOCIAL_MACHINE_NOTIFY_CMD: 'true' } };
+  return { home, cache, env: { PUBLICIST_HOME: home, PUBLICIST_CACHE_DIR: cache, PUBLICIST_NOTIFY_CMD: 'true' } };
 }
 const lab = (b, args) => runNode('modules/loops/format-lab.mjs', [...args, '--client', 'acme'], b.env);
 const state = b => JSON.parse(fs.readFileSync(path.join(b.cache, 'acme', 'state', 'format-lab.json'), 'utf8'));

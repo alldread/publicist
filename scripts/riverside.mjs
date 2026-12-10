@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * riverside.mjs — pull podcast episodes, transcripts, and media from the
- * Riverside Business API (v3). Reads RIVERSIDE_API_KEY from the social-machine env file.
+ * Riverside Business API (v3). Reads RIVERSIDE_API_KEY from the publicist env file.
  *
  * Every command takes --client <slug>: the studio then comes from the env variable the project
  * names in sources.podcast.studio_id_env, and downloads land in that client's cache folder.

@@ -20,7 +20,7 @@ signs it. The signature covers:
 - the time.
 
 It is signed with a key that lives only on your computer
-(`~/.config/social-machine/review-stamp.key`, made the first time you submit, readable only by you).
+(`~/.config/publicist/review-stamp.key`, made the first time you submit, readable only by you).
 
 Every poster checks that signature before it sends anything. It refuses, in plain words, when:
 
@@ -76,7 +76,7 @@ swaps a launch title and thumbnail, sets thumbnails, reads comments and posts re
 
 1. In Google Cloud, make a project, turn on the YouTube Data API v3, and make an OAuth client of
    type "Desktop app". Download its file and put the path in `YOUTUBE_CLIENT_SECRET_FILE` (or save it
-   as `~/.config/social-machine/youtube-client.json`).
+   as `~/.config/publicist/youtube-client.json`).
 2. On the OAuth consent screen, set the app to "In production". In testing mode Google expires the
    sign in after a week.
 3. Run `node $PLUGIN/modules/publish/youtube.mjs auth --client <slug>` and sign in as the brand's

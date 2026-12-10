@@ -6,7 +6,7 @@
  *   1. gitleaks scans every file in the repo for keys, tokens and passwords.
  *   2. Your own list of identifiers (names, handles, phone numbers, project ids, machine names)
  *      is searched for, whole word and case insensitive. The list lives OUTSIDE the repo at
- *      ~/.config/social-machine/scrub.txt (one per line, # comments), so it never leaks itself.
+ *      ~/.config/publicist/scrub.txt (one per line, # comments), so it never leaks itself.
  *
  *   node scripts/check-clean.mjs            report, exit 1 when anything is found
  *   node scripts/check-clean.mjs --list     also print each hit's line
@@ -21,7 +21,7 @@ import { PLUGIN_ROOT } from '../lib/env.mjs';
 
 const SKIP_DIRS = new Set(['.git', 'node_modules', '.venv', 'venv', '__pycache__', 'out', 'build', 'dist', '.cache']);
 const BINARY = /\.(png|jpe?g|gif|webp|mp4|mov|m4a|mp3|wav|woff2?|ttf|otf|ico|pdf|zip|onnx|pt|pth|safetensors|task|tflite)$/i;
-const listFile = process.env.SOCIAL_MACHINE_SCRUB || path.join(os.homedir(), '.config', 'social-machine', 'scrub.txt');
+const listFile = process.env.PUBLICIST_SCRUB || path.join(os.homedir(), '.config', 'publicist', 'scrub.txt');
 const verbose = process.argv.includes('--list');
 
 function walk(dir, out = []) {

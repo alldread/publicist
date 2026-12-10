@@ -22,11 +22,11 @@ Arguments: `$ARGUMENTS`
 - `PLUGIN` = `${CLAUDE_PLUGIN_ROOT}`. If it is not filled in, find the folder that holds `scripts/doctor.mjs` under
   `~/.claude/plugins/` and use it.
 - `PROJECT` = the client's folder. Read `brand.yaml` (`long_form.*`, `thumbnails.*`, colours, fonts) and `voice.md`.
-- The jobs: `~/.cache/social-machine/<slug>/long-form/<job>/`.
+- The jobs: `~/.cache/publicist/<slug>/long-form/<job>/`.
 - The method, read before the first job of a session: `$PLUGIN/docs/long-form.md`, then
   `$PLUGIN/modules/long-form/rules/tight-cut.md`, `youtube-pace.md`, `overlays.md`, and for the animatic
   `animatic.md` and `youtube-visuals.md`.
-- Keys live in `~/.config/social-machine/.env`. Never print a key or an id.
+- Keys live in `~/.config/publicist/.env`. Never print a key or an id.
 
 ## Steps
 

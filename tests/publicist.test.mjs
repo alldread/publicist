@@ -12,7 +12,7 @@ const S = name => path.join(ROOT, 'scripts', name);
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'cw-test-'));
 // a clean environment: an env file that does not exist, so no real key can leak into a test
 const cleanEnv = (extra = {}) => {
-  const env = { PATH: process.env.PATH, HOME: process.env.HOME, SOCIAL_MACHINE_ENV: path.join(os.tmpdir(), 'cw-no-such-env-file'), ...extra };
+  const env = { PATH: process.env.PATH, HOME: process.env.HOME, PUBLICIST_ENV: path.join(os.tmpdir(), 'cw-no-such-env-file'), ...extra };
   return env;
 };
 const run = (script, args, env = {}) => spawnSync(process.execPath, [S(script), ...args], { encoding: 'utf8', env: cleanEnv(env) });
@@ -181,7 +181,7 @@ test('gate: init, check and read', () => {
 
 test('new-project: starts a client folder with renamed variable names and an empty ledger', () => {
   const home = tmp();
-  const r = run('new-project.mjs', ['harbor-dental', '--name', 'Harbor Dental'], { SOCIAL_MACHINE_HOME: home });
+  const r = run('new-project.mjs', ['harbor-dental', '--name', 'Harbor Dental'], { PUBLICIST_HOME: home });
   assert.equal(r.status, 0, r.stderr);
   const dir = path.join(home, 'projects', 'harbor-dental');
   const yaml = fs.readFileSync(path.join(dir, 'brand.yaml'), 'utf8');
@@ -194,11 +194,11 @@ test('new-project: starts a client folder with renamed variable names and an emp
   assert.ok(fs.existsSync(path.join(dir, 'voice.md')));
   assert.match(r.stdout, /BUFFER_CH_HARBOR_DENTAL_INSTAGRAM=/);
   // the new project loads and schedules
-  const s = run('schedule.mjs', ['--client', 'harbor-dental', '--clips', '2', '--text', '1', '--start', '2030-01-11', '--json'], { SOCIAL_MACHINE_HOME: home });
+  const s = run('schedule.mjs', ['--client', 'harbor-dental', '--clips', '2', '--text', '1', '--start', '2030-01-11', '--json'], { PUBLICIST_HOME: home });
   assert.equal(s.status, 0, s.stderr);
   // and a second run refuses to overwrite it
-  assert.equal(run('new-project.mjs', ['harbor-dental'], { SOCIAL_MACHINE_HOME: home }).status, 1);
-  assert.equal(run('new-project.mjs', ['Bad Slug'], { SOCIAL_MACHINE_HOME: home }).status, 1);
+  assert.equal(run('new-project.mjs', ['harbor-dental'], { PUBLICIST_HOME: home }).status, 1);
+  assert.equal(run('new-project.mjs', ['Bad Slug'], { PUBLICIST_HOME: home }).status, 1);
 });
 
 test('tight-edl (engine none): cuts written stutters and long pauses, refuses a long bars hook', () => {

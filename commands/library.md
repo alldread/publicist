@@ -28,7 +28,7 @@ Build the catalog, or bring it up to date. Each step only does what is new.
    found means a drive is not connected: say so and carry on with the rest.
 2. `footage.mjs transcribe --dry-run`, then tell the user the hours and the cost. Run `footage.mjs transcribe` when
    they agree (free engines, `local` or `sidecar`, need no agreement).
-3. If a voice print exists (`~/.cache/social-machine/<slug>/voice/voiceprint.json`), run `footage.mjs speaker`.
+3. If a voice print exists (`~/.cache/publicist/<slug>/voice/voiceprint.json`), run `footage.mjs speaker`.
 4. `node "$PLUGIN/modules/library/tag.mjs" footage --client <slug>`. Report how many passed and list any that
    failed with their first error.
 5. `footage.mjs build`. Then `footage.mjs stats --audit` and mention any weak transcripts.

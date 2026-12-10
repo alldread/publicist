@@ -79,18 +79,18 @@ export async function samMatte(clip, out, { subject = 'person', label = 'the tra
   const problem = await comfyProblem();
   if (problem) throw new Error(`the SAM cutout needs ComfyUI: ${problem}`);
   const info = probeVideo(clip);
-  const name = await upload(clip, 'social-machine/matte');
+  const name = await upload(clip, 'publicist/matte');
   const mw = Math.round(info.width / 2 / 16) * 16, mh = Math.round(info.height / 2 / 16) * 16;
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'sm-matte-'));
   try {
     const objects = subject.split(',').map((s) => s.trim()).filter(Boolean);
-    const sam = await runToFile(loadWorkflow('matte-track.json', { VIDEO: name, WIDTH: mw, HEIGHT: mh, SUBJECT: objects.join(', '), MAX_OBJECTS: Math.min(6, Math.max(1, objects.length)), PREFIX: 'social-machine/matte', SAM3_CKPT: MODELS.sam3() }),
+    const sam = await runToFile(loadWorkflow('matte-track.json', { VIDEO: name, WIDTH: mw, HEIGHT: mh, SUBJECT: objects.join(', '), MAX_OBJECTS: Math.min(6, Math.max(1, objects.length)), PREFIX: 'publicist/matte', SAM3_CKPT: MODELS.sam3() }),
       path.join(work, 'sam.mp4'), { label, match: /\.(mp4|mov|webm)$/i, onTick });
     return { ...buildAlpha(clip, sam, out, info), engine: 'sam' };
   } finally { fs.rmSync(work, { recursive: true, force: true }); }
 }
 
-/** MediaPipe on this computer. Needs mediapipe and opencv in the social-machine python (cutout/requirements.txt). */
+/** MediaPipe on this computer. Needs mediapipe and opencv in the publicist python (cutout/requirements.txt). */
 export async function localMatte(clip, out) {
   const model = await ensureModel('selfie_segmenter.tflite');
   const stdout = py([path.join(HERE, 'local_matte.py'), clip, out, model, '--ffmpeg', FF()], { what: 'the local cutout' });

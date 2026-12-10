@@ -19,9 +19,9 @@
  *   week-auto.mjs install   --client <slug> [--print]   install the 15 minute job (macOS; prints a cron line elsewhere)
  *   week-auto.mjs uninstall --client <slug>             remove it
  *
- * The heavy work is the /social-machine command run without a person (`claude --print`), in the mode
+ * The heavy work is the /publicist command run without a person (`claude --print`), in the mode
  * its "Auto mode" section describes. Notifications: a macOS notification by default; set
- * SOCIAL_MACHINE_NOTIFY_CMD in the env file to a command of your own (it gets CW_TITLE, CW_BODY and
+ * PUBLICIST_NOTIFY_CMD in the env file to a command of your own (it gets CW_TITLE, CW_BODY and
  * CW_URL in its environment) to send them to a phone.
  * State: <cache>/<slug>/auto/state.json. Log: <cache>/<slug>/auto/auto.log. Tests: tests/week-push.test.mjs
  */
@@ -111,7 +111,7 @@ export function launchdPlist({ label, node, script, slug, logFile, envPath, minu
   <key>RunAtLoad</key><false/>
   <key>EnvironmentVariables</key><dict>
     <key>PATH</key><string>${x(`${path.dirname(node)}:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:${path.join(os.homedir(), '.local', 'bin')}`)}</string>
-    <key>SOCIAL_MACHINE_ENV</key><string>${x(envPath)}</string>
+    <key>PUBLICIST_ENV</key><string>${x(envPath)}</string>
   </dict>
   <key>StandardOutPath</key><string>${x(logFile)}</string>
   <key>StandardErrorPath</key><string>${x(logFile)}</string>
@@ -134,7 +134,7 @@ function claudeBin() {
 
 function notify(title, body, url, log) {
   log(`notify: ${title} | ${body}${url ? ` | ${url}` : ''}`);
-  const own = getKey('SOCIAL_MACHINE_NOTIFY_CMD');
+  const own = getKey('PUBLICIST_NOTIFY_CMD');
   if (own) { const r = sh('/bin/sh', ['-c', own], { env: { ...process.env, CW_TITLE: title, CW_BODY: body, CW_URL: url || '' } }); if (r.code !== 0) log(`the notify command failed: ${(r.err || r.out).slice(0, 160)}`); return; }
   if (process.platform === 'darwin') sh('/usr/bin/osascript', ['-e', `display notification ${JSON.stringify(`${body}${url ? ` ${url}` : ''}`)} with title ${JSON.stringify(title)}`]);
 }
@@ -187,7 +187,7 @@ function runHeadless(C, mode, runDate) {
   try { fs.mkdirSync(lock); } catch { fs.appendFileSync(C.LOG, `[week-auto] ${mode}: another step is running\n`); return 0; }
   let code = 1;
   try {
-    const prompt = headlessPrompt(fs.readFileSync(path.join(PLUGIN_ROOT, 'commands', 'social-machine.md'), 'utf8'), { slug: C.slug, mode, runDate, gateDir: C.gateDir(runDate) });
+    const prompt = headlessPrompt(fs.readFileSync(path.join(PLUGIN_ROOT, 'commands', 'publicist.md'), 'utf8'), { slug: C.slug, mode, runDate, gateDir: C.gateDir(runDate) });
     fs.appendFileSync(C.LOG, `[week-auto] ${mode} start ${new Date().toISOString()} run ${runDate}\n`);
     const out = fs.openSync(C.LOG, 'a');
     const r = spawnSync(claudeBin(), ['--print', '--model', C.model, '--allowedTools', [...BASE_TOOLS, ...C.extraTools].join(',')], { input: prompt, stdio: ['pipe', out, out], cwd: C.project.dir, maxBuffer: 1 << 28 });
@@ -293,12 +293,12 @@ async function main() {
   }
   if (cmd === 'reset') { const s = readJson(C.STATE, {}); if (pidAlive(s.serverPid)) { try { process.kill(s.serverPid); } catch {} } writeJson(C.STATE, { phase: 'idle', resetAt: new Date().toISOString() }); console.log('[week-auto] back to idle'); return; }
 
-  const label = `com.socialmachine.${C.slug}.auto`;   // the same label modules/loops/schedule-jobs.mjs uses for this job
+  const label = `com.publicist.${C.slug}.auto`;   // the same label modules/loops/schedule-jobs.mjs uses for this job
   const plistPath = path.join(os.homedir(), 'Library', 'LaunchAgents', `${label}.plist`);
   if (cmd === 'install') {
     const plist = launchdPlist({ label, node: process.execPath, script: path.join(SELF, 'week-auto.mjs'), slug: C.slug, logFile: C.LOG, envPath: ENV_PATH });
     if (argv.includes('--print')) { console.log(plist); return; }
-    if (process.platform !== 'darwin') { console.log(`This machine is not a Mac. Add this line to cron (crontab -e) to run a tick every 15 minutes:\n*/15 * * * * SOCIAL_MACHINE_ENV="${ENV_PATH}" "${process.execPath}" "${path.join(SELF, 'week-auto.mjs')}" tick --client ${C.slug} >> "${C.LOG}" 2>&1`); return; }
+    if (process.platform !== 'darwin') { console.log(`This machine is not a Mac. Add this line to cron (crontab -e) to run a tick every 15 minutes:\n*/15 * * * * PUBLICIST_ENV="${ENV_PATH}" "${process.execPath}" "${path.join(SELF, 'week-auto.mjs')}" tick --client ${C.slug} >> "${C.LOG}" 2>&1`); return; }
     if (!C.enabled) throw new Error(`auto.enabled is not true in ${C.slug}'s brand.yaml. Turn it on there first, so installing the job is a second, deliberate step`);
     fs.mkdirSync(C.dir, { recursive: true }); fs.mkdirSync(path.dirname(plistPath), { recursive: true }); fs.writeFileSync(plistPath, plist);
     const uid = process.getuid();

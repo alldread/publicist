@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const S = name => path.join(ROOT, 'scripts', name);
 // the review server signs each submit; give it a throwaway stamp key (children inherit this), never the real one
-process.env.SOCIAL_MACHINE_STAMP_KEY_FILE = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'cw-stamp-')), 'review-stamp.key');
+process.env.PUBLICIST_STAMP_KEY_FILE = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'cw-stamp-')), 'review-stamp.key');
 
 let chromium = null, browser = null;
 try { ({ chromium } = await import('playwright')); browser = await chromium.launch(); } catch { browser = null; }

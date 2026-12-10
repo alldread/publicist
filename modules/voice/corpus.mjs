@@ -2,7 +2,7 @@
 /**
  * corpus.mjs: the training data for the writing model, built from the person's OWN words only.
  *
- * Steps (all take --client <slug>; data lives in ~/.cache/social-machine/<slug>/voice/):
+ * Steps (all take --client <slug>; data lives in ~/.cache/publicist/<slug>/voice/):
  *   collect                 gather every long stretch where the person holds the floor and cut it into passages
  *                           of 120 to 400 words. Sources, all optional:
  *                             1. files you drop in the brand folder's voice corpus folder (paths.voice_corpus,

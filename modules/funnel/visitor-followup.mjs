@@ -313,7 +313,7 @@ function askClaude(prompt) {
   return new Promise((resolve, reject) => {
     const neutral = path.join(os.tmpdir(), 'sm-visitor-followup-neutral');
     fs.mkdirSync(neutral, { recursive: true });
-    execFile(getKey('CLAUDE_BIN', 'claude'), ['-p', prompt, '--model', getKey('SOCIAL_MACHINE_MODEL', 'opus'), '--setting-sources', ''],
+    execFile(getKey('CLAUDE_BIN', 'claude'), ['-p', prompt, '--model', getKey('PUBLICIST_MODEL', 'opus'), '--setting-sources', ''],
       { cwd: neutral, timeout: 300000, maxBuffer: 10 * 1024 * 1024 },
       (err, stdout) => (err ? reject(new Error(`claude: ${err.message.split('\n')[0]}`)) : resolve(stdout.trim())));
   });

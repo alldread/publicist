@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * vimeo.mjs: pull a client's call recordings, transcripts and media from the Vimeo
- * API (v3.4). Reads VIMEO_ACCESS_TOKEN from the social-machine env file. Mirrors riverside.mjs.
+ * API (v3.4). Reads VIMEO_ACCESS_TOKEN from the publicist env file. Mirrors riverside.mjs.
  *
  * The recordings live in one Vimeo folder (a "project" in API terms). With --client <slug>
  * the folder id comes from the env variable the project names in sources.coaching.folder_id_env;

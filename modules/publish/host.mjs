@@ -21,7 +21,7 @@ export async function hostMedia(src, { dryRun = false } = {}) {
   if (dryRun) return `<would upload ${path.basename(src)}, ${(fs.statSync(src).size / 1e6).toFixed(1)} MB>`;
   const supaUrl = getKey('SUPABASE_URL').replace(/\/$/, '');
   const supaKey = getKey('SUPABASE_SERVICE_KEY');
-  const bucket = getKey('SUPABASE_BUCKET', 'social-machine');
+  const bucket = getKey('SUPABASE_BUCKET', 'publicist');
   if (!supaUrl || !supaKey) throw new Error(`cannot host "${path.basename(src)}": set SUPABASE_URL and SUPABASE_SERVICE_KEY in the env file, or pass an https link`);
   const key = `${new Date().toISOString().slice(0, 10)}/${Date.now()}-${path.basename(src)}`.replace(/\s+/g, '_');
   const res = await fetch(`${supaUrl}/storage/v1/object/${bucket}/${encodeURI(key)}`, {

@@ -21,7 +21,7 @@
  *   podcast.autopilot.riverside_studio_slug   the studio's name in Riverside's web addresses
  *                                              (riverside.com/dashboard/studios/<this>/...)
  *   RIVERSIDE_PROFILE_DIR (optional)          where the signed in browser profile lives;
- *                                              default ~/.config/social-machine/browser/riverside-<brand>
+ *                                              default ~/.config/publicist/browser/riverside-<brand>
  *
  * What `make` does (the clicks a person does):
  *   1. Riverside makes a Magic Episode by itself about 30 minutes after a recording, with the template saved

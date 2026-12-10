@@ -30,7 +30,7 @@
  *   approval.mjs check <gateDir> [<id>] [--file <path>]    is it approved? exit 0 yes, 1 no (with why)
  *   approval.mjs key-path                                   where the stamp key lives (never its value)
  *
- * The key: SOCIAL_MACHINE_STAMP_KEY_FILE, default ~/.config/social-machine/review-stamp.key (mode 600).
+ * The key: PUBLICIST_STAMP_KEY_FILE, default ~/.config/publicist/review-stamp.key (mode 600).
  * Tests point it at a temporary file.
  */
 import fs from 'node:fs';
@@ -43,7 +43,7 @@ export const VIA = 'review-server';
 
 export function stampKeyFile() {
   loadEnv();
-  return process.env.SOCIAL_MACHINE_STAMP_KEY_FILE || path.join(CONFIG_DIR, 'review-stamp.key');
+  return process.env.PUBLICIST_STAMP_KEY_FILE || path.join(CONFIG_DIR, 'review-stamp.key');
 }
 
 /** The stamp key. Made on first use by the review page (create: true); a poster never makes one. */

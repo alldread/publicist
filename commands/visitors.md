@@ -28,7 +28,7 @@ Arguments: `$ARGUMENTS`
 - `PLUGIN` = `${CLAUDE_PLUGIN_ROOT}`. The scripts are in `$PLUGIN/modules/funnel/`.
 - `PROJECT` = the client's folder. The live types: `PROJECT/funnel/visitor-personas.json`.
   A proposal: `PROJECT/funnel/visitor-personas.proposed.json`.
-- Run files: `~/.cache/social-machine/<slug>/funnel/visitors/` (`snapshot.json`,
+- Run files: `~/.cache/publicist/<slug>/funnel/visitors/` (`snapshot.json`,
   `snapshot.previous.json`, `state.json`, `run-result.json`).
 - Read first, every run: the personas file, the brand's `voice.md` (any email you propose is
   judged against it), `brand.yaml` (`lead_magnets:` and `funnel.link_only:` are the only
@@ -100,7 +100,7 @@ count it as "still waiting", not a new proposal.
 
 ## 6. Record the check
 
-1. Write `~/.cache/social-machine/<slug>/funnel/visitors/run-result.json`:
+1. Write `~/.cache/publicist/<slug>/funnel/visitors/run-result.json`:
    `{ "at": "<now ISO>", "proposal": true|false, "changes": <new changes>, "summary": "<one plain sentence>" }`.
 2. If this run wrote a new proposal, tell the owner in one line:
    `node "$PLUGIN/lib/notify.mjs" "Visitor types" "<N> changes proposed for <brand>. Run /visitors <slug> apply to see them."`

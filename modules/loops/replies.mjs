@@ -15,7 +15,7 @@
  *   replies.mjs dry    --client <slug> [--n 8]        write replies for the comments waiting now and print them; no gate, no send
  *   replies.mjs on | off --client <slug>              the switch. Off stops sending at the next tick and empties the queue.
  *
- * How a reply is written: Claude (headless, the model in SOCIAL_MACHINE_MODEL) reads each comment beside the brand's
+ * How a reply is written: Claude (headless, the model in PUBLICIST_MODEL) reads each comment beside the brand's
  * voice file and either skips it or writes the point the person would make, then the reply. When the brand has a
  * trained writing model (replies.revoice_cmd: a command that reads the point on stdin and prints the reply in their
  * voice) that writes the words instead. A second Claude pass checks every reply against its point and the voice
@@ -98,7 +98,7 @@ ${rows.map(r => `### ${r.n}\nCOMMENT: ${r.comment}\nPOINT: ${r.note}\nREPLY: ${r
 
 function claudeJSON(prompt, timeoutMs = 300_000) {
   const bin = getKey('CLAUDE_BIN', 'claude');
-  const model = getKey('SOCIAL_MACHINE_MODEL', 'opus');
+  const model = getKey('PUBLICIST_MODEL', 'opus');
   return new Promise((resolve, reject) => {
     const p = spawn(bin, ['-p', '--model', model, '--output-format', 'text'], { stdio: ['pipe', 'pipe', 'pipe'] });
     let out = '', err = '';

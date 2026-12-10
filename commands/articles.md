@@ -37,9 +37,9 @@ the answer into `brand.yaml` so the next run has it.
 - `PROJECT` = the client's folder. Its `brand.yaml` carries a `search:` block (every field is
   explained in `$PLUGIN/modules/search/brand.fields.yaml`). The topic map is
   `PROJECT/search/topic-map.json` (example: `$PLUGIN/modules/search/examples/topic-map.example.json`).
-- `CACHE` = `~/.cache/social-machine/<slug>/`: `articles/` (briefs, drafts, state, review
+- `CACHE` = `~/.cache/publicist/<slug>/`: `articles/` (briefs, drafts, state, review
   folders), `episode-articles/`, `yt-desc-links/`, `yt-desc-answers/`, `shownotes-links/`, `search/`.
-- Keys are optional and live in `~/.config/social-machine/.env`. **Never print a key or an id.**
+- Keys are optional and live in `~/.config/publicist/.env`. **Never print a key or an id.**
   `brand.yaml` names env variables; the scripts read the values.
 
 | Script | What it does |

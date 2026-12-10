@@ -8,8 +8,8 @@ animatic) from a script before anyone records. Nothing is posted or uploaded: th
 
 ```bash
 cd "$PLUGIN/modules/studio" && npm install          # the renderer (builder of modules/studio)
-node "$PLUGIN/scripts/doctor.mjs" --install          # the social-machine python
-~/.config/social-machine/venv/bin/python -m pip install -r "$PLUGIN/modules/long-form/requirements.txt" \
+node "$PLUGIN/scripts/doctor.mjs" --install          # the publicist python
+~/.config/publicist/venv/bin/python -m pip install -r "$PLUGIN/modules/long-form/requirements.txt" \
   -r "$PLUGIN/modules/cutout/requirements.txt" -r "$PLUGIN/modules/thumbnails/requirements.txt"
 ```
 
@@ -26,7 +26,7 @@ node "$PLUGIN/modules/long-form/run.mjs" --job talk-20261209 --client example --
 node "$PLUGIN/modules/long-form/run.mjs" talk.mp4 --client example --plan-only     # read the plan before any render
 ```
 
-The job folder is `~/.cache/social-machine/<client>/long-form/<job>/`. Each step resumes where it stopped.
+The job folder is `~/.cache/publicist/<client>/long-form/<job>/`. Each step resumes where it stopped.
 
 | Step | Script | What it does | Writes |
 |---|---|---|---|

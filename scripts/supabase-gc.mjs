@@ -22,7 +22,7 @@ if (!(days >= 1)) { console.error('error: --days must be 1 or more'); process.ex
 
 const BASE = requireKey('SUPABASE_URL').replace(/\/$/, '');
 const KEY = requireKey('SUPABASE_SERVICE_KEY');
-const BUCKET = getKey('SUPABASE_BUCKET', 'social-machine');
+const BUCKET = getKey('SUPABASE_BUCKET', 'publicist');
 const H = { Authorization: `Bearer ${KEY}`, apikey: KEY, 'Content-Type': 'application/json' };
 
 const cutoff = new Date(Date.now() - days * 86400_000).toISOString().slice(0, 10);

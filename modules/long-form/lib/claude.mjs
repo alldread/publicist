@@ -1,17 +1,17 @@
 // claude.mjs: one headless Claude call (claude -p), the way every planner in this module asks for its JSON.
-// The model is always named: SOCIAL_MACHINE_MODEL in the env file, default opus. An unattended run never uses the
+// The model is always named: PUBLICIST_MODEL in the env file, default opus. An unattended run never uses the
 // account's default model by accident.
-// For tests and replays: <NAME>_REPLAY=<file> (or SOCIAL_MACHINE_REPLAY=<file>) returns that file's text instead of
+// For tests and replays: <NAME>_REPLAY=<file> (or PUBLICIST_REPLAY=<file>) returns that file's text instead of
 // calling the model, so a planner's checks can be run offline on a saved answer.
 import fs from 'node:fs';
 import os from 'node:os';
 import { spawn } from 'node:child_process';
 import { getKey } from '../../../lib/env.mjs';
 
-export const model = () => getKey('SOCIAL_MACHINE_MODEL', 'opus');
+export const model = () => getKey('PUBLICIST_MODEL', 'opus');
 
 export function claude(prompt, { label = 'the planner', timeoutMs = 20 * 60000, replay } = {}) {
-  const file = (replay && process.env[replay]) || process.env.SOCIAL_MACHINE_REPLAY;
+  const file = (replay && process.env[replay]) || process.env.PUBLICIST_REPLAY;
   if (file) return Promise.resolve(fs.readFileSync(file, 'utf8'));
   const bin = getKey('CLAUDE_BIN', 'claude');
   return new Promise((resolve, reject) => {

@@ -15,7 +15,7 @@ function brand(extra = '') {
   const dir = path.join(home, 'projects', 'acme'); fs.mkdirSync(dir, { recursive: true });
   const base = fs.readFileSync(path.join(ROOT, 'projects', 'example', 'brand.yaml'), 'utf8').replace(/^slug: example/m, 'slug: acme');
   fs.writeFileSync(path.join(dir, 'brand.yaml'), `${base}\npublish:\n  youtube:\n    day: saturday\n    time: "09:00"\n    launch_swap_minutes: 60\n  phone:\n    enabled: false\n${extra}`);
-  return { SOCIAL_MACHINE_HOME: home };
+  return { PUBLICIST_HOME: home };
 }
 
 test('every publishing script answers --help without a key', () => {
@@ -67,10 +67,10 @@ test('the stamp: a page submit passes; a hand written, edited or stale one never
 test('the chat escape hatch is loud and written down', async () => {
   const gate = await makeGate({ items: [{ id: 'a', kind: 'clip', assets: ['a.mp4'], caption: 'x' }], stamped: null });
   const cache = tmp('sm-cache-');
-  const r = runNode(P('approval.mjs'), ['check', gate, 'a'], { SOCIAL_MACHINE_CACHE_DIR: cache });
+  const r = runNode(P('approval.mjs'), ['check', gate, 'a'], { PUBLICIST_CACHE_DIR: cache });
   assert.equal(r.status, 1); assert.match(r.stderr, /NOT APPROVED: no selections\.json/);
   const { requireApproval } = await imp('approval.mjs');
-  process.env.SOCIAL_MACHINE_CACHE_DIR = cache;
+  process.env.PUBLICIST_CACHE_DIR = cache;
   requireApproval({ gateDir: gate, id: 'a', allowChat: true });
   assert.ok(fs.readdirSync(cache, { recursive: true }).some(f => String(f).endsWith('approvals-by-chat.jsonl')));
 });
@@ -238,7 +238,7 @@ test('schedule-jobs: labels, launchd plists, crontab lines, the brand switch, an
   const p = await loadProject('example');
   const on = { ...p, data: { ...p.data, trials: { enabled: true }, replies: { enabled: true }, jobs: { auto: true, trials: false } } };
   const jobs = buildJobs(on, { platform: 'darwin', node: '/usr/local/bin/node', localTz: 'America/Chicago' });
-  assert.ok(jobs.every(j => j.label === `com.socialmachine.example.${j.job}`));
+  assert.ok(jobs.every(j => j.label === `com.publicist.example.${j.job}`));
   assert.deepEqual(jobs.filter(j => j.wanted).map(j => j.job).sort(), ['auto', 'replies']);   // the jobs block wins
   assert.equal(isWanted(p, JOBS.find(j => j.job === 'replies')), false);
   const cl = jobs.find(j => j.job === 'cliploop');
@@ -254,14 +254,14 @@ test('schedule-jobs: labels, launchd plists, crontab lines, the brand switch, an
     const f = path.join(tmp('sm-plist-'), 'job.plist'); fs.writeFileSync(f, cl.plist);
     assert.equal(spawnSync('/usr/bin/plutil', ['-lint', f], { encoding: 'utf8' }).status, 0);
   }
-  const before = fs.existsSync(path.join(process.env.HOME, 'Library', 'LaunchAgents')) ? fs.readdirSync(path.join(process.env.HOME, 'Library', 'LaunchAgents')).filter(f => f.includes('socialmachine.acme')).length : 0;
+  const before = fs.existsSync(path.join(process.env.HOME, 'Library', 'LaunchAgents')) ? fs.readdirSync(path.join(process.env.HOME, 'Library', 'LaunchAgents')).filter(f => f.includes('publicist.acme')).length : 0;
   const pr = runNode('modules/loops/schedule-jobs.mjs', ['print', '--client', 'acme'], brand('replies:\n  enabled: true\n'));
-  assert.equal(pr.status, 0, pr.stderr); assert.match(pr.stdout, /com\.socialmachine\.acme\.replies/);
-  const after = fs.existsSync(path.join(process.env.HOME, 'Library', 'LaunchAgents')) ? fs.readdirSync(path.join(process.env.HOME, 'Library', 'LaunchAgents')).filter(f => f.includes('socialmachine.acme')).length : 0;
+  assert.equal(pr.status, 0, pr.stderr); assert.match(pr.stdout, /com\.publicist\.acme\.replies/);
+  const after = fs.existsSync(path.join(process.env.HOME, 'Library', 'LaunchAgents')) ? fs.readdirSync(path.join(process.env.HOME, 'Library', 'LaunchAgents')).filter(f => f.includes('publicist.acme')).length : 0;
   assert.equal(after, before, 'print installs nothing');
 });
 
 test('the throwaway stamp key is the one in use (never the real one)', () => {
-  assert.equal(cleanEnv().SOCIAL_MACHINE_STAMP_KEY_FILE, STAMP_KEY_FILE);
+  assert.equal(cleanEnv().PUBLICIST_STAMP_KEY_FILE, STAMP_KEY_FILE);
   assert.ok(!STAMP_KEY_FILE.includes('.config'));
 });

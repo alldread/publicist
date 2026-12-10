@@ -106,7 +106,7 @@ async function main() {
   const body = JSON.stringify({ ...pointer, updatedAt: new Date().toISOString() }, null, 2);
   const url = getKey('SUPABASE_URL').replace(/\/$/, ''), key = getKey('SUPABASE_SERVICE_KEY');
   if (url && key) {   // upload BEFORE writing locally, so a failed upload is retried next run
-    const bucket = getKey('SUPABASE_BUCKET', 'social-machine'), objKey = `podcast/${slug}/latest-episode.json`;
+    const bucket = getKey('SUPABASE_BUCKET', 'publicist'), objKey = `podcast/${slug}/latest-episode.json`;
     const res = await fetch(`${url}/storage/v1/object/${bucket}/${objKey}`, { method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', 'x-upsert': 'true', 'cache-control': 'no-store, max-age=0' }, body });
     if (!res.ok) throw new Error(`upload failed (HTTP ${res.status})`);
     log(`uploaded to the public bucket at ${objKey}`);

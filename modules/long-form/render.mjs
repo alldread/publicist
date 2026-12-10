@@ -82,7 +82,7 @@ await main(async () => {
       // brand.yaml long_form.overlays 'auto' (the default) drafts one before the first render
       if (settings.overlays === 'auto' && !fs.existsSync(ovFile)) {
         progress(0.02, 'Placing the graphics');
-        const r = spawnSync(process.execPath, [path.join(import.meta.dirname, 'overlays.mjs'), id, '--client', proj.client || process.env.SOCIAL_MACHINE_CLIENT || ''], { encoding: 'utf8', timeout: 35 * 60000, env: process.env });
+        const r = spawnSync(process.execPath, [path.join(import.meta.dirname, 'overlays.mjs'), id, '--client', proj.client || process.env.PUBLICIST_CLIENT || ''], { encoding: 'utf8', timeout: 35 * 60000, env: process.env });
         note(r.status === 0 ? 'overlays drafted' : `overlays draft failed, rendering without: ${(r.stderr || '').trim().split('\n').pop()}`);
       }
       const ov = fs.existsSync(ovFile) ? readJSON(ovFile) : null;

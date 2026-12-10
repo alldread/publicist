@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * catalog-episodes.mjs: build a permanent, searchable catalog of a client's podcast
- * VIDEO episodes from the Riverside backlog, so /social-machine can find clips that
+ * VIDEO episodes from the Riverside backlog, so /publicist can find clips that
  * match a given week's themes across the WHOLE archive (not just the last few weeks).
  *
  * Always run with --client <slug>. The catalog note is written to the project's

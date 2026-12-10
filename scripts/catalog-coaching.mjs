@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * catalog-coaching.mjs: build a searchable catalog of a client's recorded calls on
- * Vimeo (coaching calls, workshops, Q&As), so /social-machine can find clips that match
+ * Vimeo (coaching calls, workshops, Q&As), so /publicist can find clips that match
  * a week's themes across the whole backlog. Sibling of catalog-episodes.mjs
  * (Riverside); same model: one writer, one tag JSON per call.
  *
@@ -319,7 +319,7 @@ async function whisperChunk(file, key) {
 
 async function cmdWhisperBackfill() {
   const key = openaiKey();
-  if (!key) { console.error('no OPENAI_API_KEY in the social-machine env file'); process.exit(1); }
+  if (!key) { console.error('no OPENAI_API_KEY in the publicist env file'); process.exit(1); }
   if (!ffmpegOk()) { console.error('ffmpeg not found'); process.exit(1); }
   if (!fs.existsSync(MANIFEST)) { console.error('run `build` first'); process.exit(1); }
   const manifest = JSON.parse(fs.readFileSync(MANIFEST, 'utf8'));

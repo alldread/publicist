@@ -1,4 +1,4 @@
-// The SAM mask clean up (gpu/mask_clean.py), on synthetic masks, with the social-machine python's numpy and OpenCV:
+// The SAM mask clean up (gpu/mask_clean.py), on synthetic masks, with the publicist python's numpy and OpenCV:
 // node --test modules/cutout/tests/*.test.mjs   (skipped when that python has no OpenCV)
 import test from 'node:test';
 import assert from 'node:assert/strict';

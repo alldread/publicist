@@ -220,11 +220,11 @@ for (const r of refs) {
     const png = path.join(assetsDir, `${id}${'.jpg'}`);
     try {
       const q = encodeURIComponent(r.query || r.text || '');
-      const res = await fetch(`https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=${q}&gsrnamespace=6&gsrlimit=8&prop=imageinfo&iiprop=url|size|mime&iiurlwidth=1000&format=json`, { headers: { 'User-Agent': 'social-machine/1.0 (clip callouts)' } });
+      const res = await fetch(`https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=${q}&gsrnamespace=6&gsrlimit=8&prop=imageinfo&iiprop=url|size|mime&iiurlwidth=1000&format=json`, { headers: { 'User-Agent': 'publicist/1.0 (clip callouts)' } });
       const data = await res.json();
       const pages = Object.values(data.query?.pages || {}).map((p) => p.imageinfo?.[0]).filter((i) => i && /^image\/(jpeg|png)$/.test(i.mime) && i.width >= 600);
       if (!pages.length) throw new Error('no photo found');
-      const img = await fetch(pages[0].thumburl || pages[0].url, { headers: { 'User-Agent': 'social-machine/1.0 (clip callouts)' } });
+      const img = await fetch(pages[0].thumburl || pages[0].url, { headers: { 'User-Agent': 'publicist/1.0 (clip callouts)' } });
       if (!img.ok) throw new Error(`HTTP ${img.status}`);
       fs.writeFileSync(png, Buffer.from(await img.arrayBuffer()));
       cue.src = png; cue.imageUrl = pages[0].url; cue.query = r.query;

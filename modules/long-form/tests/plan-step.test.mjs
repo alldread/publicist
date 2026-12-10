@@ -38,7 +38,7 @@ test('plan.mjs turns a transcript and a saved answer into the edit, the shorts a
     const answer = path.join(cache, 'answer.txt');
     fs.writeFileSync(answer, `Here is the plan.\n${JSON.stringify(fixture.answer)}\n`);
     const r = spawnSync(process.execPath, [path.join(MODULE, 'plan.mjs'), 'garden-test', '--client', 'example'], {
-      encoding: 'utf8', env: { ...process.env, SOCIAL_MACHINE_CACHE_DIR: cache, LONG_FORM_PLANNER_REPLAY: answer, SOCIAL_MACHINE_CLIENT: 'example' },
+      encoding: 'utf8', env: { ...process.env, PUBLICIST_CACHE_DIR: cache, LONG_FORM_PLANNER_REPLAY: answer, PUBLICIST_CLIENT: 'example' },
     });
     assert.equal(r.status, 0, r.stderr);
     assert.match(r.stdout, /PROGRESS 1\.000 Planned a \d+ s video and 1 short/);
@@ -57,7 +57,7 @@ test('plan.mjs turns a transcript and a saved answer into the edit, the shorts a
     assert.match(prompt, /garden centers/);
     assert.match(prompt, /no hyphens/i);
     // a second run with nothing changed does no work
-    const again = spawnSync(process.execPath, [path.join(MODULE, 'plan.mjs'), 'garden-test', '--client', 'example'], { encoding: 'utf8', env: { ...process.env, SOCIAL_MACHINE_CACHE_DIR: cache, LONG_FORM_PLANNER_REPLAY: '/nonexistent', SOCIAL_MACHINE_CLIENT: 'example' } });
+    const again = spawnSync(process.execPath, [path.join(MODULE, 'plan.mjs'), 'garden-test', '--client', 'example'], { encoding: 'utf8', env: { ...process.env, PUBLICIST_CACHE_DIR: cache, LONG_FORM_PLANNER_REPLAY: '/nonexistent', PUBLICIST_CLIENT: 'example' } });
     assert.equal(again.status, 0, again.stderr);
     assert.match(again.stdout, /The edit is planned/);
   } finally { fs.rmSync(cache, { recursive: true, force: true }); }

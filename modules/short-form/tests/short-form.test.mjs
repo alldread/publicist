@@ -11,8 +11,8 @@ import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const MOD = path.resolve(HERE, '..');
 const ROOT = path.resolve(MOD, '..', '..');
-process.env.SOCIAL_MACHINE_ENV = path.join(os.tmpdir(), 'social-machine-test-no-env');
-process.env.SOCIAL_MACHINE_HOME = path.join(os.tmpdir(), 'social-machine-test-no-home');
+process.env.PUBLICIST_ENV = path.join(os.tmpdir(), 'publicist-test-no-env');
+process.env.PUBLICIST_HOME = path.join(os.tmpdir(), 'publicist-test-no-home');
 
 const { speakable, intWords } = await import('../spoken-numbers.mjs');
 const { brandConfig, cardBlock, gfFamily } = await import('../podcast-brand.mjs');

@@ -3,7 +3,7 @@
  * transcribe-words.mjs <audio> [--prompt "<context>"] [--language en]
  * Word level transcript through a Whisper API. Prints JSON [{word,start,end}].
  *
- * Reads OPENAI_API_KEY (and optionally GROQ_API_KEY as a fallback) from the social-machine env
+ * Reads OPENAI_API_KEY (and optionally GROQ_API_KEY as a fallback) from the publicist env
  * file. Used for the clip captions: transcribing the exact clip audio guarantees sync.
  * --prompt biases the vocabulary (domain terms it would otherwise mishear); only the last
  * ~224 tokens of the prompt are used. The API refuses files over 25 MB, so a bigger file is

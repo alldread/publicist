@@ -48,8 +48,8 @@ and a card busy with someone else's work means wait, never fight.
 ## Without a GPU box (the fallbacks, in full)
 
 - Video matte: MediaPipe, on this computer. The model file (`selfie_segmenter.tflite`, Google, Apache 2.0) is fetched
-  once into `~/.config/social-machine/models` (`MEDIAPIPE_MODEL_DIR` moves it).
-- Still: rembg in the social-machine python (its model downloads once on first use).
+  once into `~/.config/publicist/models` (`MEDIAPIPE_MODEL_DIR` moves it).
+- Still: rembg in the publicist python (its model downloads once on first use).
 - Room plate: `local_plate.py` (fine for a small, still person; check the proof).
 - Painted backgrounds: your picture (`plate.mjs paint --image mine.png`), else a vertical gradient between two brand
   colours.

@@ -164,7 +164,7 @@ async function main() {
     const outs = parseScript(fs.readFileSync(b, 'utf8')).filter((x) => x.kind === 'para').map((x) => paragraphParts(x).text);
     const items = ins.map((input, i) => ({ n: i + 1, input, output: outs[i] || '', before: i ? outs[i - 1] : '' })).filter((x) => x.input !== x.output);
     const persona = settings(project).persona;
-    const model = getKey('SOCIAL_MACHINE_MODEL', 'opus');
+    const model = getKey('PUBLICIST_MODEL', 'opus');
     const res = await judge(items, { persona, houseRules: brandHouseRules(project), lookup, ask: (p) => claudeJSON(p, { model }) });
     const bad = res.filter((r) => r.ok === false), un = res.filter((r) => r.ok == null);
     for (const r of res) if (r.ok !== true) console.log(`paragraph ${r.n}: ${r.ok === false ? 'FAIL' : 'NOT CHECKED'} ${r.problems.join('; ')}${r.fix ? ` -> ${r.fix}` : ''}`);

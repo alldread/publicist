@@ -4,7 +4,7 @@
  *
  *   await askClaude({ prompt, system, model, timeoutMs })  -> the reply text
  *
- * The model is named every time: the caller's model, else SOCIAL_MACHINE_MODEL, else "opus"
+ * The model is named every time: the caller's model, else PUBLICIST_MODEL, else "opus"
  * (cheap checks pass model: 'sonnet'). The call runs Claude Code in print mode with no tools,
  * so a page it reads cannot make it do anything.
  *
@@ -32,7 +32,7 @@ function fakeReply(prompt, system) {
 }
 
 export function claudeBin() { return getKey('CLAUDE_BIN', 'claude'); }
-export function defaultModel() { return getKey('SOCIAL_MACHINE_MODEL', 'opus'); }
+export function defaultModel() { return getKey('PUBLICIST_MODEL', 'opus'); }
 
 /** cold: true also drops CLAUDE.md, skills, hooks, plugins and MCP servers, so the model answers like a plain chat (the AI test needs that). */
 export async function askClaude({ prompt, system = '', model, cold = false, timeoutMs = 5 * 60000 } = {}) {

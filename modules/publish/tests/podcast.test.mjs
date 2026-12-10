@@ -19,7 +19,7 @@ function brandHome(extra = {}) {
   data.podcast = { ...fields.podcast, ...extra, autopilot: { ...fields.podcast.autopilot, ...(extra.autopilot || {}) } };
   fs.writeFileSync(path.join(dir, 'brand.yaml'), YAML.stringify(data));
   const cache = path.join(home, 'cache');
-  return { home, dir, cache, env: { SOCIAL_MACHINE_HOME: home, SOCIAL_MACHINE_CACHE_DIR: cache } };
+  return { home, dir, cache, env: { PUBLICIST_HOME: home, PUBLICIST_CACHE_DIR: cache } };
 }
 const episode = (extra = {}) => ({ id: 'ep12', kind: 'episode', number: 12, title: 'E12 Pricing without panic', caption: 'Hook.\n\n0:00 Start\n1:00 Middle\n2:00 End', captionShape: 'explain', assets: ['ep12-audio.mp3'], audio: 'ep12-audio.mp3', ...extra });
 function notesFile() { const d = tmp('sm-pod-notes-'); const f = path.join(d, 'notes.txt'); fs.writeFileSync(f, 'Why discounts cost a whole season.\n\n0:00 Start\n1:10 The math\n\nListen: https://example.com/podcast\n'); return f; }

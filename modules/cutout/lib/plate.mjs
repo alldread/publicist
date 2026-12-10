@@ -42,8 +42,8 @@ export async function roomPlate(frame, out, { mask = null, prompt = ROOM_PROMPT,
     const problem = await comfyProblem();
     if (!problem) {
       try {
-        const name = await upload(frame, 'social-machine/plate');
-        await runToFile(editImage(name, prompt, { prefix: 'social-machine/plate' }), out, { label: 'the empty room', match: /\.png$/i });
+        const name = await upload(frame, 'publicist/plate');
+        await runToFile(editImage(name, prompt, { prefix: 'publicist/plate' }), out, { label: 'the empty room', match: /\.png$/i });
         return { out, engine: 'comfy' };
       } catch (e) { if (engine === 'comfy') throw e; log(`ComfyUI did not paint the room (${e.message.slice(0, 100)}); filling it on this computer`); }
     } else if (engine === 'comfy') throw new Error(`painting the room needs ComfyUI: ${problem}`);
@@ -61,7 +61,7 @@ export async function paintPicture(prompt, out, { w = 1344, h = 768, seed = 1, i
     try {
       const W = Math.round(w / 16) * 16, H = Math.round(h / 16) * 16;
       const tmp = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'sm-paint-')), 'p.png');
-      await runToFile(textToImage(prompt, { w: W, h: H, seed, prefix: 'social-machine/paint' }), tmp, { label: 'the painted picture', match: /\.png$/i });
+      await runToFile(textToImage(prompt, { w: W, h: H, seed, prefix: 'publicist/paint' }), tmp, { label: 'the painted picture', match: /\.png$/i });
       fit(tmp, out, { w, h });
       fs.rmSync(path.dirname(tmp), { recursive: true, force: true });
       return { out, engine: 'comfy' };
@@ -75,9 +75,9 @@ export async function restyle(photo, prompt, out, { w = 1920, h = 1080, seed = 7
   const problem = await comfyProblem();
   if (!problem) {
     try {
-      const name = await upload(photo, 'social-machine/restyle');
+      const name = await upload(photo, 'publicist/restyle');
       const tmp = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'sm-restyle-')), 'r.png');
-      await runToFile(editImage(name, prompt, { seed, prefix: 'social-machine/restyle' }), tmp, { label: 'the restyled picture', match: /\.png$/i });
+      await runToFile(editImage(name, prompt, { seed, prefix: 'publicist/restyle' }), tmp, { label: 'the restyled picture', match: /\.png$/i });
       fit(tmp, out, { w, h });
       fs.rmSync(path.dirname(tmp), { recursive: true, force: true });
       return { out, engine: 'comfy' };

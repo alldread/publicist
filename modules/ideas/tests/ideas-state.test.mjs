@@ -49,10 +49,10 @@ fs.writeFileSync(path.join(CAT, 'coaching', 'manifest.json'), JSON.stringify({ e
 }] }));
 
 const ENV = {
-  SOCIAL_MACHINE_ENV: path.join(BOX, 'no-such-env-file'),
-  SOCIAL_MACHINE_HOME: HOME,
-  SOCIAL_MACHINE_CACHE_DIR: path.join(BOX, 'cache'),
-  SOCIAL_MACHINE_CLIENT: '',
+  PUBLICIST_ENV: path.join(BOX, 'no-such-env-file'),
+  PUBLICIST_HOME: HOME,
+  PUBLICIST_CACHE_DIR: path.join(BOX, 'cache'),
+  PUBLICIST_CLIENT: '',
   SM_CATALOG_DIR: CAT,
   SM_TODAY: '2026-12-07',
   SM_CLAUDE_FAKE: path.join(FIX, 'fake-model-pass.json'),
@@ -404,7 +404,7 @@ test('the page: public cards only, escaped text, one card per idea, brand colors
 });
 
 test('help works with no brand and no keys', () => {
-  const res = spawnSync(process.execPath, [SCRIPT, '--help'], { encoding: 'utf8', env: { PATH: process.env.PATH, SOCIAL_MACHINE_ENV: path.join(BOX, 'none') } });
+  const res = spawnSync(process.execPath, [SCRIPT, '--help'], { encoding: 'utf8', env: { PATH: process.env.PATH, PUBLICIST_ENV: path.join(BOX, 'none') } });
   assert.equal(res.status, 0);
   assert.match(res.stdout, /usage: ideas-state\.mjs/);
 });

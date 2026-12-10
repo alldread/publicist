@@ -1,5 +1,5 @@
-# Python packages for the thumbnails module, in the social-machine python (~/.config/social-machine/venv):
-#   ~/.config/social-machine/venv/bin/python -m pip install -r modules/thumbnails/requirements.txt
+# Python packages for the thumbnails module, in the publicist python (~/.config/publicist/venv):
+#   ~/.config/publicist/venv/bin/python -m pip install -r modules/thumbnails/requirements.txt
 # It also uses the cutout module's packages (rembg, mediapipe) for the still cutout and the face finder.
 pillow>=10.0              # thumb_click.py, thumb_board.py: the drawing
 numpy>=1.26

@@ -54,7 +54,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     const v = writeVerdict(dir, pieces, parseAnswers(readFileSync(file, 'utf8')));
     process.exit(v.pieces.every((p) => p.pass) ? 0 : 1);
   } else {
-    const model = getKey('SOCIAL_MACHINE_MODEL', 'opus');
+    const model = getKey('PUBLICIST_MODEL', 'opus');
     const r = spawnSync('claude', ['-p', '--model', model], { input: prompt, encoding: 'utf8', maxBuffer: 8 << 20 });
     if (r.status !== 0) { console.error(`the headless reader failed: ${(r.stderr || '').slice(0, 300)}`); process.exit(1); }
     writeFileSync(join(dir, 'cold-read-answers.json'), r.stdout);

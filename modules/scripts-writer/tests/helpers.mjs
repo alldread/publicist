@@ -122,6 +122,6 @@ export const IDEA = {
 export function runScript(script, args, { env = {}, cwd } = {}) {
   return spawnSync(process.execPath, [path.join(MOD, script), ...args], {
     encoding: 'utf8', cwd: cwd || os.tmpdir(),
-    env: { PATH: process.env.PATH, HOME: process.env.HOME, SOCIAL_MACHINE_ENV: path.join(os.tmpdir(), 'sw-no-such-env-file'), SOCIAL_MACHINE_HOME: path.join(FIX, 'home'), SM_TODAY: '2026-11-17', ...env },
+    env: { PATH: process.env.PATH, HOME: process.env.HOME, PUBLICIST_ENV: path.join(os.tmpdir(), 'sw-no-such-env-file'), PUBLICIST_HOME: path.join(FIX, 'home'), SM_TODAY: '2026-11-17', ...env },
   });
 }

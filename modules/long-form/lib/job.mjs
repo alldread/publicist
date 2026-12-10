@@ -9,7 +9,7 @@
 //     out/            the finished videos, previews, frame sheets
 //     *.json          words, marks, plans, beats, outputs (small)
 //
-// The cache folder is ~/.cache/social-machine/<client> (SOCIAL_MACHINE_CACHE_DIR moves it). Every step script is run as
+// The cache folder is ~/.cache/publicist/<client> (PUBLICIST_CACHE_DIR moves it). Every step script is run as
 //   node <step>.mjs <job> --client <slug>
 import fs from 'node:fs';
 import path from 'node:path';
@@ -28,7 +28,7 @@ export function checkId(id) {
 }
 
 export function client(slug = clientSlug()) {
-  if (!slug) throw new Error('no client given: pass --client <slug> (or set SOCIAL_MACHINE_CLIENT)');
+  if (!slug) throw new Error('no client given: pass --client <slug> (or set PUBLICIST_CLIENT)');
   return slug;
 }
 export const jobsHome = (slug = client()) => path.join(cacheDir(slug), 'long-form');

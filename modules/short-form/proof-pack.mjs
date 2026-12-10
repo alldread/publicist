@@ -416,7 +416,7 @@ async function commonsPhoto(query) {
   const hits = (t) => qw.filter((w) => t.toLowerCase().includes(w)).length;
   for (const form of forms) {
     try {
-      const res = await fetch(`https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(form)}&gsrnamespace=6&gsrlimit=30&prop=imageinfo&iiprop=url|size|mime&format=json`, { headers: { 'User-Agent': 'social-machine/1.0 (clip callouts)' }, signal: AbortSignal.timeout(20000) });
+      const res = await fetch(`https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(form)}&gsrnamespace=6&gsrlimit=30&prop=imageinfo&iiprop=url|size|mime&format=json`, { headers: { 'User-Agent': 'publicist/1.0 (clip callouts)' }, signal: AbortSignal.timeout(20000) });
       const d = await res.json();
       const rows = Object.values(d.query?.pages || {}).map((p) => ({ title: p.title, ...(p.imageinfo?.[0] || {}) })).filter((r) => /image\/(jpeg|png)/.test(r.mime || '') && r.width >= 800 && r.width / r.height > 0.5 && r.width / r.height < 2.2);
       if (!rows.length) continue;

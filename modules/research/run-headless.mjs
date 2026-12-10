@@ -11,7 +11,7 @@
  *      (each command has a default below; --force runs anyway).
  *   2. A lock, so two runs of the same command for the same brand never overlap.
  *   3. Pipes commands/<command>.md to Claude Code in print mode, with the model named
- *      (SOCIAL_MACHINE_MODEL, default opus) and only the tools that command needs. The tool
+ *      (PUBLICIST_MODEL, default opus) and only the tools that command needs. The tool
  *      list is also the spending fence: a paid tool that is not on it cannot be called.
  *   4. A watchdog stops a run that hangs past its time limit and counts it as a failure.
  *   5. On failure it marks the board as failed (the page shows it) and sends a notification
@@ -65,7 +65,7 @@ export async function main(argv = process.argv.slice(2)) {
   const preset = PRESETS[command] || { everyHours: 0, limitHours: 2, tools: BASE_TOOLS, failed: null };
   const everyHours = Number(arg(argv, 'every-hours', preset.everyHours));
   const tools = arg(argv, 'tools', preset.tools.join(','));
-  const model = arg(argv, 'model', getKey('SOCIAL_MACHINE_MODEL', 'opus'));
+  const model = arg(argv, 'model', getKey('PUBLICIST_MODEL', 'opus'));
   const claude = getKey('CLAUDE_BIN', 'claude');
   const home = cacheDir(slug);
   const runDir = path.join(home, 'runs', command);
@@ -90,7 +90,7 @@ export async function main(argv = process.argv.slice(2)) {
   try {
     say(`start (model ${model})`);
     const out = fs.openSync(logFile, 'a');
-    const child = spawn(claude, args, { cwd, stdio: ['pipe', out, out], env: { ...process.env, CLAUDE_PLUGIN_ROOT: PLUGIN_ROOT, SOCIAL_MACHINE_CLIENT: slug } });
+    const child = spawn(claude, args, { cwd, stdio: ['pipe', out, out], env: { ...process.env, CLAUDE_PLUGIN_ROOT: PLUGIN_ROOT, PUBLICIST_CLIENT: slug } });
     const dog = setTimeout(() => { say(`still running after ${preset.limitHours}h, stopping it`); child.kill('SIGTERM'); }, preset.limitHours * 3600 * 1000);
     child.stdin.end(promptFor(command, slug, fs.readFileSync(file, 'utf8')));
     status = await new Promise((resolve) => { child.on('close', (c) => resolve(c ?? 1)); child.on('error', (e) => { say(`could not start ${claude}: ${e.message}`); resolve(127); }); });

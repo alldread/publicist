@@ -1,5 +1,5 @@
-# Python packages for the long form module, in the social-machine python (~/.config/social-machine/venv):
-#   ~/.config/social-machine/venv/bin/python -m pip install -r modules/long-form/requirements.txt
+# Python packages for the long form module, in the publicist python (~/.config/publicist/venv):
+#   ~/.config/publicist/venv/bin/python -m pip install -r modules/long-form/requirements.txt
 # Also needs scripts/requirements.txt (facecrop.py, filler-words.py) and modules/cutout/requirements.txt.
 numpy>=1.26               # lib/voice-check.py, lib/mask-scan.py
 # Optional: transcription on this computer (LONG_FORM_TRANSCRIBE=local). Without it the OpenAI or Groq Whisper API is

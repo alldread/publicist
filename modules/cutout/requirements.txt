@@ -1,5 +1,5 @@
-# Python packages for the cutout module, in the social-machine python (~/.config/social-machine/venv):
-#   ~/.config/social-machine/venv/bin/python -m pip install -r modules/cutout/requirements.txt
+# Python packages for the cutout module, in the publicist python (~/.config/publicist/venv):
+#   ~/.config/publicist/venv/bin/python -m pip install -r modules/cutout/requirements.txt
 # The GPU box scripts in gpu/ run on the box with its own python (numpy, opencv; ck_* need CorridorKey's own runtime).
 mediapipe>=0.10.14        # local_matte.py: the no GPU video matte (selfie segmenter, fetched once)
 opencv-python-headless>=4.9

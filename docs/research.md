@@ -96,7 +96,7 @@ node modules/research/run-headless.mjs research --client <client>
 ```
 
 Each skips when it ran recently, never overlaps itself, names the Claude model every time
-(`SOCIAL_MACHINE_MODEL`, default opus), gives the run only the tools it needs (that list is
+(`PUBLICIST_MODEL`, default opus), gives the run only the tools it needs (that list is
 also the spending fence), stops a run that hangs, and on failure marks the board failed and
 notifies you. Add `--dry-run` to see exactly what it would run.
 

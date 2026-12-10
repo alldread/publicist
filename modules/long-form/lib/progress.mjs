@@ -26,7 +26,7 @@ export function fail(reason) {
 /** Run a script's main(): any throw becomes the one line reason and a non zero exit. */
 export async function main(fn) {
   try { await fn(); process.exit(0); } catch (e) {
-    if (process.env.SOCIAL_MACHINE_DEBUG) process.stderr.write(`${e.stack}\n`);
+    if (process.env.PUBLICIST_DEBUG) process.stderr.write(`${e.stack}\n`);
     fail(e);
   }
 }

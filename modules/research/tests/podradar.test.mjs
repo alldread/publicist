@@ -12,8 +12,8 @@ import { fileURLToPath } from 'node:url';
 // isolate before any module reads the environment
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'podradar-test-'));
 Object.assign(process.env, {
-  SOCIAL_MACHINE_ENV: path.join(TMP, 'no.env'), SOCIAL_MACHINE_CACHE_DIR: path.join(TMP, 'cache'),
-  SOCIAL_MACHINE_HOME: path.join(TMP, 'home'), SOCIAL_MACHINE_NOTIFY_CMD: 'true', SOCIAL_MACHINE_CLIENT: '',
+  PUBLICIST_ENV: path.join(TMP, 'no.env'), PUBLICIST_CACHE_DIR: path.join(TMP, 'cache'),
+  PUBLICIST_HOME: path.join(TMP, 'home'), PUBLICIST_NOTIFY_CMD: 'true', PUBLICIST_CLIENT: '',
   SM_TODAY: '2026-03-10', SM_ALLOW_NO_PROJECT: '1',
 });
 delete process.env.OPENAI_API_KEY; delete process.env.GROQ_API_KEY; delete process.env.SM_CLAUDE_FAKE;

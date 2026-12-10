@@ -21,7 +21,7 @@ Arguments: `$ARGUMENTS`
 - The client's settings are the `replies:` block of their `brand.yaml` (every field and its default:
   `$PLUGIN/modules/loops/brand.fields.yaml`). Their voice file (`voice.file`, usually `voice.md`) is what
   every reply is written from. If it is empty, say so and stop: replies written without it sound generic.
-- Keys live in `~/.config/social-machine/.env`. Never print a key or an id.
+- Keys live in `~/.config/publicist/.env`. Never print a key or an id.
 
 ## Steps
 

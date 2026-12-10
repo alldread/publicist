@@ -1,4 +1,4 @@
--- Social Machine funnel tables. Run once in your Supabase project (SQL editor, paste, Run).
+-- Publicist funnel tables. Run once in your Supabase project (SQL editor, paste, Run).
 -- Safe to run again: everything is "if not exists".
 --
 -- Row level security is on with no policies, so only the service key (scripts on your computer and

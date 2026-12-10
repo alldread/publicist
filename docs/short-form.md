@@ -38,7 +38,7 @@ The clips are drawn by Reel Studio, the video renderer in `modules/studio/` (see
   cards. Setup installs it.
 - **No graphics card needed.** Everything runs on a normal laptop.
 
-**Keys** (all in `~/.config/social-machine/.env`, never anywhere else)
+**Keys** (all in `~/.config/publicist/.env`, never anywhere else)
 
 | Name | What for | Rough cost |
 |---|---|---|
@@ -107,7 +107,7 @@ re render.
 
 ## Where things are
 
-- Clips land in `~/.cache/social-machine/<client>/clips/<today>/`, with every working file
+- Clips land in `~/.cache/publicist/<client>/clips/<today>/`, with every working file
   beside them (the cut footage, the edit plan, the word timings, the cues).
 - The method Claude follows is in `modules/short-form/rules/` (`clip-recipe.md`,
   `reel-studio.md`, `short-form-method.md`, `captions.md`) and the repo's own

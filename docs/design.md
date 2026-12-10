@@ -38,7 +38,7 @@ one is in `modules/design/rules/looks.md`.
 - ffmpeg on the computer (for the reels, the contact sheets and the phone previews). `zip` for
   the bundle's zip file.
 - No keys and no accounts. The fonts are Google Fonts, fetched once into
-  `~/.cache/social-machine/fonts` by `fonts.mjs fetch`.
+  `~/.cache/publicist/fonts` by `fonts.mjs fetch`.
 
 ## Try it
 

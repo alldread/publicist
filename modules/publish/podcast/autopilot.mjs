@@ -92,7 +92,7 @@ function checkPass(project, gateDir, log) {
     `Today: ${makeClock(defaultZone(project)).ymd()} (${defaultZone(project)})`,
   ].join('\n');
   const claude = getKey('CLAUDE_BIN', 'claude');
-  const model = getKey('SOCIAL_MACHINE_MODEL', 'opus');
+  const model = getKey('PUBLICIST_MODEL', 'opus');
   log(`check pass on ${model}`);
   const r = spawnSync(claude, ['-p', '--model', model, '--allowedTools', 'Bash,Read,Write,Edit,Glob,Grep'], { input: `${facts}\n\n---\n\n${sheet}`, encoding: 'utf8', cwd: project.dir, timeout: PASS_TIMEOUT_H * H, maxBuffer: 1 << 26 });
   if (r.error) throw new Error(r.error.code === 'ENOENT' ? 'the claude program was not found (set CLAUDE_BIN in the env file)' : r.error.message);

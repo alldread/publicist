@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * tag.mjs: tag transcripts with topics, keywords, pillars and clip-ready moments. A plain node batch: for every
- * untagged item it sends the tagging brief and the stamped transcript to Claude (headless, SOCIAL_MACHINE_MODEL),
+ * untagged item it sends the tagging brief and the stamped transcript to Claude (headless, PUBLICIST_MODEL),
  * checks the answer with the same validator the catalog uses, sends the errors back for a fix (two rounds), and
  * writes the tag file only when it passes.
  *
@@ -117,7 +117,7 @@ async function main() {
   const ctx = context(project);
   const house = [...(projectGet(project, 'voice.house_rules', []) || [])];
   const brief = briefFor(ctx, house);
-  const model = getKey('SOCIAL_MACHINE_MODEL', 'opus');
+  const model = getKey('PUBLICIST_MODEL', 'opus');
   const ask = (prompt) => claudeText(prompt, { model, timeoutMs: 10 * 60000 });
   let jobs;
   if (what === 'footage') {

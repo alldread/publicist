@@ -12,7 +12,7 @@ import { makeClock } from '../../../lib/clock.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PUSH = path.join(HERE, '..', 'push.mjs');
 const STAMP = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'tp-stamp-')), 'review-stamp.key');
-const env = { PATH: process.env.PATH, HOME: process.env.HOME, SOCIAL_MACHINE_ENV: path.join(os.tmpdir(), 'tp-no-such-env'), SOCIAL_MACHINE_STAMP_KEY_FILE: STAMP };
+const env = { PATH: process.env.PATH, HOME: process.env.HOME, PUBLICIST_ENV: path.join(os.tmpdir(), 'tp-no-such-env'), PUBLICIST_STAMP_KEY_FILE: STAMP };
 const run = (args) => spawnSync(process.execPath, [PUSH, ...args], { encoding: 'utf8', env });
 
 const s = settingsOf({ data: { site: 'https://example.com', voice: { banned_phrases: ['game changer'] }, text_posts: { threads: { enabled: true } } } });

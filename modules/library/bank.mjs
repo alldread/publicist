@@ -8,7 +8,7 @@
  *        chapters: "0:00 Title" lines (YouTube style) or JSON [{t, title}]. Cuts run locally with ffmpeg.
  *   node bank.mjs list --client <slug> [--json]          every bank and its pieces not used yet
  *   node bank.mjs use <bank-id> <piece-id...> --client <slug>   mark pieces used (after the weekly run books them)
- * Files: ~/.cache/social-machine/<client>/bank/<bank-id>/ (bank.json, transcript.txt, the cut pieces).
+ * Files: ~/.cache/publicist/<client>/bank/<bank-id>/ (bank.json, transcript.txt, the cut pieces).
  * Vertical (9:16) versions are the short-form module's job; this bank hands it the moments.
  */
 import fs from 'node:fs';

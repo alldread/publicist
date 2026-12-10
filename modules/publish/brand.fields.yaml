@@ -5,7 +5,7 @@
 publish:
   youtube:                              # long videos and replies on YouTube (youtube.mjs)
     token_file_env: YOUTUBE_TOKEN_FILE_EXAMPLE   # names the variable holding where this brand's sign in is saved
-                                        # (left out: ~/.config/social-machine/youtube-token-<brand>.json)
+                                        # (left out: ~/.config/publicist/youtube-token-<brand>.json)
     channel_id_env: YOUTUBE_CHANNEL_ID_EXAMPLE   # optional: every upload first checks the sign in is this channel
     day: saturday                       # the weekly long video slot
     time: "09:00"

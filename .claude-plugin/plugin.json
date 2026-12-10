@@ -1,10 +1,10 @@
 {
-  "name": "social-machine",
-  "displayName": "Social Machine",
+  "name": "publicist",
+  "displayName": "Publicist",
   "version": "1.1.0",
   "description": "A weekly content run with two browser review gates: research, approved directions, short vertical clips from podcast and call recordings, designed Instagram posts, captions, and Buffer scheduling. One project file per client.",
   "author": {
-    "name": "Social Machine maintainers"
+    "name": "Publicist maintainers"
   },
   "license": "UNLICENSED",
   "keywords": [

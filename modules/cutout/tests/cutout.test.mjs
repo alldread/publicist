@@ -1,6 +1,6 @@
 // The no GPU paths of the cutout module, offline:
 //   the matte coverage check (pure), the brand gradient and picture fit (local ffmpeg), the rembg still cutout and the
-//   MediaPipe video matte (the social-machine python; each skipped when its package or model file is not there yet).
+//   MediaPipe video matte (the publicist python; each skipped when its package or model file is not there yet).
 // node --test modules/cutout/tests/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -44,7 +44,7 @@ test('backgrounds without a GPU: the brand gradient and a picture fitted to size
 });
 
 const u2net = path.join(process.env.U2NET_HOME || path.join(os.homedir(), '.u2net'), 'u2net.onnx');
-test('a still cut out on this computer with rembg is a transparent PNG of the same size', { skip: pyHas('rembg, PIL') && fs.existsSync(u2net) ? false : 'needs rembg in the social-machine python and its u2net model already downloaded' }, async () => {
+test('a still cut out on this computer with rembg is a transparent PNG of the same size', { skip: pyHas('rembg, PIL') && fs.existsSync(u2net) ? false : 'needs rembg in the publicist python and its u2net model already downloaded' }, async () => {
   const { cutoutStill } = await import('../lib/still.mjs');
   const dir = tmp();
   try {
@@ -61,7 +61,7 @@ im.save('${dir}/in.png')`;
 });
 
 const selfie = path.join(modelDir(), 'selfie_segmenter.tflite');
-test('a video matte on this computer with MediaPipe writes a gray matte the size of the clip', { skip: hasFF && pyHas('mediapipe, cv2') && fs.existsSync(selfie) ? false : 'needs mediapipe in the social-machine python and the selfie segmenter in MEDIAPIPE_MODEL_DIR' }, () => {
+test('a video matte on this computer with MediaPipe writes a gray matte the size of the clip', { skip: hasFF && pyHas('mediapipe, cv2') && fs.existsSync(selfie) ? false : 'needs mediapipe in the publicist python and the selfie segmenter in MEDIAPIPE_MODEL_DIR' }, () => {
   const dir = tmp();
   try {
     execFileSync(tool('ffmpeg'), ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc=s=320x240:d=1:r=10', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', path.join(dir, 'in.mp4')]);

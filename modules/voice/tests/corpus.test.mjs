@@ -128,9 +128,9 @@ test('training settings carry model names and numbers, never a key', () => {
 
 test('the GPU box layout and the detached start, Windows and Linux', () => {
   const p = fakeProject();
-  const w = layout(p, { box: true, os: 'windows', workdir: 'D:\\SocialMachine\\' });
-  assert.equal(w.root, 'D:/SocialMachine/voice/example');
-  assert.match(detachedCommand(w, 'run-train.ps1'), /Win32_Process -MethodName Create .*D:\\SocialMachine\\voice\\example\\run-train\.ps1/);
+  const w = layout(p, { box: true, os: 'windows', workdir: 'D:\\Publicist\\' });
+  assert.equal(w.root, 'D:/Publicist/voice/example');
+  assert.match(detachedCommand(w, 'run-train.ps1'), /Win32_Process -MethodName Create .*D:\\Publicist\\voice\\example\\run-train\.ps1/);
   const l = layout(p, { box: true, os: 'linux', workdir: '/srv/sm' });
   assert.match(detachedCommand(l, 'run-train.sh'), /nohup setsid sh '\/srv\/sm\/voice\/example\/run-train\.sh'/);
   assert.throws(() => layout(p, { box: true, os: 'linux', workdir: '' }), /GPU_WORKDIR/);
@@ -164,7 +164,7 @@ test('speak: only the spoken words, cut into pieces at sentence ends', () => {
 
 test('speak --dry-run needs no key and sends nothing', () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sm-speak-test-'));
-  const env = { PATH: process.env.PATH, HOME: tmp, SOCIAL_MACHINE_ENV: path.join(tmp, 'none.env'), SOCIAL_MACHINE_HOME: tmp, SOCIAL_MACHINE_CACHE_DIR: tmp };
+  const env = { PATH: process.env.PATH, HOME: tmp, PUBLICIST_ENV: path.join(tmp, 'none.env'), PUBLICIST_HOME: tmp, PUBLICIST_CACHE_DIR: tmp };
   const r = spawnSync(process.execPath, [path.join(ROOT, 'modules/voice/speak.mjs'), '--client', 'example', '--text', 'We sold $2M of plants. Price the bundle.', '--dry-run'], { env, encoding: 'utf8' });
   fs.rmSync(tmp, { recursive: true, force: true });
   assert.equal(r.status, 0, r.stderr);

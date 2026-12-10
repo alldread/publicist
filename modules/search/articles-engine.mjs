@@ -25,7 +25,7 @@
  *
  * Private coaching never goes to a model raw: tagged teaching windows only, a conservative sentence
  * filter, then a privacy and attribution review on every draft before it can be staged.
- * Model: claude -p --model $SOCIAL_MACHINE_MODEL (default opus). One paid OpenSEO call per question at
+ * Model: claude -p --model $PUBLICIST_MODEL (default opus). One paid OpenSEO call per question at
  * most (get_serp_results, about 5 credits), cached 30 days, only when OpenSEO is set up AND search.openseo.serp_research is true.
  */
 import fs from 'node:fs';
@@ -71,7 +71,7 @@ const exists = (p) => Boolean(p) && fs.existsSync(p);
 const json = (p, fallback) => (exists(p) ? JSON.parse(read(p)) : fallback);
 const cacheFile = (kind, id, ext = 'md') => path.join(CACHE, kind, `${id}.${ext}`);
 const digest = (s) => createHash('sha256').update(s).digest('hex');
-const model = () => getKey('SOCIAL_MACHINE_MODEL', 'opus');
+const model = () => getKey('PUBLICIST_MODEL', 'opus');
 const brandFile = (v) => (v ? (path.isAbsolute(String(v).replace(/^~(?=\/|$)/, process.env.HOME)) ? String(v).replace(/^~(?=\/|$)/, process.env.HOME) : path.join(P.dir, v)) : null);
 
 async function init(slugArg) {

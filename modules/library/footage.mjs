@@ -10,7 +10,7 @@
  *                              timed transcripts (transcribe.mjs). --dry-run prints hours and cost and sends nothing.
  *   tagtxt [--id x]            rewrite the 12 to 15 second stamped lines the tagger reads
  *   speaker [--calibrate]      is it actually them talking? Scores every transcript against the voice print
- *                              (../voice/speaker.py; voice print at ~/.cache/social-machine/<client>/voice/voiceprint.json)
+ *                              (../voice/speaker.py; voice print at ~/.cache/publicist/<client>/voice/voiceprint.json)
  *   ready [--json]             items with a transcript and no valid tag
  *   shards [--json]            cut the untagged items into tagging batches (one source per batch)
  *   validate [--id x] [--strict] [--json]   check tag files: stamps copied from real lines, pillars from the brand's list

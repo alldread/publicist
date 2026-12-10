@@ -1,5 +1,5 @@
 // models.mjs: the small public model files the local (no GPU) paths use, fetched once on first use.
-// They are Google's MediaPipe task files (Apache 2.0), a few MB each, kept in ~/.config/social-machine/models/
+// They are Google's MediaPipe task files (Apache 2.0), a few MB each, kept in ~/.config/publicist/models/
 // (MEDIAPIPE_MODEL_DIR moves them). Nothing is bundled in the repo.
 import fs from 'node:fs';
 import path from 'node:path';

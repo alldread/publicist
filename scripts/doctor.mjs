@@ -7,11 +7,11 @@
  *   node scripts/doctor.mjs --install       install what is missing, then check again:
  *        - the Node packages, into this plugin folder (never globally)
  *        - the headless browser Playwright drives (Chromium)
- *        - a private Python environment at ~/.config/social-machine/venv with the packages in
+ *        - a private Python environment at ~/.config/publicist/venv with the packages in
  *          scripts/requirements.txt (the face finder and the um detector; a large download)
- *        - the RNNoise model clip-master.mjs uses, into ~/.config/social-machine/models/
- *        - ~/.config/social-machine/.env from .env.example, if there is none (readable only by you)
- *        - the projects home folder (~/SocialMachine/projects), where your clients' folders live
+ *        - the RNNoise model clip-master.mjs uses, into ~/.config/publicist/models/
+ *        - ~/.config/publicist/.env from .env.example, if there is none (readable only by you)
+ *        - the projects home folder (~/Publicist/projects), where your clients' folders live
  *   --install --no-python   skip the Python environment (clips then need --engine none and lose the um cut)
  *
  * It prints key NAMES and whether each is set. It never prints a value.
@@ -135,7 +135,7 @@ const need = [
   ['OPENAI_API_KEY', 'word timing for clip captions', 'fail'],
   ['SUPABASE_URL', 'hosting media for Buffer', 'fail'],
   ['SUPABASE_SERVICE_KEY', 'hosting media for Buffer', 'fail'],
-  ['SUPABASE_BUCKET', 'hosting media for Buffer (default: social-machine)', 'warn'],
+  ['SUPABASE_BUCKET', 'hosting media for Buffer (default: publicist)', 'warn'],
   ['RIVERSIDE_API_KEY', 'podcast clips from Riverside', 'warn'],
   ['VIMEO_ACCESS_TOKEN', 'clips from call recordings on Vimeo', 'warn'],
   ['GROQ_API_KEY', 'a fallback for word timing', 'warn'],

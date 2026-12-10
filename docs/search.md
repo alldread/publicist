@@ -44,7 +44,7 @@ modules build). Everything else is optional and turns on when its settings or ke
 
 | Part | Needs | Accounts | Keys (names only) |
 |---|---|---|---|
-| Articles | Claude Code, topic map, content folder | none | `SOCIAL_MACHINE_MODEL` (optional) |
+| Articles | Claude Code, topic map, content folder | none | `PUBLICIST_MODEL` (optional) |
 | Episode articles | an episode list (JSON import, or a Supabase table from `modules/search/schema.sql`), transcripts as text files | Supabase (optional) | `SUPABASE_URL`, `SUPABASE_SERVICE_KEY` (optional) |
 | YouTube | the `googleapis` package, a Google Cloud OAuth client with the YouTube Data API on, one token per channel, `yt-dlp` for captions | Google Cloud | `YOUTUBE_CLIENT_SECRET_FILE` plus the two variables each channel names |
 | Show notes | three small commands for your podcast host (list, get, update) set in `search.shownotes` | your podcast host | whatever your host commands use |

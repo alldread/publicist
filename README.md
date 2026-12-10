@@ -1,4 +1,4 @@
-# Social Machine
+# Publicist
 
 A plugin for Claude Code that runs one client's whole week of social content in a single
 pass. You type one command. Claude does the research, shows you the ideas in your browser,
@@ -58,8 +58,8 @@ install it for you.
 In Claude Code, type these two lines, one at a time:
 
 ```
-/plugin marketplace add alldread/social-machine
-/plugin install social-machine@social-machine
+/plugin marketplace add alldread/publicist
+/plugin install publicist@publicist
 ```
 
 Replace `OWNER` with the GitHub account this repository lives under. If the repository is
@@ -86,7 +86,7 @@ A key is a password that lets the plugin use a service on your behalf. All keys 
 file on your computer:
 
 ```
-~/.config/social-machine/.env
+~/.config/publicist/.env
 ```
 
 Setup creates that file for you with every name already in it and the values empty. You
@@ -99,7 +99,7 @@ anywhere in this repository.**
 | `BUFFER_ORG_ID` | Reading what is already queued | Ask Claude: "look up my Buffer organization id". Optional. |
 | `OPENAI_API_KEY` | Timing each spoken word for captions | platform.openai.com, under API keys. This costs a few cents per clip. |
 | `SUPABASE_URL` and `SUPABASE_SERVICE_KEY` | A place to hold each video or image until Buffer has posted it | Create a free project on the Supabase website. In the project's settings, under API, copy the project URL and the service role key. |
-| `SUPABASE_BUCKET` | The name of the storage bucket | In your Supabase project, open Storage and create a PUBLIC bucket named `social-machine`. |
+| `SUPABASE_BUCKET` | The name of the storage bucket | In your Supabase project, open Storage and create a PUBLIC bucket named `publicist`. |
 | `RIVERSIDE_API_KEY` | Podcast recordings | In Riverside, under your account settings. Riverside offers this on its business plans. Only needed if a client records on Riverside. |
 | `VIMEO_ACCESS_TOKEN` | Recorded calls | developer.vimeo.com: create an app, then a personal access token that can read private videos and video files. Only needed if a client keeps calls on Vimeo. |
 | `GROQ_API_KEY` | A backup for word timing | console.groq.com. Optional. |
@@ -128,7 +128,7 @@ their audience, how they talk, their colors and fonts, where their podcast and c
 their competitors, which channels, what time to post) and then writes a folder for them:
 
 ```
-~/SocialMachine/projects/<client>/
+~/Publicist/projects/<client>/
   brand.yaml    everything about the client: names, handles, colors, sources, channels, calendar
   voice.md        how this person talks, with real sentences of theirs
   ledger.md       everything already watched, covered, clipped and posted
@@ -195,7 +195,7 @@ there. Posts you send back with Fix are listed for you to fix in a normal sessio
 Things to know:
 - Your computer has to be on and awake for it to run.
 - By default the notification appears on that computer and the review opens at
-  `http://localhost:7850/` on it. To be told on your phone, set `SOCIAL_MACHINE_NOTIFY_CMD`
+  `http://localhost:7850/` on it. To be told on your phone, set `PUBLICIST_NOTIFY_CMD`
   in the env file to a command of your own. To review from your phone, set up your own
   private address for that port and put it in `auto.review_url`. Never put the review
   page on the open internet: it has no sign in.
@@ -217,7 +217,7 @@ When the plugin is improved, the change is published to the same GitHub reposito
 get it, type:
 
 ```
-/plugin marketplace update social-machine
+/plugin marketplace update publicist
 ```
 
 and then update the plugin from the `/plugin` screen (or turn on automatic updates there).
@@ -270,7 +270,7 @@ name) and the client's file, and says what to fix in one line each.
 
 Common ones:
 
-- **"missing key"**: the name it prints needs a value in `~/.config/social-machine/.env`.
+- **"missing key"**: the name it prints needs a value in `~/.config/publicist/.env`.
 - **The gate page does not open**: go to `http://localhost:7842/` in your browser.
 - **A clip still has an um in it**: the render now stops when it finds one, so this should
   be rare. If one slips through, send it back with Fix at Gate 2 and say where.

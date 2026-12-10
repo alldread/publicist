@@ -11,7 +11,7 @@
  *
  * Noise reduction: RNNoise (ffmpeg's arnndn) when its model file is present, else ffmpeg's
  * built in afftdn. The model path is RNNOISE_MODEL in the env file, default
- * ~/.config/social-machine/models/bd.rnnn (doctor.mjs --install fetches it).
+ * ~/.config/publicist/models/bd.rnnn (doctor.mjs --install fetches it).
  *
  * Usage:
  *   node clip-master.mjs <in.mp4> [--out <out.mp4>] [--in-place] [--target -16] [--tp -1.5]

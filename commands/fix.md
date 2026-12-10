@@ -5,7 +5,7 @@ argument-hint: "<client slug> [YYYY-MM-DD of the week]"
 
 # /fix
 
-At the end of a long `/social-machine` run the session is tired, so anything that needed a small
+At the end of a long `/publicist` run the session is tired, so anything that needed a small
 change was held at **Gate 2** with a **Fix** note instead of being posted broken. This command
 picks those items up with a clean session, makes the smallest change that answers each note,
 renders and checks them again, and puts them in front of the reviewer on a small review page of
@@ -21,7 +21,7 @@ Arguments: `$ARGUMENTS`
 
 ## Where things are
 
-- `PLUGIN` = `${CLAUDE_PLUGIN_ROOT}`. `CACHE` = `~/.cache/social-machine/<slug>/`.
+- `PLUGIN` = `${CLAUDE_PLUGIN_ROOT}`. `CACHE` = `~/.cache/publicist/<slug>/`.
 - `GATE2` = `CACHE/gates/<date>-gate2`: the week's creatives (`data.json`), the reviewer's choices
   (`selections.json`) and the media.
 - `FIXGATE` = `CACHE/gates/<date>-gate2-fix-<n>`: the new review page for this round of fixes

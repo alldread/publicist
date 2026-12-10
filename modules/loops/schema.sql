@@ -1,6 +1,6 @@
--- Social Machine: the growth loop tables (clip loop, clip lab, TikTok numbers).
+-- Publicist: the growth loop tables (clip loop, clip lab, TikTok numbers).
 -- Only needed when you use Supabase (SUPABASE_URL + SUPABASE_SERVICE_KEY). Without it the loop keeps the
--- same tables as JSON files under ~/.cache/social-machine/<brand>/state/ and you can skip this file.
+-- same tables as JSON files under ~/.cache/publicist/<brand>/state/ and you can skip this file.
 --
 -- Run it once in your Supabase project: Dashboard, SQL Editor, paste, Run. It is safe to run again.
 -- Every table carries `brand` (the brand's slug), so several brands share one project without mixing.

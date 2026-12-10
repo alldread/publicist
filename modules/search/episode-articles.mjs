@@ -49,7 +49,7 @@ const USAGE = `usage: episode-articles.mjs <command> --client <slug> [--dry-run]
   stage                       open a review page with every passed draft not yet shown
   publish [--review <dir>]    copy the approved, unchanged articles into search.episode_content_dir
   status                      what is written, failed, waiting and next
-Every model call uses SOCIAL_MACHINE_MODEL (default opus). --dry-run writes nothing and calls no model.`;
+Every model call uses PUBLICIST_MODEL (default opus). --dry-run writes nothing and calls no model.`;
 
 let P, DIR, CLOCK, SHOW, TABLE;
 const log = (s) => String(s).split('\n').forEach((line) => console.log(`[episode-articles] ${line}`));
@@ -63,7 +63,7 @@ function atomicWrite(file, text) {
   fs.writeFileSync(tmp, text); fs.renameSync(tmp, file);
 }
 const writeJson = (file, data) => atomicWrite(file, JSON.stringify(data, null, 1) + '\n');
-const model = () => getKey('SOCIAL_MACHINE_MODEL', 'opus');
+const model = () => getKey('PUBLICIST_MODEL', 'opus');
 const brandPath = (v) => { if (!v) return null; const s = String(v).replace(/^~(?=\/|$)/, process.env.HOME); return path.isAbsolute(s) ? s : path.join(P.dir, s); };
 const STATE = () => path.join(DIR, 'state.json');
 

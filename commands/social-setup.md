@@ -1,5 +1,5 @@
 ---
-description: Set up a new client for /social-machine. Interviews you about the client, then writes their project folder (brand.yaml and voice.md) and tells you which keys to add.
+description: Set up a new client for /publicist. Interviews you about the client, then writes their project folder (brand.yaml and voice.md) and tells you which keys to add.
 argument-hint: "[client slug]"
 ---
 
@@ -16,7 +16,7 @@ slug to start from).
 
 - **Never ask for, accept or write a key, a token or an id.** The project file holds only
   the NAMES of variables. If the user pastes a key into the chat, do not repeat it, do not
-  write it anywhere, and tell them to put it in `~/.config/social-machine/.env` themselves.
+  write it anywhere, and tell them to put it in `~/.config/publicist/.env` themselves.
 - **Never invent facts about the client.** If the user does not know something, leave the
   field out or mark it `TODO` in a comment, and list it at the end.
 - Plain words. The user may not be a developer. Do not ask them to run commands; run them
@@ -105,7 +105,7 @@ Play the whole thing back in a short list and get a yes before writing.
 ## Step 3: Write the project
 
 1. `node "$PLUGIN/scripts/new-project.mjs" <slug> --name "<the person's name>"`. It makes
-   `~/SocialMachine/projects/<slug>/` from the sample and renames the variable names for
+   `~/Publicist/projects/<slug>/` from the sample and renames the variable names for
    this client.
 2. Rewrite `brand.yaml` in that folder from the interview: every value, keeping the
    field names and the comments. Remove sections the client does not have (no podcast, no
@@ -124,7 +124,7 @@ Play the whole thing back in a short list and get a yes before writing.
    days are right.
 3. Tell the user, in a short list:
    - where the project folder is;
-   - the variable NAMES this client needs in `~/.config/social-machine/.env`, what each one
+   - the variable NAMES this client needs in `~/.config/publicist/.env`, what each one
      is and where to find it (the README section "Keys you need" has the steps). For the
      Buffer channel ids, offer to look them up once the Buffer key is in place:
      `node "$PLUGIN/scripts/buffer-cli.mjs" channels list --output json` prints each

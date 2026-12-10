@@ -312,7 +312,7 @@ function world({ gate = null, enabled = true } = {}) {
   const round = { lineageId: 'k-a', roundId: 'k-a-r1', roundN: 1, bestId: 'k-a', rootId: 'k-a', change: 'new_hook', changeLabel: 'new hook', why: 'Held 50%.', keep: null, hookText: 'A new line',
     tiktokCaption: 'Red on the dashboard is all I need.\n\nMore on the site', batch: '2026-11-12', rendered: { file: mp4, how: 'source', duration: 30 }, gate, posted: null, skipped: null };
   fs.writeFileSync(path.join(rounds, 'k-a-r1.json'), JSON.stringify(round));
-  const env = { SOCIAL_MACHINE_HOME: home, SOCIAL_MACHINE_CACHE_DIR: cache, SOCIAL_MACHINE_NOTIFY_CMD: 'true' };
+  const env = { PUBLICIST_HOME: home, PUBLICIST_CACHE_DIR: cache, PUBLICIST_NOTIFY_CMD: 'true' };
   return { env, cache, mp4, run: (args) => runNode('modules/loops/clip-loop.mjs', [...args, '--client', 'demo'], env) };
 }
 const recut = { id: 'k-a-r1', kind: 'recut', title: 'Round 1: new hook', caption: 'Red on the dashboard is all I need.', duration: 30, assets: ['k-a-r1.mp4'] };

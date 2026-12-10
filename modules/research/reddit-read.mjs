@@ -28,7 +28,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const num = (v, d) => (Number.isFinite(Number(v)) && v !== '' && v != null ? Number(v) : d);
 
 /** generic on purpose: no username, no project name, no contact detail */
-export const PUBLIC_UA = 'social-machine-reader/1.0 (public feed reader)';
+export const PUBLIC_UA = 'publicist-reader/1.0 (public feed reader)';
 const BASE = 'https://www.reddit.com';
 const MIN_GAP_MS = () => num(process.env.REDDIT_PUBLIC_MIN_GAP_MS, 6500);
 const MAX_WAIT_MS = () => num(process.env.REDDIT_PUBLIC_MAX_WAIT_MS, 90_000);

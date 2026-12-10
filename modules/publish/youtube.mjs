@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * youtube.mjs: everything Social Machine does on YouTube, straight through the YouTube Data API v3
+ * youtube.mjs: everything Publicist does on YouTube, straight through the YouTube Data API v3
  * (no extra packages: plain HTTPS calls). Long videos, podcast episodes, thumbnails, the launch hour
  * swap, and reading and answering comments.
  *
@@ -10,7 +10,7 @@
  *   2. Save the downloaded JSON somewhere private and put its path in the env file as YOUTUBE_CLIENT_SECRET_FILE.
  *   3. node youtube.mjs auth --client <slug>   (sign in AS THE CHANNEL; Google's chooser lists brand channels)
  *      The sign in is saved to the file the brand names (publish.youtube.token_file_env), else
- *      ~/.config/social-machine/youtube-token-<slug>.json, readable by you only. Never printed.
+ *      ~/.config/publicist/youtube-token-<slug>.json, readable by you only. Never printed.
  *
  * Reads (no approval needed):
  *   whoami                         the channel the saved sign in acts as

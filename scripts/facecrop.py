@@ -4,7 +4,7 @@ facecrop.py — compute a face-centered crop box of a target aspect ratio.
 
 Detector: YuNet DNN (cv2.FaceDetectorYN) — handles hats, glasses, and off-axis
 heads that defeat the Haar cascade (which famously locked onto a wall painting
-instead of the speaker). Model downloads once to ~/.cache/social-machine/models/ (or FACECROP_MODEL).
+instead of the speaker). Model downloads once to ~/.cache/publicist/models/ (or FACECROP_MODEL).
 Falls back to the bundled Haar cascade if the model is unavailable.
 
 Selection: all detections across all sample frames are collected, small faces
@@ -17,7 +17,7 @@ Usage:
   facecrop.py --aspect 9:16 frame1.jpg [frame2.jpg ...]
   facecrop.py --aspect 1080:1190 --debug frame1.jpg frame2.jpg ...
 Output (stdout, JSON): {"x":int,"y":int,"w":int,"h":int,"W":int,"H":int,"face":bool}
-Run with the social-machine python (~/.config/social-machine/venv/bin/python, made by doctor.mjs --install).
+Run with the publicist python (~/.config/publicist/venv/bin/python, made by doctor.mjs --install).
 Needs opencv-python-headless and numpy.
 """
 import sys, os, json, argparse
@@ -25,7 +25,7 @@ import cv2
 import numpy as np
 
 MODEL_URL = "https://github.com/opencv/opencv_zoo/raw/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx"
-MODEL_PATH = os.environ.get("FACECROP_MODEL") or os.path.expanduser("~/.cache/social-machine/models/face_detection_yunet_2023mar.onnx")
+MODEL_PATH = os.environ.get("FACECROP_MODEL") or os.path.expanduser("~/.cache/publicist/models/face_detection_yunet_2023mar.onnx")
 
 ap = argparse.ArgumentParser()
 ap.add_argument("frames", nargs="+")

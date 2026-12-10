@@ -1,8 +1,8 @@
 {
-  "name": "social-machine-studio",
+  "name": "publicist-studio",
   "version": "1.0.0",
   "private": true,
-  "description": "The Remotion project every Social Machine video renders through: short clips (Reel), long videos (Long), vertical cuts of long videos (LongVert), animatics and graphics.",
+  "description": "The Remotion project every Publicist video renders through: short clips (Reel), long videos (Long), vertical cuts of long videos (LongVert), animatics and graphics.",
   "type": "module",
   "scripts": {
     "studio": "remotion studio src/index.ts",

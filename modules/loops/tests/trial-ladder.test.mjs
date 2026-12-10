@@ -139,7 +139,7 @@ function brandHome() {
   const y = YAML.parse(fs.readFileSync(path.join(ROOT, 'projects', 'example', 'brand.yaml'), 'utf8'));
   y.slug = 'acme'; y.trials = { ...(y.trials || {}), enabled: true };
   fs.writeFileSync(path.join(proj, 'brand.yaml'), YAML.stringify(y));
-  return { home, env: { SOCIAL_MACHINE_HOME: home, SOCIAL_MACHINE_CACHE_DIR: path.join(home, 'cache'), SOCIAL_MACHINE_NOTIFY_CMD: 'true' } };
+  return { home, env: { PUBLICIST_HOME: home, PUBLICIST_CACHE_DIR: path.join(home, 'cache'), PUBLICIST_NOTIFY_CMD: 'true' } };
 }
 /** A main post day whose day before is not a Sunday and is still ahead of us. */
 function mainDay() {

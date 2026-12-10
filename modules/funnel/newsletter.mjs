@@ -132,7 +132,7 @@ async function mcpSession(fn) {
   rl.on('line', (line) => { let m; try { m = JSON.parse(line); } catch { return; } if (m.id && pending.has(m.id)) { const p = pending.get(m.id); pending.delete(m.id); m.error ? p.rej(new Error(JSON.stringify(m.error))) : p.res(m.result); } });
   const timer = setTimeout(() => { console.error('timeout (was the Beehiiv sign in page approved in the browser?)'); child.kill(); process.exit(2); }, 900000);
   try {
-    await send('initialize', { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'social-machine-funnel', version: '1.0' } });
+    await send('initialize', { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'publicist-funnel', version: '1.0' } });
     child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n');
     await fn(send);
   } finally { clearTimeout(timer); child.kill(); }

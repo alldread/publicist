@@ -27,10 +27,10 @@ Arguments: `$ARGUMENTS`
 - `PROJECT` = the client's folder. Read `brand.yaml` (the `podcast:` block, `sources.podcast`,
   `posting.timezone`) and `voice.md` before writing a word. The podcast ledger is
   `PROJECT/podcast/ledger.md` (or `paths.podcast_ledger`).
-- `WORK` = `~/.cache/social-machine/<slug>/podcast/<episode id>/` for downloads, transcripts and trims.
-- `GATE` = `~/.cache/social-machine/<slug>/gates/podcast-<today>/`.
+- `WORK` = `~/.cache/publicist/<slug>/podcast/<episode id>/` for downloads, transcripts and trims.
+- `GATE` = `~/.cache/publicist/<slug>/gates/podcast-<today>/`.
 - The method, read first: `$PLUGIN/modules/publish/rules/podcast.md`.
-- Keys live in `~/.config/social-machine/.env`. Never print a key or an id.
+- Keys live in `~/.config/publicist/.env`. Never print a key or an id.
 
 | Script | What it does |
 |---|---|

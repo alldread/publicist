@@ -91,7 +91,7 @@ async function askOpenAI(query, live) {
 
 // Claude runs from an empty folder with no settings, so no project notes or memory about the brand
 // can leak into its answer (that happened once and made the brand look famous). A clean context is the real race.
-function neutralDir() { const d = path.join(os.tmpdir(), 'social-machine-aeo-neutral'); fs.mkdirSync(d, { recursive: true }); return d; }
+function neutralDir() { const d = path.join(os.tmpdir(), 'publicist-aeo-neutral'); fs.mkdirSync(d, { recursive: true }); return d; }
 function runClaude(args, timeout = 300_000) {
   return new Promise((resolve, reject) => execFile('claude', args, { cwd: neutralDir(), timeout, maxBuffer: 10 * 1024 * 1024 },
     (err, stdout) => (err ? reject(new Error(`claude: ${err.message}`)) : resolve(String(stdout).trim()))));
@@ -225,7 +225,7 @@ async function cmdJudge(project) {
   if (!res) throw new Error(`no answers for ${date} in ${outDir}. Run: aeo-check.mjs run --client ${project.slug}`);
   const items = (res.results || []).filter((r) => !r.error && r.file).map((r) => ({ ...r, text: fs.readFileSync(path.join(outDir, r.file), 'utf8') }));
   const brand = brandIdentity(project.data);
-  const model = getKey('AEO_JUDGE_MODEL', getKey('SOCIAL_MACHINE_MODEL', 'opus'));
+  const model = getKey('AEO_JUDGE_MODEL', getKey('PUBLICIST_MODEL', 'opus'));
   if (DRY) { console.log(`[dry-run] would grade ${items.length} answers in batches of 10 with claude --model ${model}`); return; }
   const known = new Set(items.map((r) => `${r.q}|${r.engine}`));
   const rows = [];

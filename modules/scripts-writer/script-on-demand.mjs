@@ -30,7 +30,7 @@
  *
  * Files: the queue is <paths.scripts>/requests.json; work files (brief, drafts, reviews) are in
  * <paths.scripts>/.work/<ideaId>/. Tests point both folders elsewhere with SM_SCRIPTS_DIR and SM_IDEAS_DIR
- * and pin the date with SM_TODAY. The model is SOCIAL_MACHINE_MODEL (default opus); SM_CLAUDE_FAKE replaces it.
+ * and pin the date with SM_TODAY. The model is PUBLICIST_MODEL (default opus); SM_CLAUDE_FAKE replaces it.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -704,7 +704,7 @@ async function dryRun(ctx, id, { upload }) {
   for (const s of b.stories) say(`     ${s.ref}: ${s.words ? `${s.words.toLocaleString('en-US')} words of transcript` : s.error ? `NOT READ (${s.error})` : 'no transcript to pull (a framework or a card quote only)'}`);
   const doc = doctrine(cfg, { project: ctx.project });
   const prompt = draftPrompt({ idea, brief: b.text, doc, date, cfg, pointer: pointerFor(cfg, scriptCount(ctx)) });
-  say(`c. Would draft with headless Claude (model ${process.env.SOCIAL_MACHINE_MODEL || 'opus'}). Prompt: ${words(prompt).toLocaleString('en-US')} words.`);
+  say(`c. Would draft with headless Claude (model ${process.env.PUBLICIST_MODEL || 'opus'}). Prompt: ${words(prompt).toLocaleString('en-US')} words.`);
   say(`     Target ${band.aim.toLocaleString('en-US')} spoken words for ${band.minutes} minutes at ${cfg.wpm} words a minute (floor ${band.floor.toLocaleString('en-US')}, ceiling ${band.ceiling.toLocaleString('en-US')}).`);
   say(`     Top block: > Target query: ${tq.category}, "${tq.question}"`);
   say(`     Canonical intro: ${cfg.intro ? 'set, checked word for word' : 'not set (scripts.canonical_intro), not checked'}. Close pointer: ${pointerFor(cfg, scriptCount(ctx)) || 'none set (scripts.close_pointers)'}`);

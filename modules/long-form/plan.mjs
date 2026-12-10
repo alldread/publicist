@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // plan.mjs <job> --client <slug>: plan the edit (step 2 of the long form run).
-// One headless Claude call (lib/claude.mjs: claude -p with the model always named, SOCIAL_MACHINE_MODEL, default opus)
+// One headless Claude call (lib/claude.mjs: claude -p with the model always named, PUBLICIST_MODEL, default opus)
 // reads the numbered transcript and the house rules built from brand.yaml and answers in JSON: what to keep for the
 // YouTube video, N shorts with hook, scorecard and kit cards. Code checks every number (lib/plan-rules), does the tight
 // cut (lib/segments) and the beats (lib/beats), validates the beats with the studio's own validatePlan when the studio

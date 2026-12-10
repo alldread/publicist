@@ -57,7 +57,7 @@
  *   modules/short-form/context-cues.mjs on the base clip) | none | <cues.json>; --pack <proof pack json>;
  *   --cue-urls '<json {reference: url}>' (inline or a file); --cue-track <track.json> reuses a pointing.py track.
  *
- * Needs: ffmpeg, Playwright (Chromium), and the social-machine python for facecrop.py.
+ * Needs: ffmpeg, Playwright (Chromium), and the publicist python for facecrop.py.
  */
 import { cacheDir, tool, pythonBin, clientSlug, loadProject, projectGet, wantsHelp } from '../lib/env.mjs';
 import fs from 'node:fs';

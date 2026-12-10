@@ -4,7 +4,7 @@
  *
  *   new-project.mjs <slug> [--name "Client Name"] [--force]
  *
- * Copies projects/example into <projects home>/<slug>/ (default ~/SocialMachine/projects/<slug>/),
+ * Copies projects/example into <projects home>/<slug>/ (default ~/Publicist/projects/<slug>/),
  * sets the slug, renames the env variable NAMES from ..._EXAMPLE to ..._<SLUG>, empties the
  * sample ledger, and prints the variable names to add to the env file. Every other value is
  * still the sample's: /social-setup then rewrites them from the interview.

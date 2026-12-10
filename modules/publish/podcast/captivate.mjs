@@ -4,7 +4,7 @@
  * sends each episode on to Apple Podcasts, Spotify and the rest. The video goes to YouTube
  * (modules/publish/youtube.mjs); both carry the same title, number and show notes.
  *
- * Keys (names only, values in ~/.config/social-machine/.env):
+ * Keys (names only, values in ~/.config/publicist/.env):
  *   CAPTIVATE_USER_ID   the account's User ID (Captivate, My Account, API key)
  *   CAPTIVATE_API_KEY   the account's API key
  * The show: brand.yaml `podcast.captivate_show_env` names the variable holding the show id. Without it,
